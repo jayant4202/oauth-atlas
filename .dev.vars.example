@@ -1,0 +1,6 @@
+# Copy to .dev.vars (git-ignored) for local `wrangler dev`. In production these are Worker secrets:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+ANTHROPIC_API_KEY=
+VISITOR_HASH_KEY=
+# Only when REQUIRE_TURNSTILE=true
+TURNSTILE_SECRET=

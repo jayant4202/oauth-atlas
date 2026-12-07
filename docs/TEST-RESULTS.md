@@ -1,0 +1,32 @@
+# Test results
+
+## v1.0.0 (2026-12-08)
+
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, wrangler 4.171.1 (local workerd + local D1)
+
+### Automated: 47 / 47 passed
+
+| Suite | Tests | Result |
+|---|---|---|
+| tests/schema.test.js | 10 | ✅ pass |
+| tests/security.test.js | 11 | ✅ pass |
+| tests/ui.test.js | 3 | ✅ pass |
+| tests/pipeline.test.js | 8 | ✅ pass |
+| tests/worker.test.js | 15 | ✅ pass |
+
+Duration ≈ 0.25 s.
+
+### Manual
+
+| ID | Result | Notes |
+|---|---|---|
+| TC-M-01 | ✅ after fixes | The first run showed a blank page. A syntax error in `app.js` (an extra `)`) was cached by the browser for 1 h. Fixed, and added TC-UI-01 plus hashed asset URLs (TC-UI-02). A second issue: conditional guide sections (requirements, scopes, nuances, blockers) didn't render because nested arrays weren't flattened. Fixed with a `show()` helper that flattens fully. Rechecked GitHub, Gmail, Slack and Zoom guides, the library and `/new` (disabled state). |
+| TC-M-02 | ✅ | 375 px: `scrollWidth 375 = innerWidth 375` on `/g/zoom` |
+| TC-M-03 | ✅ with 1 expected failure | 9 providers probed. Slack `openid/connect/authorize` returns 404 (documented, not claimed). See VERIFICATION §1 |
+| TC-M-04 | ✅ | 8 claims spot-checked: 2 corrected, 2 extended with nuance. See VERIFICATION §3 |
+| TC-M-05 | ⏳ pending | Needs `ANTHROPIC_API_KEY` set as a Worker secret. The pipeline is covered by TC-ORC-05 with a scripted model |
+| TC-M-06 | ⏳ pending | After deployment |
+
+### Defects found this cycle
+
+See [ISSUES.md](ISSUES.md): OA-1 to OA-8 (all fixed).

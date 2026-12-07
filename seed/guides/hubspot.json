@@ -1,0 +1,336 @@
+{
+  "app": {
+    "name": "HubSpot",
+    "slug": "hubspot",
+    "website": "https://www.hubspot.com",
+    "category": "CRM",
+    "developer_portal_url": "https://developers.hubspot.com/",
+    "docs_url": "https://developers.hubspot.com/docs/apps/developer-platform/list-apps/listing-your-app/app-marketplace-listing-requirements"
+  },
+  "summary": "Create an app in a free HubSpot developer account and any HubSpot account can install it through OAuth, with no review. Unlisted apps show a 'not reviewed' banner, though, and listing on the HubSpot Marketplace needs at least three active installs, a manual review (initial response within 10 business days), and OAuth as the only auth method. HubSpot's developer platform is also moving from legacy apps to a newer project-based model.",
+  "difficulty": {
+    "level": "moderate",
+    "score": 2,
+    "rationale": "Self-serve for installs; Marketplace listing has a chicken-and-egg install requirement and a manual review."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 1,
+      "max_hours": 12,
+      "note": "About an hour for an unlisted app; listing adds copy, pricing, support pages and test credentials."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 14,
+      "note": "0 to install unlisted. Listing: initial review within 10 business days per HubSpot, plus any feedback rounds."
+    },
+    "total_to_production": "Same day unlisted; about 2–4 weeks to get listed once you have 3 installs"
+  },
+  "gate": {
+    "type": "optional_review",
+    "description": "Installs work without review (with a 'not reviewed' banner on unlisted apps). The Marketplace listing is manually reviewed.",
+    "needed_when": "To remove the banner and be discoverable in the HubSpot Marketplace."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "HubSpot is on Composio's managed list. Your own app gives you your name on the install screen and your own quota."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "Install into a test account.",
+      "steps": [
+        {
+          "id": "account",
+          "title": "Create a developer account and an app",
+          "detail": "Use the current developer platform for new work. Configure the redirect URL and required/optional scopes, and install into a developer test account.",
+          "owner": "you",
+          "effort": "30 min",
+          "url": "https://developers.hubspot.com/",
+          "claim_ids": [
+            "c5"
+          ]
+        },
+        {
+          "id": "scopes",
+          "title": "Split scopes into required and optional",
+          "detail": "Keep required scopes minimal so installs don't fail on account tiers that lack a feature.",
+          "owner": "agent",
+          "effort": "20 min",
+          "url": null,
+          "claim_ids": [
+            "c7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Go to production",
+      "goal": "Customers install from your install URL.",
+      "steps": [
+        {
+          "id": "domain",
+          "title": "Verify your domain",
+          "detail": "Unlisted apps show your verified domain with a banner saying the app hasn't been reviewed. Listed apps don't need domain verification.",
+          "owner": "you",
+          "effort": "30 min",
+          "url": null,
+          "claim_ids": [
+            "c4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "Get listed (optional)",
+      "goal": "HubSpot Marketplace listing.",
+      "steps": [
+        {
+          "id": "installs",
+          "title": "Reach 3 active installs",
+          "detail": "Listing requires at least three active, unique installs, so recruit design partners first.",
+          "owner": "you",
+          "effort": "Varies",
+          "url": null,
+          "claim_ids": [
+            "c1"
+          ]
+        },
+        {
+          "id": "submit",
+          "title": "Submit the listing",
+          "detail": "OAuth must be the only auth method; all URLs must be live; pricing must match published pricing; accept the Technology Partner Program Agreement. Only one app can be under review at a time.",
+          "owner": "you",
+          "effort": "3–6 h",
+          "url": "https://developers.hubspot.com/docs/apps/developer-platform/list-apps/listing-your-app/app-marketplace-listing-requirements",
+          "claim_ids": [
+            "c1",
+            "c2",
+            "c3"
+          ]
+        },
+        {
+          "id": "review",
+          "title": "Manual review by HubSpot's Ecosystem Quality team",
+          "detail": "Initial review within 10 business days; feedback rounds add time.",
+          "owner": "provider",
+          "effort": "≤ 10 business days for the first response",
+          "url": null,
+          "claim_ids": [
+            "c2"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "3 active unique installs",
+      "required_for": "listing",
+      "detail": "Before you can submit to the Marketplace.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "item": "OAuth as the only authorization method",
+      "required_for": "listing",
+      "detail": "No private-app tokens or API keys in listed apps.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "item": "Supported developer-platform version",
+      "required_for": "listing",
+      "detail": "Apps on a version HubSpot has announced as unsupported can't be listed. Classic CRM cards stopped being allowed in listed apps from 16 June 2025.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Scopes map to CRM objects and features; some depend on the customer's HubSpot tier.",
+    "tiers": [
+      {
+        "tier": "CRM objects",
+        "examples": [
+          "crm.objects.contacts.read",
+          "crm.objects.deals.write"
+        ],
+        "review_impact": "No review to install; reviewed for minimality when listing."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Legacy vs new developer platform",
+      "detail": "HubSpot documents 'legacy public apps' separately from the newer developer platform. Build new apps on the current platform to avoid a forced migration before listing.",
+      "claim_ids": [
+        "c5",
+        "c3"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "Listing submission blocked",
+      "cause": "Fewer than 3 active installs, or another app already under review.",
+      "fix": "Get design-partner installs; sequence your submissions.",
+      "claim_ids": [
+        "c1",
+        "c2"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Choose required vs optional scopes",
+      "Implement OAuth with refresh-token rotation",
+      "Check that every listing URL is live and pricing matches",
+      "Draft listing copy and setup docs"
+    ],
+    "you_must": [
+      "Create the developer account and app",
+      "Verify your domain",
+      "Accept the Technology Partner Program Agreement and submit"
+    ],
+    "drafts": []
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Listed apps must use OAuth as the only authorization method, be unique, and have at least three active, unique installs.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "Listing submissions are manually reviewed; the initial review is completed within 10 business days, and only one app can be under review at a time.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c3",
+      "text": "Apps on an unsupported developer-platform version can't be listed; classic CRM cards are no longer allowed in listed apps as of 16 June 2025.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c4",
+      "text": "Listed apps don't need domain verification; unlisted apps show the verified domain with a 'not reviewed' banner.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c5",
+      "text": "Legacy public apps use OAuth and can be installed or listed; the newer developer platform offers the same via allowlisted accounts or the Marketplace.",
+      "status": "sourced",
+      "source_ids": [
+        "s2"
+      ],
+      "note": "Whether new legacy apps can still be created wasn't confirmed."
+    },
+    {
+      "id": "c6",
+      "text": "HubSpot's OAuth authorization endpoint exists and handles an authorization request (tested with an unregistered client_id).",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Endpoint exists: HTTP 200 for a request with an unregistered client_id; the response content wasn't checked.",
+      "test": {
+        "check": "authorize_endpoint",
+        "target": "https://app.hubspot.com/oauth/authorize"
+      }
+    },
+    {
+      "id": "c7",
+      "text": "Optional scopes help installs succeed across HubSpot tiers.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Practitioner advice; not quoted from a retrieved page."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://developers.hubspot.com/docs/apps/developer-platform/list-apps/listing-your-app/app-marketplace-listing-requirements",
+      "title": "HubSpot — App Marketplace listing requirements",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://developers.hubspot.com/docs/apps/legacy-apps/public-apps/overview",
+      "title": "HubSpot — Legacy public apps overview",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://app.hubspot.com/oauth/authorize",
+      "title": "Live check (authorize_endpoint) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [],
+    "authorizeUrls": [
+      "https://app.hubspot.com/oauth/authorize"
+    ],
+    "links": []
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "authorize_endpoint",
+      "target": "https://app.hubspot.com/oauth/authorize",
+      "result": "Endpoint exists: HTTP 200 for a request with an unregistered client_id; the response content wasn't checked.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:51.681Z"
+    },
+    {
+      "id": "p2",
+      "check": "link",
+      "target": "https://developers.hubspot.com/docs/apps/developer-platform/list-apps/listing-your-app/app-marketplace-listing-requirements",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:52.023Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://developers.hubspot.com/docs/apps/legacy-apps/public-apps/overview",
+      "label": "s2",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:52.194Z"
+    }
+  ],
+  "oauth_metadata": null
+}

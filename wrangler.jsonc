@@ -1,0 +1,42 @@
+// Cloudflare Worker config for OAuth Atlas.
+// Hosting contract: portfolio docs/PROTOTYPES.md → served at https://oauth-atlas.apps.jayantgoswami.com
+// Secrets (never in this file): ANTHROPIC_API_KEY, VISITOR_HASH_KEY, TURNSTILE_SECRET (optional).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "oauth-atlas",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "oauth-atlas", "database_id": "fd1354d1-38d3-485d-89ee-6a88889a7084", "migrations_dir": "migrations" }
+  ],
+  "triggers": { "crons": ["17 3 * * *"] },
+  // Every tunable is listed in src/config.js and docs/SETUP.md. Values here are the production defaults.
+  "vars": {
+    "APP_NAME": "OAuth Atlas",
+    "ENVIRONMENT": "production",
+    "PUBLIC_ORIGIN": "https://oauth-atlas.apps.jayantgoswami.com",
+    "MODEL_RESEARCHER": "claude-opus-5-5",
+    "MODEL_WRITER": "claude-opus-5-5",
+    "MODEL_CHECKER": "claude-opus-5-5",
+    "EFFORT_RESEARCHER": "medium",
+    "EFFORT_WRITER": "medium",
+    "EFFORT_CHECKER": "high",
+    "USE_SERVER_FALLBACKS": "true",
+    "RESEARCH_MAX_SEARCHES": "6",
+    "RESEARCH_MAX_FETCHES": "8",
+    "CHECKER_MAX_REVISIONS": "1",
+    "MAX_QUERY_LENGTH": "120",
+    "RUNS_PER_VISITOR_PER_DAY": "5",
+    "RUNS_PER_DAY_GLOBAL": "40",
+    "API_REQUESTS_PER_VISITOR_PER_MINUTE": "60",
+    "GENERATION_ENABLED": "true",
+    "REQUIRE_TURNSTILE": "false",
+    "TURNSTILE_SITE_KEY": "",
+    "GUIDE_CACHE_DAYS": "30",
+    "REQUEST_LOG_ENABLED": "true",
+    "REQUEST_LOG_RETENTION_DAYS": "30"
+  }
+}

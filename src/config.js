@@ -1,0 +1,83 @@
+// Runtime configuration. Every tunable lives here, read from Worker vars (wrangler.jsonc → "vars")
+// or secrets, with safe defaults. Nothing else in the codebase reads `env.*` for settings directly,
+// so the full list of knobs is in one place and documented in docs/SETUP.md → "Configuration".
+
+const int = (v, d, min, max) => {
+  const n = Number.parseInt(v ?? "", 10);
+  if (!Number.isFinite(n)) return d;
+  return Math.min(max, Math.max(min, n));
+};
+const bool = (v, d) => (v == null || v === "" ? d : /^(1|true|yes|on)$/i.test(String(v)));
+const str = (v, d) => (v == null || String(v).trim() === "" ? d : String(v).trim());
+const list = (v, d) => (v == null || String(v).trim() === "" ? d : String(v).split(",").map((s) => s.trim()).filter(Boolean));
+
+export const DEFAULT_MODEL = "claude-opus-5-5";
+
+export function loadConfig(env = {}) {
+  return Object.freeze({
+    appName: str(env.APP_NAME, "OAuth Atlas"),
+    publicOrigin: str(env.PUBLIC_ORIGIN, ""),
+    environment: str(env.ENVIRONMENT, "development"),
+
+    // Agents
+    models: Object.freeze({
+      researcher: str(env.MODEL_RESEARCHER, DEFAULT_MODEL),
+      writer: str(env.MODEL_WRITER, DEFAULT_MODEL),
+      checker: str(env.MODEL_CHECKER, DEFAULT_MODEL),
+    }),
+    effort: Object.freeze({
+      researcher: str(env.EFFORT_RESEARCHER, "medium"),
+      writer: str(env.EFFORT_WRITER, "medium"),
+      checker: str(env.EFFORT_CHECKER, "high"),
+    }),
+    useServerFallbacks: bool(env.USE_SERVER_FALLBACKS, true),
+    maxOutputTokens: int(env.MAX_OUTPUT_TOKENS, 16000, 1024, 64000),
+    researchMaxSearches: int(env.RESEARCH_MAX_SEARCHES, 6, 1, 20),
+    researchMaxFetches: int(env.RESEARCH_MAX_FETCHES, 8, 1, 20),
+    maxPauseContinuations: int(env.MAX_PAUSE_CONTINUATIONS, 3, 0, 10),
+    checkerMaxRevisions: int(env.CHECKER_MAX_REVISIONS, 1, 0, 3),
+    llmTimeoutMs: int(env.LLM_TIMEOUT_MS, 240000, 10000, 600000),
+
+    // Prober (deterministic, non-LLM checks)
+    probeTimeoutMs: int(env.PROBE_TIMEOUT_MS, 6000, 1000, 20000),
+    probeMaxBytes: int(env.PROBE_MAX_BYTES, 262144, 4096, 2097152),
+    probeMaxTargets: int(env.PROBE_MAX_TARGETS, 12, 1, 40),
+    probeUserAgent: str(env.PROBE_USER_AGENT, "OAuthAtlasProbe/1.0 (+docs/SECURITY.md)"),
+
+    // Input, abuse and cost limits (fail closed)
+    maxQueryLength: int(env.MAX_QUERY_LENGTH, 120, 10, 500),
+    runsPerVisitorPerDay: int(env.RUNS_PER_VISITOR_PER_DAY, 5, 0, 1000),
+    runsPerDayGlobal: int(env.RUNS_PER_DAY_GLOBAL, 40, 0, 100000),
+    apiRequestsPerVisitorPerMinute: int(env.API_REQUESTS_PER_VISITOR_PER_MINUTE, 60, 1, 10000),
+    generationEnabled: bool(env.GENERATION_ENABLED, true),
+    requireTurnstile: bool(env.REQUIRE_TURNSTILE, false),
+    turnstileSiteKey: str(env.TURNSTILE_SITE_KEY, ""),
+
+    // Storage / observability
+    requestLogEnabled: bool(env.REQUEST_LOG_ENABLED, true),
+    requestLogRetentionDays: int(env.REQUEST_LOG_RETENTION_DAYS, 30, 1, 400),
+    guideCacheDays: int(env.GUIDE_CACHE_DAYS, 30, 0, 365),
+    libraryPageSize: int(env.LIBRARY_PAGE_SIZE, 100, 10, 500),
+    corsOrigins: list(env.CORS_ORIGINS, []),
+
+    // Secret presence (values themselves are never copied into config)
+    hasAnthropicKey: Boolean(env.ANTHROPIC_API_KEY),
+    hasTurnstileSecret: Boolean(env.TURNSTILE_SECRET),
+    hasVisitorKey: Boolean(env.VISITOR_HASH_KEY),
+  });
+}
+
+/** The subset that is safe to show to browsers (GET /api/config). */
+export function publicConfig(cfg) {
+  return {
+    appName: cfg.appName,
+    generation: {
+      enabled: cfg.generationEnabled && cfg.hasAnthropicKey,
+      reason: !cfg.generationEnabled ? "disabled_by_operator" : !cfg.hasAnthropicKey ? "not_configured" : null,
+      perVisitorPerDay: cfg.runsPerVisitorPerDay,
+      turnstileSiteKey: cfg.requireTurnstile ? cfg.turnstileSiteKey : "",
+    },
+    maxQueryLength: cfg.maxQueryLength,
+    models: cfg.models,
+  };
+}

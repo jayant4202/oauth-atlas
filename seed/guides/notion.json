@@ -1,0 +1,334 @@
+{
+  "app": {
+    "name": "Notion",
+    "slug": "notion",
+    "website": "https://www.notion.so",
+    "category": "Docs & knowledge",
+    "developer_portal_url": "https://www.notion.so/profile/integrations",
+    "docs_url": "https://developers.notion.com/guides/get-started/authorization"
+  },
+  "summary": "Self-serve. Create a public (OAuth) connection, set a redirect URI, and any Notion user can authorize it without review. Users choose which pages your agent can see during consent. Notion reviews only Marketplace listings, which also need a security review. The one irreversible choice is the installation scope you pick at creation.",
+  "difficulty": {
+    "level": "easy",
+    "score": 2,
+    "rationale": "No review to connect users; only the optional Marketplace listing is reviewed."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 0.5,
+      "max_hours": 3,
+      "note": "Minutes to create; extra time to handle page selection and token storage per workspace."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 0,
+      "note": "No wait to connect users. Marketplace review timing isn't published."
+    },
+    "total_to_production": "Same day"
+  },
+  "gate": {
+    "type": "optional_review",
+    "description": "OAuth works for any workspace once the connection exists. Marketplace listing requires Notion's review and a security review.",
+    "needed_when": "Only if you want to be listed in the Notion Marketplace."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "Notion is on Composio's managed list. Own app setup is quick, so create one early to put your name on the consent screen."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "Users can connect and share pages with your agent.",
+      "steps": [
+        {
+          "id": "create",
+          "title": "Create a public connection with the right scope",
+          "detail": "Notion → Settings → Connections → Develop or manage integrations → New. Choose the 'Any workspace' installation scope if you might ever list on the Marketplace: it can't be changed later.",
+          "owner": "you",
+          "effort": "10 min",
+          "url": "https://www.notion.so/profile/integrations",
+          "claim_ids": [
+            "c1"
+          ]
+        },
+        {
+          "id": "oauth",
+          "title": "Implement the OAuth flow",
+          "detail": "Use the client ID/secret and redirect URI. Store the access token per workspace (bot) along with the workspace ID returned at exchange.",
+          "owner": "agent",
+          "effort": "1–2 h",
+          "url": "https://developers.notion.com/guides/get-started/authorization",
+          "claim_ids": [
+            "c2"
+          ]
+        },
+        {
+          "id": "pages",
+          "title": "Design for page-level sharing",
+          "detail": "Your agent only sees pages the user selects during consent. Add a 're-share pages' path in your UI.",
+          "owner": "agent",
+          "effort": "30 min",
+          "url": null,
+          "claim_ids": [
+            "c5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "Get listed (optional)",
+      "goal": "Notion Marketplace listing.",
+      "steps": [
+        {
+          "id": "submit",
+          "title": "Submit to the Marketplace",
+          "detail": "Listing details plus Notion's security review. Rejections come with an emailed explanation; revise and resubmit.",
+          "owner": "you",
+          "effort": "2–6 h",
+          "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview",
+          "claim_ids": [
+            "c3",
+            "c4"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Redirect URI and client credentials",
+      "required_for": "development",
+      "detail": "Enough to start authorization; no submission needed.",
+      "claim_ids": [
+        "c2"
+      ]
+    },
+    {
+      "item": "Security review",
+      "required_for": "listing",
+      "detail": "Required before a Marketplace listing.",
+      "claim_ids": [
+        "c4"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Notion uses capabilities (read/update/insert content, comments, user info) configured on the connection, plus per-page sharing by the user, rather than OAuth scope strings.",
+    "tiers": [
+      {
+        "tier": "Content capabilities",
+        "examples": [
+          "read content",
+          "update content",
+          "insert content"
+        ],
+        "review_impact": "No review; users see the capabilities at consent."
+      },
+      {
+        "tier": "User information",
+        "examples": [
+          "read user information without email",
+          "with email"
+        ],
+        "review_impact": "No review; request emails only if needed."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Installation scope is permanent",
+      "detail": "A connection's installation scope is fixed at creation. To list on the Marketplace later you need an 'Any workspace' connection, which means a new app and having users reconnect.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "title": "Agents see nothing until pages are shared",
+      "detail": "Empty search results usually mean the user didn't share pages during consent, not an auth bug.",
+      "claim_ids": [
+        "c5"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "API returns object_not_found for a page the user can see",
+      "cause": "The page wasn't shared with your connection.",
+      "fix": "Ask the user to add your connection to the page (••• → Connections) or reconnect and select it.",
+      "claim_ids": [
+        "c5"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Write the OAuth exchange and per-workspace token storage",
+      "Build the 'share more pages' prompt",
+      "Draft Marketplace listing copy and security answers"
+    ],
+    "you_must": [
+      "Create the connection in your Notion account and choose the installation scope",
+      "Submit the Marketplace listing and security review"
+    ],
+    "drafts": []
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "A connection's installation scope is chosen at creation and can't be changed; only 'Any workspace' connections can be listed on the Marketplace.",
+      "status": "sourced",
+      "source_ids": [
+        "s1",
+        "s3"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "Authorization can start once you have client credentials and a redirect URI; Marketplace submission isn't required.",
+      "status": "sourced",
+      "source_ids": [
+        "s2"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c3",
+      "text": "Notion reviews every Marketplace submission and emails an explanation if it isn't approved.",
+      "status": "sourced",
+      "source_ids": [
+        "s3"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c4",
+      "text": "Public connections must pass a Notion security review before listing.",
+      "status": "sourced",
+      "source_ids": [
+        "s4"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c5",
+      "text": "Users select which pages the integration can access during OAuth consent.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Standard Notion behaviour, not quoted from a retrieved page in this pass."
+    },
+    {
+      "id": "c6",
+      "text": "Notion's OAuth authorization endpoint exists and handles an authorization request (tested with an unregistered client_id).",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Endpoint exists: HTTP 302 and redirects to app.notion.com for a request with an unregistered client_id; the response content wasn't checked.",
+      "test": {
+        "check": "authorize_endpoint",
+        "target": "https://api.notion.com/v1/oauth/authorize"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview",
+      "title": "Notion — Public integrations overview",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://developers.notion.com/guides/authorization/overview",
+      "title": "Notion — Authorization",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s3",
+      "url": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/marketplace-listing",
+      "title": "Notion — Marketplace listing",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s4",
+      "url": "https://developers.notion.com/guides/get-started/public-connections",
+      "title": "Notion — Public connections",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://api.notion.com/v1/oauth/authorize",
+      "title": "Live check (authorize_endpoint) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [],
+    "authorizeUrls": [
+      "https://api.notion.com/v1/oauth/authorize"
+    ],
+    "links": []
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "authorize_endpoint",
+      "target": "https://api.notion.com/v1/oauth/authorize",
+      "result": "Endpoint exists: HTTP 302 and redirects to app.notion.com for a request with an unregistered client_id; the response content wasn't checked.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:54.286Z"
+    },
+    {
+      "id": "p2",
+      "check": "link",
+      "target": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/overview",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:54.411Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://developers.notion.com/guides/authorization/overview",
+      "label": "s2",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:54.493Z"
+    },
+    {
+      "id": "p4",
+      "check": "link",
+      "target": "https://developers.notion.com/guides/connections-and-tokens/public-integrations/marketplace-listing",
+      "label": "s3",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:54.622Z"
+    },
+    {
+      "id": "p5",
+      "check": "link",
+      "target": "https://developers.notion.com/guides/get-started/public-connections",
+      "label": "s4",
+      "result": "Reachable: HTTP 200 after redirect to developers.notion.com.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:55.162Z"
+    }
+  ],
+  "oauth_metadata": null
+}

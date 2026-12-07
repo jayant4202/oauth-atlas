@@ -1,0 +1,356 @@
+{
+  "app": {
+    "name": "GitHub",
+    "slug": "github",
+    "website": "https://github.com",
+    "category": "Developer tools",
+    "developer_portal_url": "https://github.com/settings/developers",
+    "docs_url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps"
+  },
+  "summary": "The easiest provider here: register an OAuth app or a GitHub App in a few minutes and any GitHub user can authorize it right away, with no provider review. The real decisions are which app type to use (GitHub recommends GitHub Apps) and how organization owners' app-access policies affect your users.",
+  "difficulty": {
+    "level": "easy",
+    "score": 1,
+    "rationale": "Self-serve registration with no review for normal use; only Marketplace listing involves GitHub staff."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 0.25,
+      "max_hours": 2,
+      "note": "Minutes to register; longer if you choose a GitHub App and design fine-grained permissions."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 0,
+      "note": "No provider approval to let other users connect. Organization owners may need to approve access to their org's data."
+    },
+    "total_to_production": "Same day"
+  },
+  "gate": {
+    "type": "self_serve",
+    "description": "Any GitHub user can authorize your app as soon as it exists.",
+    "needed_when": "A review only applies if you list the app on GitHub Marketplace."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "Managed OAuth apps exist for GitHub (e.g. Composio lists GitHub as managed). Because your own app costs minutes, create it early so users see your name on the consent screen."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "A working authorize → token flow with your own account.",
+      "steps": [
+        {
+          "id": "choose",
+          "title": "Choose OAuth app vs GitHub App",
+          "detail": "OAuth apps act as the user with broad scopes (e.g. repo). GitHub Apps use fine-grained permissions, are installed on specific repos/orgs, and get rate limits that scale with installs. For an agent acting on a user's repos, GitHub recommends a GitHub App.",
+          "owner": "you",
+          "effort": "10 min",
+          "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+          "claim_ids": [
+            "c2"
+          ]
+        },
+        {
+          "id": "register",
+          "title": "Register the app",
+          "detail": "Settings → Developer settings → OAuth Apps (or GitHub Apps) → New. Set the app name, homepage URL and the callback URL. Copy the client ID and generate a client secret into your secret store.",
+          "owner": "you",
+          "effort": "5 min",
+          "url": "https://github.com/settings/developers",
+          "claim_ids": [
+            "c1"
+          ]
+        },
+        {
+          "id": "flow",
+          "title": "Implement the web flow",
+          "detail": "Redirect to the authorize endpoint with client_id, redirect_uri, scope and a random state; exchange the code at the token endpoint. Request the narrowest scopes your agent needs.",
+          "owner": "agent",
+          "effort": "30–60 min",
+          "url": null,
+          "claim_ids": [
+            "c3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Go to production",
+      "goal": "Real users and orgs can connect.",
+      "steps": [
+        {
+          "id": "orgs",
+          "title": "Plan for organization approval",
+          "detail": "If an org has OAuth app access restrictions enabled, members can't grant your OAuth app access to org resources until an owner approves it. GitHub Apps that need org permissions also need an owner to approve the installation. Tell users this in your connect UI.",
+          "owner": "you",
+          "effort": "15 min",
+          "url": null,
+          "claim_ids": [
+            "c4"
+          ]
+        },
+        {
+          "id": "limits",
+          "title": "Design for rate limits",
+          "detail": "OAuth app tokens use the user's 5,000 requests/hour. There's also a cap of 2,000 token requests per hour per app. GitHub App installation tokens scale with repos and users.",
+          "owner": "agent",
+          "effort": "30 min",
+          "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/rate-limits-for-oauth-apps",
+          "claim_ids": [
+            "c5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "Get listed (optional)",
+      "goal": "Discoverability on GitHub Marketplace.",
+      "steps": [
+        {
+          "id": "market",
+          "title": "Submit to GitHub Marketplace if you want a listing",
+          "detail": "Not needed for users to connect. Listing requirements and review apply only if you want to appear in the Marketplace.",
+          "owner": "you",
+          "effort": "1–3 h",
+          "url": null,
+          "claim_ids": [
+            "c6"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "GitHub account",
+      "required_for": "development",
+      "detail": "Any personal account or an organization you administer can own the app.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "item": "HTTPS callback URL",
+      "required_for": "production",
+      "detail": "Use https for production callbacks; localhost is fine while developing.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "OAuth app scopes are coarse (repo grants read/write to all private repos). GitHub App permissions are fine-grained per resource, which is better for least privilege.",
+    "tiers": [
+      {
+        "tier": "OAuth app scopes",
+        "examples": [
+          "read:user",
+          "repo",
+          "workflow"
+        ],
+        "review_impact": "No GitHub review, but broad scopes like repo alarm org admins and users."
+      },
+      {
+        "tier": "GitHub App permissions",
+        "examples": [
+          "contents: read",
+          "issues: write"
+        ],
+        "review_impact": "No GitHub review. Org owners approve installs that request org permissions."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Org policies, not GitHub, are the usual blocker",
+      "detail": "Enterprise and organization owners often restrict third-party OAuth apps. Expect some users to see 'access restricted' until an owner approves your app.",
+      "claim_ids": [
+        "c4"
+      ]
+    },
+    {
+      "title": "Token request rate limit",
+      "detail": "Generating more than 2,000 tokens per hour per app temporarily blocks new tokens. Cache tokens; don't re-authorize per task.",
+      "claim_ids": [
+        "c5"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "User authorized, but your agent gets 404/403 on org repos",
+      "cause": "The organization restricts OAuth app access and hasn't approved your app.",
+      "fix": "Ask an org owner to approve the app under Organization settings → Third-party access, or switch to a GitHub App installed on the org.",
+      "claim_ids": [
+        "c4"
+      ]
+    },
+    {
+      "symptom": "redirect_uri mismatch error",
+      "cause": "The callback URL doesn't match the registered one.",
+      "fix": "Register the exact callback URL, including the path.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Recommend OAuth app vs GitHub App from your use case",
+      "Generate the minimal scope or permission set",
+      "Write the authorize/token exchange code and state/PKCE handling",
+      "Draft the 'ask your org owner' message for users"
+    ],
+    "you_must": [
+      "Create the app while signed in to GitHub",
+      "Store the client secret in your secret manager",
+      "Decide which account or org owns the app"
+    ],
+    "drafts": [
+      {
+        "title": "Message for users whose org blocks the app",
+        "content": "Your GitHub organization restricts third-party apps, so <YourApp> can't see its repositories yet. Please ask an organization owner to approve <YourApp> in GitHub: Organization settings → Third-party access → OAuth app policy. Once it's approved, reconnect in <YourApp>."
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Anyone with a GitHub account can register an OAuth app from Developer settings; no GitHub review is required for users to authorize it.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Consistent with GitHub's docs and common practice, but no official page retrieved in this pass states 'no review' outright."
+    },
+    {
+      "id": "c2",
+      "text": "GitHub prefers GitHub Apps over OAuth apps; GitHub App installation rate limits scale with repositories and users.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c3",
+      "text": "GitHub's web authorization endpoint exists and handles an authorization request (tested with an unregistered client_id).",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Endpoint exists: HTTP 302 and redirects to github.com for a request with an unregistered client_id; the response content wasn't checked.",
+      "test": {
+        "check": "authorize_endpoint",
+        "target": "https://github.com/login/oauth/authorize"
+      }
+    },
+    {
+      "id": "c4",
+      "text": "With an organization application policy active, only an org owner can authorize OAuth app access to that org; GitHub Apps needing org permissions need owner approval.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c5",
+      "text": "OAuth apps are limited to 2,000 access token requests per hour; OAuth tokens use the user's 5,000 requests/hour API quota.",
+      "status": "sourced",
+      "source_ids": [
+        "s2"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c6",
+      "text": "GitHub Marketplace listing is optional and only it involves a review.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Marketplace review docs weren't retrieved in this research pass."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "title": "GitHub Docs — Differences between GitHub Apps and OAuth apps",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/rate-limits-for-oauth-apps",
+      "title": "GitHub Docs — Rate limits for OAuth apps",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://github.com/login/oauth/authorize",
+      "title": "Live check (authorize_endpoint) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [],
+    "authorizeUrls": [
+      "https://github.com/login/oauth/authorize"
+    ],
+    "links": [
+      {
+        "url": "https://github.com/settings/developers",
+        "label": "developer settings"
+      }
+    ]
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "authorize_endpoint",
+      "target": "https://github.com/login/oauth/authorize",
+      "result": "Endpoint exists: HTTP 302 and redirects to github.com for a request with an unregistered client_id; the response content wasn't checked.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:47.206Z"
+    },
+    {
+      "id": "p2",
+      "check": "link",
+      "target": "https://github.com/settings/developers",
+      "label": "developer settings",
+      "result": "Reachable: HTTP 200 after redirect to github.com.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:47.279Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:47.348Z"
+    },
+    {
+      "id": "p4",
+      "check": "link",
+      "target": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/rate-limits-for-oauth-apps",
+      "label": "s2",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:47.362Z"
+    }
+  ],
+  "oauth_metadata": null
+}

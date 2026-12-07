@@ -1,0 +1,346 @@
+{
+  "app": {
+    "name": "Salesforce",
+    "slug": "salesforce",
+    "website": "https://www.salesforce.com",
+    "category": "CRM",
+    "developer_portal_url": "https://developer.salesforce.com/signup",
+    "docs_url": "https://developer.salesforce.com/docs/platform/sfdx-dev/guide/sfdx-dev-auth-connected-app.html"
+  },
+  "summary": "Salesforce is mid-transition. New integrations should use External Client Apps (ECAs), because creating new Connected Apps is disabled by default from Spring '26 and needs Salesforce Support to re-enable it per org. There's no review to connect customers' orgs with OAuth. The gates are on the customer side: admins control app access policies, and packaging or distributing an ECA to other orgs takes extra setup. AppExchange listing involves a paid security review.",
+  "difficulty": {
+    "level": "moderate",
+    "score": 3,
+    "rationale": "No provider review for OAuth itself, but platform churn (Connected Apps → ECAs) and customer admin policies add work."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 2,
+      "max_hours": 10,
+      "note": "Developer Edition org plus ECA setup; distributing across customer orgs takes packaging/admin steps."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 7,
+      "note": "No Salesforce approval for OAuth access. The upper bound covers a Support ticket if you need a legacy Connected App (estimate). AppExchange security review isn't included."
+    },
+    "total_to_production": "Days; longer if you pursue AppExchange"
+  },
+  "gate": {
+    "type": "self_serve",
+    "description": "Any org's users can authorize your app subject to that org's admin policies. AppExchange listing has its own security review.",
+    "needed_when": "Only AppExchange listing needs Salesforce's review."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "Salesforce is on Composio's managed list, but custom instances or private My Domain setups need your own OAuth app."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "OAuth into your own Developer Edition org.",
+      "steps": [
+        {
+          "id": "org",
+          "title": "Get a free Developer Edition org",
+          "detail": "Sign up at developer.salesforce.com.",
+          "owner": "you",
+          "effort": "15 min",
+          "url": "https://developer.salesforce.com/signup",
+          "claim_ids": [
+            "c6"
+          ]
+        },
+        {
+          "id": "eca",
+          "title": "Create an External Client App",
+          "detail": "Setup → External Client App Manager → New. Enable OAuth, set the callback URL and scopes (api, refresh_token, offline_access). Don't depend on the username-password flow: ECAs don't support it.",
+          "owner": "you",
+          "effort": "30 min",
+          "url": "https://developer.salesforce.com/docs/platform/sfdx-dev/guide/sfdx-dev-auth-connected-app.html",
+          "claim_ids": [
+            "c1",
+            "c3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Go to production",
+      "goal": "Customers' orgs can connect.",
+      "steps": [
+        {
+          "id": "policies",
+          "title": "Document admin policies for customers",
+          "detail": "Customer admins can restrict which users may authorize external apps and set token policies. Give them a setup page.",
+          "owner": "agent",
+          "effort": "1 h",
+          "url": null,
+          "claim_ids": [
+            "c6"
+          ]
+        },
+        {
+          "id": "legacy",
+          "title": "If you truly need a new Connected App",
+          "detail": "Ask Salesforce Support to enable the org permission (one time per org). Existing Connected Apps keep working.",
+          "owner": "you",
+          "effort": "Support ticket",
+          "url": null,
+          "claim_ids": [
+            "c2"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Salesforce org (Developer Edition is free)",
+      "required_for": "development",
+      "detail": "Where you create the ECA.",
+      "claim_ids": [
+        "c6"
+      ]
+    },
+    {
+      "item": "Callback URL and OAuth scopes",
+      "required_for": "development",
+      "detail": "Configured on the ECA.",
+      "claim_ids": [
+        "c1"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Salesforce OAuth scopes are broad (api grants REST API access as the user); fine-grained control comes from the user's profile and permission sets in their org.",
+    "tiers": [
+      {
+        "tier": "Common",
+        "examples": [
+          "api",
+          "refresh_token",
+          "offline_access",
+          "openid"
+        ],
+        "review_impact": "No Salesforce review; customer admins control access."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Connected App retirement date is unconfirmed",
+      "detail": "A vendor release note says Salesforce will stop supporting Connected Apps in Winter '27 (October 2026). Salesforce's own pages retrieved here don't confirm it, so build on ECAs either way.",
+      "claim_ids": [
+        "c4"
+      ]
+    },
+    {
+      "title": "Username-password flow is going away",
+      "detail": "ECAs don't support it. Use authorization code with PKCE, or JWT bearer for server-to-server.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "No 'New Connected App' button",
+      "cause": "Creation of new Connected Apps is disabled by default from Spring '26.",
+      "fix": "Create an External Client App instead, or ask Support to enable the org permission.",
+      "claim_ids": [
+        "c1",
+        "c2"
+      ]
+    },
+    {
+      "symptom": "OAUTH_APP_BLOCKED or user not approved",
+      "cause": "The customer org's admin policy restricts the app.",
+      "fix": "Ask the admin to approve users or relax the policy for your app.",
+      "claim_ids": [
+        "c6"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Generate ECA settings and the OAuth (PKCE) implementation",
+      "Write a customer admin setup page",
+      "Check for username-password flow use in your code"
+    ],
+    "you_must": [
+      "Create the org and the ECA",
+      "Open a Support case if you need a legacy Connected App"
+    ],
+    "drafts": []
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "From Spring '26, creating new Connected Apps is disabled by default in all orgs; Salesforce recommends External Client Apps for new integrations.",
+      "status": "sourced",
+      "source_ids": [
+        "s1",
+        "s2"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "To create a Connected App anyway, Salesforce Support must enable an org permission (one time per org); existing Connected Apps keep working.",
+      "status": "sourced",
+      "source_ids": [
+        "s2"
+      ],
+      "note": "From a vendor's release note quoting Salesforce."
+    },
+    {
+      "id": "c3",
+      "text": "External Client Apps don't support the OAuth 2.0 username-password flow.",
+      "status": "sourced",
+      "source_ids": [
+        "s2"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c4",
+      "text": "A third-party vendor note says Salesforce planned to end support for Connected Apps in the Winter '27 release (around October 2026).",
+      "status": "uncertain",
+      "source_ids": [
+        "s2"
+      ],
+      "note": "Not confirmed in the Salesforce documentation we retrieved. Treat as a signal to build on External Client Apps rather than a firm date. Checked 2026-12-08."
+    },
+    {
+      "id": "c5",
+      "text": "Salesforce publishes an OpenID Connect discovery document on login.salesforce.com.",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Discovery document found. authorization_endpoint=https://login.salesforce.com/services/oauth2/authorize; PKCE=S256.",
+      "test": {
+        "check": "discovery",
+        "target": "https://login.salesforce.com/.well-known/openid-configuration"
+      }
+    },
+    {
+      "id": "c6",
+      "text": "Customer org admins control which users can authorize external apps.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Standard Salesforce admin capability; not quoted from a retrieved page in this pass."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://developer.salesforce.com/docs/platform/sfdx-dev/guide/sfdx-dev-auth-connected-app.html",
+      "title": "Salesforce — Create a Connected App in your org (ECA preferred)",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://support.ptc.com/help/servicemaxcore/en/articles/release_notes/what-s-changed-sb-45-0.html",
+      "title": "PTC ServiceMax release notes — Salesforce Connected App changes",
+      "kind": "third_party",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://login.salesforce.com/.well-known/openid-configuration",
+      "title": "Live check (discovery) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [
+      "login.salesforce.com"
+    ],
+    "authorizeUrls": [],
+    "links": []
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "discovery",
+      "target": "https://login.salesforce.com/.well-known/openid-configuration",
+      "result": "Discovery document found. authorization_endpoint=https://login.salesforce.com/services/oauth2/authorize; PKCE=S256.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:55.627Z"
+    },
+    {
+      "id": "p2",
+      "check": "authorize_endpoint",
+      "target": "https://login.salesforce.com/services/oauth2/authorize",
+      "result": "Endpoint exists: HTTP 400 for a request with an unregistered client_id; the response refers to the invalid client/request.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:55.672Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://developer.salesforce.com/docs/platform/sfdx-dev/guide/sfdx-dev-auth-connected-app.html",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:55.740Z"
+    }
+  ],
+  "oauth_metadata": {
+    "source": "https://login.salesforce.com/.well-known/openid-configuration",
+    "issuer": "https://login.salesforce.com",
+    "authorization_endpoint": "https://login.salesforce.com/services/oauth2/authorize",
+    "token_endpoint": "https://login.salesforce.com/services/oauth2/token",
+    "userinfo_endpoint": "https://login.salesforce.com/services/oauth2/userinfo",
+    "revocation_endpoint": "https://login.salesforce.com/services/oauth2/revoke",
+    "registration_endpoint": "https://login.salesforce.com/services/oauth2/register",
+    "grant_types_supported": [
+      "authorization_code",
+      "refresh_token"
+    ],
+    "code_challenge_methods_supported": [
+      "S256"
+    ],
+    "token_endpoint_auth_methods_supported": [
+      "client_secret_post",
+      "client_secret_basic",
+      "private_key_jwt",
+      "tls_client_auth"
+    ],
+    "response_types_supported": [
+      "code",
+      "token",
+      "token id_token"
+    ],
+    "scopes_supported_sample": [
+      "cdp_ingest_api",
+      "custom_permissions",
+      "cdp_segment_api",
+      "content",
+      "cdp_api",
+      "chatbot_api",
+      "cdp_identityresolution_api",
+      "interaction_api",
+      "wave_api",
+      "web",
+      "cdp_calculated_insight_api",
+      "einstein_gpt_api",
+      "offline_access",
+      "id",
+      "api"
+    ]
+  }
+}

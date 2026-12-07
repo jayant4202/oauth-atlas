@@ -1,0 +1,478 @@
+{
+  "app": {
+    "name": "Slack",
+    "slug": "slack",
+    "website": "https://slack.com",
+    "category": "Team chat",
+    "developer_portal_url": "https://api.slack.com/apps",
+    "docs_url": "https://docs.slack.dev/app-management/distribution/"
+  },
+  "summary": "Creating a Slack app and letting other workspaces install it needs no review: complete the distribution checklist and activate public distribution. For AI agents, though, there's a catch. Since May 2025, commercially distributed apps that aren't approved for the Slack Marketplace can call conversations.history and conversations.replies only once a minute, 15 messages per call. In practice, Marketplace review becomes part of the critical path.",
+  "difficulty": {
+    "level": "moderate",
+    "score": 3,
+    "rationale": "Self-serve to distribute, but agents that read message history effectively need Marketplace approval, and its timing isn't published."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 1,
+      "max_hours": 16,
+      "note": "About 1 hour for an unlisted app. Marketplace submission adds listing assets, a security and compliance questionnaire, and test instructions."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 60,
+      "note": "0 for unlisted distribution. Slack doesn't publish a Marketplace review SLA: the estimate appears on your submission page, and every resubmission resets your place in the queue."
+    },
+    "total_to_production": "Same day (unlisted, low-volume); weeks for Marketplace approval when you need full history-read rate limits"
+  },
+  "gate": {
+    "type": "optional_review",
+    "description": "Public distribution is self-serve. Marketplace review is optional on paper, but it lifts the 2025 rate limits on reading history.",
+    "needed_when": "When your agent reads channel or thread history at volume, or customers only allow directory-listed apps."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "Slack is on Composio's managed list (two managed apps with different rate limits). Shared apps carry the same non-Marketplace rate-limit question, so check which app type you get."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "App installed in your own workspace.",
+      "steps": [
+        {
+          "id": "create",
+          "title": "Create the app",
+          "detail": "api.slack.com/apps → Create New App (from manifest is fastest). Add bot/user token scopes and an HTTPS redirect URL.",
+          "owner": "you",
+          "effort": "20 min",
+          "url": "https://api.slack.com/apps",
+          "claim_ids": [
+            "c1"
+          ]
+        },
+        {
+          "id": "manifest",
+          "title": "Generate the app manifest and scopes",
+          "detail": "Keep scopes minimal; reviewers reject unused scopes later. Use a state parameter in the OAuth flow.",
+          "owner": "agent",
+          "effort": "20 min",
+          "url": null,
+          "claim_ids": [
+            "c6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Go to production (unlisted)",
+      "goal": "Other workspaces can install via an Add to Slack link.",
+      "steps": [
+        {
+          "id": "distribute",
+          "title": "Activate public distribution",
+          "detail": "Manage Distribution → complete the checklist (OAuth flow, HTTPS redirect URLs, no hard-coded tokens) → Activate Public Distribution. You get a shareable install URL.",
+          "owner": "you",
+          "effort": "15 min",
+          "url": "https://docs.slack.dev/app-management/distribution/",
+          "claim_ids": [
+            "c1"
+          ]
+        },
+        {
+          "id": "admins",
+          "title": "Expect admin approval in some workspaces",
+          "detail": "Workspaces can require admin approval for installs, or allow only Marketplace-listed apps.",
+          "owner": "you",
+          "effort": "—",
+          "url": null,
+          "claim_ids": [
+            "c2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "name": "Get listed in the Slack Marketplace",
+      "goal": "Higher rate limits for history reads, plus discoverability.",
+      "steps": [
+        {
+          "id": "prep",
+          "title": "Prepare the submission",
+          "detail": "Listing copy, icons, privacy policy, support page, security and compliance answers, reviewer test instructions and a test workspace.",
+          "owner": "agent",
+          "effort": "4–10 h",
+          "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+          "claim_ids": [
+            "c6"
+          ]
+        },
+        {
+          "id": "review",
+          "title": "Preliminary and functional review",
+          "detail": "Two stages. Each resubmission resets your queue position. After approval, changing scopes or features means resubmitting.",
+          "owner": "provider",
+          "effort": "Unpublished; check your submission page",
+          "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide",
+          "claim_ids": [
+            "c4",
+            "c5"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "HTTPS redirect URLs and a working OAuth flow",
+      "required_for": "production",
+      "detail": "Part of the public-distribution checklist.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "item": "Marketplace approval",
+      "required_for": "listing",
+      "detail": "Also needed to avoid Tier 1 limits on conversations.history and replies for commercially distributed apps.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Bot scopes act as the app; user scopes act as the installing user. Agents usually need channels:history / groups:history to read context, and those reads are what the 2025 limits target.",
+    "tiers": [
+      {
+        "tier": "Messaging",
+        "examples": [
+          "chat:write",
+          "commands"
+        ],
+        "review_impact": "No extra gate."
+      },
+      {
+        "tier": "History reads",
+        "examples": [
+          "channels:history",
+          "groups:history",
+          "im:history"
+        ],
+        "review_impact": "Allowed without review, but non-Marketplace commercial apps are limited to 1 req/min and 15 messages per call on conversations.history and conversations.replies."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "The 2025 rate-limit change targets AI-style reads",
+      "detail": "Since 29 May 2025, new installs of commercially distributed non-Marketplace apps get Tier 1 (1 req/min) and a 15-message cap on conversations.history and conversations.replies. Internal custom apps keep 50+ req/min.",
+      "claim_ids": [
+        "c3"
+      ]
+    },
+    {
+      "title": "Approval locks your configuration",
+      "detail": "Once listed, changing scopes or features needs a new review, so plan your scopes before you submit.",
+      "claim_ids": [
+        "c5"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "ratelimited errors after a few history calls",
+      "cause": "Non-Marketplace commercial app on Tier 1 limits for conversations.history/replies.",
+      "fix": "Use the Events API to capture messages as they arrive, cache aggressively, and apply for Marketplace listing.",
+      "claim_ids": [
+        "c3"
+      ]
+    },
+    {
+      "symptom": "Customer can't install: 'app not approved'",
+      "cause": "The workspace only allows directory-listed apps, or requires admin approval.",
+      "fix": "Send the admin an approval request with your security documentation; pursue a Marketplace listing.",
+      "claim_ids": [
+        "c2"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Generate the app manifest with minimal scopes",
+      "Design an Events-API-first ingestion that avoids history polling",
+      "Draft Marketplace listing copy, reviewer test instructions and security answers",
+      "Check that redirect URLs, privacy and support pages are live"
+    ],
+    "you_must": [
+      "Create the app and activate distribution in your Slack account",
+      "Provide a test workspace and accounts for reviewers",
+      "Accept the Slack Marketplace terms and submit"
+    ],
+    "drafts": [
+      {
+        "title": "Reviewer test instructions",
+        "content": "1) Install from <install URL> into the provided test workspace <name>.\n2) In #atlas-test, mention @YourApp \"summarise this thread\".\n3) The app reads the thread (conversations.replies), posts a summary, and stores nothing beyond 24 hours.\n4) Uninstall from App Settings → Remove; data is deleted within 24 hours (see the privacy policy section 4)."
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "After completing the Manage Distribution checklist (including SSL redirect URLs) you can Activate Public Distribution and get a shareable install URL.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "Some workspaces restrict installs to admins or to apps listed in the directory.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c3",
+      "text": "From 29 May 2025, conversations.history and conversations.replies are Tier 1 (1 request/minute) with a limit of 15 messages per request for commercially distributed apps not approved for the Marketplace; internal custom apps keep 50+ requests/minute.",
+      "status": "sourced",
+      "source_ids": [
+        "s2",
+        "s3"
+      ],
+      "note": "Slack's changelog says the new limits are not applied to existing installations of unlisted distributed apps (only new apps and new installs). A third-party post claims that exemption ended in March 2026; Slack hasn't confirmed this as of 2026-12-08."
+    },
+    {
+      "id": "c4",
+      "text": "Slack doesn't publish a fixed review duration; the estimate is shown on the submission page, and resubmitting resets your queue position.",
+      "status": "sourced",
+      "source_ids": [
+        "s4"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c5",
+      "text": "After publication, changes to configuration, features or scopes require resubmission for review.",
+      "status": "sourced",
+      "source_ids": [
+        "s5"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c6",
+      "text": "Reviewers check correct OAuth 2.0 use, including a state parameter when private data is involved.",
+      "status": "sourced",
+      "source_ids": [
+        "s5"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c7",
+      "text": "Slack's OAuth v2 authorization endpoint exists and handles an authorization request (tested with an unregistered client_id).",
+      "status": "tested",
+      "source_ids": [
+        "p2"
+      ],
+      "note": "Live check 2026-12-07: Endpoint exists: HTTP 200 for a request with an unregistered client_id; the response content wasn't checked.",
+      "test": {
+        "check": "authorize_endpoint",
+        "target": "https://slack.com/oauth/v2/authorize"
+      }
+    },
+    {
+      "id": "c8",
+      "text": "Slack publishes an OpenID Connect discovery document (Sign in with Slack).",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Discovery document found. authorization_endpoint=https://slack.com/openid/connect/authorize; PKCE=not advertised.",
+      "test": {
+        "check": "discovery",
+        "target": "https://slack.com/.well-known/openid-configuration"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://docs.slack.dev/app-management/distribution/",
+      "title": "Slack — App lifecycle & distribution",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps",
+      "title": "Slack changelog — Rate limit changes for non-Marketplace apps (2025-05-29)",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s3",
+      "url": "https://api.slack.com/changelog/2025-05-terms-rate-limit-update-and-faq",
+      "title": "Slack — Terms and rate limit update FAQ (May 2025)",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s4",
+      "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide",
+      "title": "Slack — Marketplace review guide",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s5",
+      "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+      "title": "Slack — Marketplace app guidelines and requirements",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p2",
+      "url": "https://slack.com/oauth/v2/authorize",
+      "title": "Live check (authorize_endpoint) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    },
+    {
+      "id": "p1",
+      "url": "https://slack.com/.well-known/openid-configuration",
+      "title": "Live check (discovery) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [
+      "slack.com"
+    ],
+    "authorizeUrls": [
+      "https://slack.com/oauth/v2/authorize"
+    ],
+    "links": [
+      {
+        "url": "https://api.slack.com/apps",
+        "label": "Slack app console"
+      }
+    ]
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "discovery",
+      "target": "https://slack.com/.well-known/openid-configuration",
+      "result": "Discovery document found. authorization_endpoint=https://slack.com/openid/connect/authorize; PKCE=not advertised.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:55.994Z"
+    },
+    {
+      "id": "p2",
+      "check": "authorize_endpoint",
+      "target": "https://slack.com/oauth/v2/authorize",
+      "result": "Endpoint exists: HTTP 200 for a request with an unregistered client_id; the response content wasn't checked.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:56.217Z"
+    },
+    {
+      "id": "p3",
+      "check": "authorize_endpoint",
+      "target": "https://slack.com/openid/connect/authorize",
+      "result": "HTTP 404: no authorization endpoint at this URL.",
+      "outcome": "fail",
+      "at": "2026-12-07T19:51:56.470Z"
+    },
+    {
+      "id": "p4",
+      "check": "link",
+      "target": "https://api.slack.com/apps",
+      "label": "Slack app console",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:56.744Z"
+    },
+    {
+      "id": "p5",
+      "check": "link",
+      "target": "https://docs.slack.dev/app-management/distribution/",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:57.810Z"
+    },
+    {
+      "id": "p6",
+      "check": "link",
+      "target": "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps",
+      "label": "s2",
+      "result": "Reachable: HTTP 200 after redirect to docs.slack.dev.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:58.253Z"
+    },
+    {
+      "id": "p7",
+      "check": "link",
+      "target": "https://api.slack.com/changelog/2025-05-terms-rate-limit-update-and-faq",
+      "label": "s3",
+      "result": "Reachable: HTTP 200 after redirect to docs.slack.dev.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:00.234Z"
+    },
+    {
+      "id": "p8",
+      "check": "link",
+      "target": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide",
+      "label": "s4",
+      "result": "Reachable: HTTP 200 after redirect to docs.slack.dev.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:01.264Z"
+    },
+    {
+      "id": "p9",
+      "check": "link",
+      "target": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/",
+      "label": "s5",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:02.386Z"
+    }
+  ],
+  "oauth_metadata": {
+    "source": "https://slack.com/.well-known/openid-configuration",
+    "issuer": "https://slack.com",
+    "authorization_endpoint": "https://slack.com/openid/connect/authorize",
+    "token_endpoint": "https://slack.com/api/openid.connect.token",
+    "userinfo_endpoint": "https://slack.com/api/openid.connect.userInfo",
+    "grant_types_supported": [
+      "authorization_code"
+    ],
+    "token_endpoint_auth_methods_supported": [
+      "client_secret_post",
+      "client_secret_basic"
+    ],
+    "response_types_supported": [
+      "code"
+    ],
+    "scopes_supported_sample": [
+      "openid",
+      "profile",
+      "email"
+    ]
+  }
+}

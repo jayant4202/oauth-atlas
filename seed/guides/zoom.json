@@ -1,0 +1,351 @@
+{
+  "app": {
+    "name": "Zoom",
+    "slug": "zoom",
+    "website": "https://zoom.us",
+    "category": "Meetings",
+    "developer_portal_url": "https://marketplace.zoom.us/develop/create",
+    "docs_url": "https://developers.zoom.us/docs/distribute/app-review-process/"
+  },
+  "summary": "Building is quick, but an unpublished Zoom app can only be installed by users in your own Zoom account. To let any customer connect, you have to publish through Zoom's App Marketplace review. Zoom targets about 5 business days for a first response; forum reports range from a few days to about 7 business days per round, and feedback rounds add more. For a limited beta, Zoom can approve time-limited external authorization URLs.",
+  "difficulty": {
+    "level": "hard",
+    "score": 4,
+    "rationale": "Review is mandatory before external users can install; timing varies with feedback rounds."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 2,
+      "max_hours": 16,
+      "note": "App build plus submission material: scope justifications, test plan, test account, privacy and support URLs, security questionnaire."
+    },
+    "approval_wait": {
+      "min_days": 5,
+      "max_days": 30,
+      "note": "Zoom cites a response within 5 business days. A Zoom developer-forum thread has staff saying a couple of days and a developer reporting about 7 business days; each feedback round restarts the wait, so budget 1–4 weeks."
+    },
+    "total_to_production": "About 1–4 weeks"
+  },
+  "gate": {
+    "type": "required_review",
+    "description": "Unpublished apps are limited to your own account; external users need a published (reviewed) app or a Zoom-approved beta link.",
+    "needed_when": "Before any user outside your Zoom account can install."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "Zoom is on Composio's managed list. That's the fastest way to let real customers connect while your own app is in review."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "Works for users in your own Zoom account.",
+      "steps": [
+        {
+          "id": "create",
+          "title": "Create a General app (user-managed OAuth)",
+          "detail": "Zoom App Marketplace → Develop → Build App. Configure the redirect URL, allow list and scopes.",
+          "owner": "you",
+          "effort": "30 min",
+          "url": "https://marketplace.zoom.us/develop/create",
+          "claim_ids": [
+            "c6"
+          ]
+        },
+        {
+          "id": "scopes",
+          "title": "Request minimum scopes",
+          "detail": "Reviewers check that only the minimum necessary scopes are requested and may ask you to remove some.",
+          "owner": "agent",
+          "effort": "30 min",
+          "url": null,
+          "claim_ids": [
+            "c3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "beta",
+      "name": "Limited external beta (optional)",
+      "goal": "A few outside accounts can test before review.",
+      "steps": [
+        {
+          "id": "share",
+          "title": "Request to share the authorization URL externally",
+          "detail": "Needs Zoom's approval. Links last 4 weeks and can be extended twice, and they stop working once you publish.",
+          "owner": "you",
+          "effort": "15 min + Zoom approval",
+          "url": "https://developers.zoom.us/docs/distribute/sharing-private-and-beta-apps/",
+          "claim_ids": [
+            "c1",
+            "c2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Publish (required for production)",
+      "goal": "Any Zoom user can install.",
+      "steps": [
+        {
+          "id": "submit",
+          "title": "Submit for App Marketplace review",
+          "detail": "Complete the listing, scopes and justifications, technical design, security answers and a test plan with credentials.",
+          "owner": "you",
+          "effort": "4–10 h",
+          "url": "https://developers.zoom.us/docs/distribute/app-review-process/",
+          "claim_ids": [
+            "c4"
+          ]
+        },
+        {
+          "id": "review",
+          "title": "Review and feedback rounds",
+          "detail": "Answer feedback fast; common rejections involve listing clarity, excess scopes and broken test instructions. After approval you may need to manually publish.",
+          "owner": "provider",
+          "effort": "~5 business days per round (target)",
+          "url": "https://developers.zoom.us/docs/distribute/app-submission/common-rejection-issues/",
+          "claim_ids": [
+            "c4",
+            "c5"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Published app (Marketplace review)",
+      "required_for": "production",
+      "detail": "Needed for installs outside your account.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "item": "Test account and test plan for reviewers",
+      "required_for": "production",
+      "detail": "Reviewers must be able to exercise every scope.",
+      "claim_ids": [
+        "c4"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Granular scopes (e.g. meeting:read:meeting) are reviewed for necessity.",
+    "tiers": [
+      {
+        "tier": "All requested scopes",
+        "examples": [
+          "meeting:read:meeting",
+          "cloud_recording:read:list_user_recordings"
+        ],
+        "review_impact": "Each must be justified; extras are rejected."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Beta links expire and die at publish",
+      "detail": "Approved external authorization URLs are valid for 4 weeks (extendable twice) and become invalid once the app is published, so plan to have beta users reconnect.",
+      "claim_ids": [
+        "c2"
+      ]
+    },
+    {
+      "title": "Review timelines are reported inconsistently",
+      "detail": "Zoom cites ~5 business days; forum reports vary widely. Plan for multiple rounds.",
+      "claim_ids": [
+        "c4",
+        "c5"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "'App cannot be installed outside developer account'",
+      "cause": "The app isn't published and no external sharing was approved.",
+      "fix": "Request to share the beta authorization URL, or publish through review.",
+      "claim_ids": [
+        "c1"
+      ]
+    },
+    {
+      "symptom": "Review rejected for scopes",
+      "cause": "Scopes requested that the app doesn't visibly use.",
+      "fix": "Remove the scopes or show their use in the test plan.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Trim the scope list to what features use",
+      "Write the reviewer test plan and scope justifications",
+      "Check listing URLs and copy for common rejection reasons"
+    ],
+    "you_must": [
+      "Create the app in your Zoom developer account",
+      "Request external sharing and submit for review",
+      "Provide reviewer test credentials"
+    ],
+    "drafts": [
+      {
+        "title": "Scope justification table",
+        "content": "meeting:read:meeting — show upcoming meeting titles and times so the assistant can prepare briefs (Feature: Meeting prep, step 2 of test plan).\ncloud_recording:read:list_user_recordings — list recordings the user picks for summarisation (Feature: Summaries, step 4). No other recording data is accessed."
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Private/unpublished apps can only be shared with members of your own Zoom account; sharing the authorization URL externally needs Zoom's approval.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "Approved external authorization URLs are issued for 4 weeks with up to two 4-week extensions and become invalid after publishing.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": "Zoom also caps approved additions (10 for a private account-level app, 100 for user-level), and users who already added the app keep access after the link expires."
+    },
+    {
+      "id": "c3",
+      "text": "Reviewers check that the app requests only the minimum necessary OAuth scopes.",
+      "status": "sourced",
+      "source_ids": [
+        "s2"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c4",
+      "text": "Zoom cites an app review response within 5 business days.",
+      "status": "sourced",
+      "source_ids": [
+        "s3"
+      ],
+      "note": "This is the first response, not end-to-end approval."
+    },
+    {
+      "id": "c5",
+      "text": "Developers on Zoom's forum report approval in roughly a couple of days to about 7 business days per submission; updates after approval also need review.",
+      "status": "uncertain",
+      "source_ids": [
+        "s4"
+      ],
+      "note": "Corrected 2026-12-08 during spot-check: an earlier draft cited this thread for \"2–4 weeks\", which it doesn't say. Multi-week totals are our estimate when several feedback rounds are needed."
+    },
+    {
+      "id": "c6",
+      "text": "Zoom's OAuth authorization endpoint exists and handles an authorization request (tested with an unregistered client_id).",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Endpoint exists: HTTP 302 and redirects to zoom.us for a request with an unregistered client_id; the response content wasn't checked.",
+      "test": {
+        "check": "authorize_endpoint",
+        "target": "https://zoom.us/oauth/authorize"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://developers.zoom.us/docs/distribute/sharing-private-and-beta-apps/",
+      "title": "Zoom — Sharing private and beta apps",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://developers.zoom.us/docs/distribute/app-review-process/",
+      "title": "Zoom — App review process",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s3",
+      "url": "https://developers.zoom.us/blog/how-long-does-app-review-take/",
+      "title": "Zoom developer blog — How long does app review take?",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s4",
+      "url": "https://devforum.zoom.us/t/oauth-app-publishing-timelines/13132",
+      "title": "Zoom Developer Forum — OAuth app publishing timelines",
+      "kind": "community",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://zoom.us/oauth/authorize",
+      "title": "Live check (authorize_endpoint) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [],
+    "authorizeUrls": [
+      "https://zoom.us/oauth/authorize"
+    ],
+    "links": []
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "authorize_endpoint",
+      "target": "https://zoom.us/oauth/authorize",
+      "result": "Endpoint exists: HTTP 302 and redirects to zoom.us for a request with an unregistered client_id; the response content wasn't checked.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:02.749Z"
+    },
+    {
+      "id": "p2",
+      "check": "link",
+      "target": "https://developers.zoom.us/docs/distribute/sharing-private-and-beta-apps/",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:03.502Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://developers.zoom.us/docs/distribute/app-review-process/",
+      "label": "s2",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:03.760Z"
+    },
+    {
+      "id": "p4",
+      "check": "link",
+      "target": "https://developers.zoom.us/blog/how-long-does-app-review-take/",
+      "label": "s3",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:52:03.967Z"
+    }
+  ],
+  "oauth_metadata": null
+}

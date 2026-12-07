@@ -1,0 +1,376 @@
+{
+  "app": {
+    "name": "LinkedIn",
+    "slug": "linkedin",
+    "website": "https://www.linkedin.com",
+    "category": "Social & professional network",
+    "developer_portal_url": "https://www.linkedin.com/developers/apps",
+    "docs_url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access"
+  },
+  "summary": "Two very different paths. 'Sign in with LinkedIn using OpenID Connect' is an open product: any developer can add it and get name, headline and photo in an afternoon. Almost everything an agent would want to do beyond that (post as a member or page, read organisation data, ads) sits behind partner programs LinkedIn approves at its discretion. Those require a vetting survey, tiered access, and may be refused.",
+  "difficulty": {
+    "level": "very_hard",
+    "score": 5,
+    "rationale": "Beyond sign-in, API access is a discretionary partner approval; Community Management needs a dedicated app and two approval tiers."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 1,
+      "max_hours": 12,
+      "note": "1 hour for OIDC sign-in. Partner applications need a company page, a use-case write-up, the vetting survey and a demo."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 90,
+      "note": "0 for open products. Partner programs have no published SLA and approval is discretionary. The upper bound is an estimate, and some applications are never approved."
+    },
+    "total_to_production": "Same day for Sign in with LinkedIn; weeks to months (or never) for partner APIs"
+  },
+  "gate": {
+    "type": "partner_approval",
+    "description": "Open permissions (e.g. OpenID Connect sign-in) are available to everyone; most other permissions require LinkedIn's explicit approval.",
+    "needed_when": "As soon as you need anything beyond the member's basic profile and email."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "LinkedIn is on Composio's managed list. A managed app is often the only practical way to prototype features that would otherwise need partner approval, but check exactly which products and scopes the shared app has."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test (open products)",
+      "goal": "Members can sign in and you get basic profile data.",
+      "steps": [
+        {
+          "id": "page",
+          "title": "Create the app (needs a LinkedIn Company Page)",
+          "detail": "LinkedIn Developers → Create app. Associate it with your company's LinkedIn Page and verify the association from a page admin account.",
+          "owner": "you",
+          "effort": "20 min",
+          "url": "https://www.linkedin.com/developers/apps",
+          "claim_ids": [
+            "c6"
+          ]
+        },
+        {
+          "id": "oidc",
+          "title": "Add 'Sign in with LinkedIn using OpenID Connect'",
+          "detail": "Products tab → request the open product. It grants the openid, profile and email scopes without review.",
+          "owner": "you",
+          "effort": "5 min",
+          "url": null,
+          "claim_ids": [
+            "c1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partner",
+      "name": "Apply for partner APIs",
+      "goal": "Access to posting, organisation or marketing APIs.",
+      "steps": [
+        {
+          "id": "pick",
+          "title": "Pick the single product you need",
+          "detail": "Community Management API must be the only product on its app, so create a dedicated app for it.",
+          "owner": "agent",
+          "effort": "30 min",
+          "url": null,
+          "claim_ids": [
+            "c3"
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "Apply for the Development tier and complete the vetting survey",
+          "detail": "Products that need vetting generate a survey in the Developer Portal, which you must complete within 21 days. Describe the use case concretely and its compliance with LinkedIn's terms.",
+          "owner": "you",
+          "effort": "2–4 h",
+          "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+          "claim_ids": [
+            "c2",
+            "c4"
+          ]
+        },
+        {
+          "id": "wait",
+          "title": "Wait for LinkedIn's decision, then request Standard tier",
+          "detail": "Approval is at LinkedIn's discretion. After Development tier approval, request Standard tier for production use.",
+          "owner": "provider",
+          "effort": "Unpublished; weeks",
+          "url": null,
+          "claim_ids": [
+            "c3",
+            "c5"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "LinkedIn Company Page",
+      "required_for": "development",
+      "detail": "Apps must be associated with a Page, which a page admin verifies.",
+      "claim_ids": [
+        "c6"
+      ]
+    },
+    {
+      "item": "Approved partner program",
+      "required_for": "production",
+      "detail": "Needed for posting, organisation, marketing and most member-data APIs.",
+      "claim_ids": [
+        "c2"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Scopes come from the 'products' added to your app, not from free choice.",
+    "tiers": [
+      {
+        "tier": "Open",
+        "examples": [
+          "openid",
+          "profile",
+          "email"
+        ],
+        "review_impact": "None: available to all developers."
+      },
+      {
+        "tier": "Partner / vetted",
+        "examples": [
+          "w_member_social",
+          "r_organization_social",
+          "rw_ads"
+        ],
+        "review_impact": "LinkedIn's discretionary approval, vetting survey and tiered access."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Design for 'no'",
+      "detail": "Approval is discretionary. Ship your agent without the LinkedIn capability first, and treat approval as an upside.",
+      "claim_ids": [
+        "c5"
+      ]
+    },
+    {
+      "title": "One product per app for Community Management",
+      "detail": "Mixing Community Management with other products on one app isn't allowed for legal and security reasons.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "unauthorized_scope_error for w_member_social",
+      "cause": "The scope belongs to a product your app hasn't been approved for.",
+      "fix": "Apply for the right product, or use a provider that holds the access (managed app).",
+      "claim_ids": [
+        "c2"
+      ]
+    },
+    {
+      "symptom": "Vetting survey expired",
+      "cause": "Not completed within 21 days.",
+      "fix": "Re-apply and complete the survey promptly.",
+      "claim_ids": [
+        "c4"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Map each feature to the exact LinkedIn product and scope",
+      "Draft the use-case description and vetting survey answers",
+      "Implement OIDC sign-in end to end",
+      "Plan a fallback experience if partner access is denied"
+    ],
+    "you_must": [
+      "Verify the Company Page association as a page admin",
+      "Submit product applications and the survey under your company's identity",
+      "Accept LinkedIn's API terms"
+    ],
+    "drafts": [
+      {
+        "title": "Use-case description for a partner application",
+        "content": "<Company> builds <YourApp>, an assistant that helps a member draft LinkedIn posts. The member reviews every post and publishes it explicitly with one click; nothing is posted automatically. We request w_member_social only for that action, store no member network data, and delete tokens on disconnect. Expected volume: <N> members, <M> posts per day."
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Sign in with LinkedIn using OpenID Connect is an open permission available to all developers without special approval.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "Most permissions and partner programs require explicit approval from LinkedIn, granted by use case and compliance.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c3",
+      "text": "Community Management API must be the only product on its developer app; you apply for the Development tier first, then Standard.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c4",
+      "text": "Products that require vetting generate a survey that must be completed within 21 days.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c5",
+      "text": "LinkedIn reviews applications and approves access at its discretion.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": "No review duration is published."
+    },
+    {
+      "id": "c6",
+      "text": "A LinkedIn app must be associated with, and verified by, a LinkedIn Company Page.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Standard portal behaviour, not quoted from a retrieved page in this pass."
+    },
+    {
+      "id": "c7",
+      "text": "LinkedIn publishes an OpenID Connect discovery document.",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Discovery document found. authorization_endpoint=https://www.linkedin.com/oauth/v2/authorization; PKCE=not advertised.",
+      "test": {
+        "check": "discovery",
+        "target": "https://www.linkedin.com/oauth/.well-known/openid-configuration"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "title": "LinkedIn (Microsoft Learn) — Getting access to LinkedIn APIs",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://learn.microsoft.com/en-us/linkedin/shared/linkedin-api-partner-support-guide",
+      "title": "LinkedIn — API partner support guide",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://www.linkedin.com/oauth/.well-known/openid-configuration",
+      "title": "Live check (discovery) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [
+      "www.linkedin.com/oauth"
+    ],
+    "authorizeUrls": [
+      "https://www.linkedin.com/oauth/v2/authorization"
+    ],
+    "links": [
+      {
+        "url": "https://www.linkedin.com/developers/apps",
+        "label": "LinkedIn developer apps"
+      }
+    ]
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "discovery",
+      "target": "https://www.linkedin.com/oauth/.well-known/openid-configuration",
+      "result": "Discovery document found. authorization_endpoint=https://www.linkedin.com/oauth/v2/authorization; PKCE=not advertised.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:52.639Z"
+    },
+    {
+      "id": "p2",
+      "check": "authorize_endpoint",
+      "target": "https://www.linkedin.com/oauth/v2/authorization",
+      "result": "Endpoint exists: HTTP 200 for a request with an unregistered client_id; the response refers to the invalid client/request.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:52.927Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://www.linkedin.com/developers/apps",
+      "label": "LinkedIn developer apps",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.277Z"
+    },
+    {
+      "id": "p4",
+      "check": "link",
+      "target": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.337Z"
+    },
+    {
+      "id": "p5",
+      "check": "link",
+      "target": "https://learn.microsoft.com/en-us/linkedin/shared/linkedin-api-partner-support-guide",
+      "label": "s2",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.365Z"
+    }
+  ],
+  "oauth_metadata": {
+    "source": "https://www.linkedin.com/oauth/.well-known/openid-configuration",
+    "issuer": "https://www.linkedin.com/oauth",
+    "authorization_endpoint": "https://www.linkedin.com/oauth/v2/authorization",
+    "token_endpoint": "https://www.linkedin.com/oauth/v2/accessToken",
+    "userinfo_endpoint": "https://api.linkedin.com/v2/userinfo",
+    "response_types_supported": [
+      "code"
+    ],
+    "scopes_supported_sample": [
+      "openid",
+      "profile",
+      "email"
+    ]
+  }
+}

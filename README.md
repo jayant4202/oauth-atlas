@@ -1,2 +1,102 @@
-# oauth-atlas
-Agent-researched guides for setting up an OAuth app and getting it approved: difficulty, time, gates, and evidence on every claim.
+# OAuth Atlas
+
+**Know what it takes to ship an OAuth app before you start.**
+
+Before your users can connect an app to your product or agent, you need an OAuth app registered with that provider. Sometimes that takes ten minutes. Sometimes it means a paid security assessment and weeks of waiting. OAuth Atlas gives developers and agent builders a guide per provider covering:
+
+- **Difficulty, hands-on time and approval wait**, shown separately, because the wait is usually what hurts.
+- **The approval gate**: self-serve, optional review, required review, security assessment or partner approval, and exactly when it applies.
+- **A step-by-step path**, with each step marked as something **an agent can do** or something **you** must do (accounts, legal, payment, video, submitting).
+- **Requirements, scope tiers, nuances and blockers**, plus ready-to-use drafts such as scope justifications.
+- **Evidence on every claim**: `tested` (a live probe passed), `sourced` (a retrieved page says so) or `uncertain`.
+
+Type any app name or website and a multi-agent pipeline researches the provider, probes its OAuth endpoints, writes the guide, checks it, and publishes a shareable page. You watch each step as it happens.
+
+- **Live:** https://oauth-atlas.apps.jayantgoswami.com (part of [jayantgoswami.com](https://jayantgoswami.com) prototypes)
+- **Library:** 9 curated guides covering every difficulty level and five gate types: GitHub, Google Workspace (Gmail), HubSpot, LinkedIn, Microsoft 365, Notion, Salesforce, Slack and Zoom.
+- **What was checked and corrected:** [docs/VERIFICATION.md](docs/VERIFICATION.md)
+
+---
+
+## Quick start (local)
+
+Requirements: Node 20+ (tested on 26) and npm. No Cloudflare account is needed to run locally.
+
+```bash
+npm ci
+npm test                    # 47 tests: schema, evidence rules, pipeline, API, DB, UI
+npm run db:migrate:local    # create the local D1 (SQLite) database
+npm run db:seed:local       # load the curated library
+npm run dev                 # http://localhost:8787
+```
+
+The library works without any keys. To try **live generation** locally, put your key in `.dev.vars` (git-ignored; see `.dev.vars.example`):
+
+```
+ANTHROPIC_API_KEY=...
+VISITOR_HASH_KEY=any-long-random-string
+```
+
+Deploying to Cloudflare is covered in [docs/SETUP.md](docs/SETUP.md#deploy-to-cloudflare). It takes about 10 minutes.
+
+## How it works
+
+```
+browser ── POST /api/generate (SSE) ──► Worker orchestrator
+                                         │
+   1 Researcher (Claude + web_search/web_fetch) ─► dossier of findings with URLs
+   2 Grounding check (code) ─► keeps only URLs the tools actually retrieved
+   3 Prober (code, no LLM) ─► discovery doc, authorize endpoint, doc links
+   4 Writer = MAKER (Claude, JSON-schema output) ─► draft guide
+   5 Evidence gate (code) ─► drops unknown sources/links, downgrades unsupported claims
+   6 Checker = CHECKER (Claude) ─► pass / revise; may only LOWER claim status
+        └─ revise → back to 4 (bounded by CHECKER_MAX_REVISIONS)
+   7 Publish versioned guide (D1) ─► /g/<slug>, /g/<slug>.md
+```
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Key decisions
+
+1. **Evidence labels are enforced in code, not left to the model's judgement.** A model can't mark something `tested`; only a passing probe can. A `sourced` claim must cite a URL the web tools actually returned in that run, so hallucinated citations are removed. The Checker can lower a label but never raise one.
+2. **Maker–checker with deterministic gates on either side.** Two LLM roles (Writer and Checker) review each other. Plain code sits between them, so the most important rules don't depend on a prompt being followed.
+3. **Agents research and probe; they don't sign in or submit.** "Attempting setup" here means unauthenticated, safe checks (discovery documents, an authorize request with an unregistered `client_id`, link checks). Creating developer accounts, accepting terms, paying or submitting for review stays with the developer, and every guide says so. That is the honest split between agent and human for this task today.
+4. **A curated library plus on-demand generation.** Nine guides were researched, probed and spot-checked by hand so the page is useful at once and generation cost stays bounded. Asking for an app already in the library returns the cached guide (fresh for 30 days) instead of spending a run.
+5. **One self-contained Cloudflare Worker with D1.** There is no separate front-end host, and the UI is inlined into the bundle. The live progress stream uses SSE over a single POST, so it needs no queue or websocket infrastructure. The design follows the portfolio's [prototype hosting rules](https://github.com/jayant4202/portfolio/blob/main/docs/PROTOTYPES.md): one Worker per prototype, secrets only as Worker secrets, fail-closed spend caps, pseudonymous rate limits and optional Turnstile.
+6. **Everything is configurable.** Models, effort, tool budgets, revision rounds, probe limits, rate limits, caching and logging are Worker vars with clamped defaults ([docs/SETUP.md#configuration](docs/SETUP.md#configuration)).
+7. **Versioned, structured guides.** Guides are JSON with a `schema_version`, stored as immutable versions, so re-research creates v2 and keeps v1. A Markdown export exists for pasting into tickets or agent context.
+
+More in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Limitations
+
+- **Policy can't be probed.** `tested` covers endpoints and links only. Approval requirements and timelines are at best `sourced`, and provider pages change. Two timeline claims were wrong in the first spot-check ([VERIFICATION.md](docs/VERIFICATION.md)).
+- **Generated guides are only as good as public docs.** Partner programmes such as LinkedIn's are discretionary and barely documented, so those guides will be mostly `uncertain`, which is correct.
+- **No authenticated setup.** The agents never create apps or submit reviews, so steps behind a login aren't verified end to end.
+- **A run takes about 2–4 minutes and is tied to the open connection.** If the visitor closes the tab mid-run, the run may stop. The run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/ROADMAP.md).
+- **Cost and abuse caps are coarse.** There are daily per-visitor and global run caps, not a per-run dollar ceiling. Defaults are 5 runs per visitor per day and 40 globally.
+- **English only.** Provider-specific edge cases (regional clouds, government tenants) are out of scope.
+
+## Repository layout
+
+```
+src/               Worker: router, agents (researcher/writer/checker prompts, orchestrator, prober), lib, db
+public/            UI (vanilla JS, no framework); inlined at build time
+migrations/        D1 schema (numbered, additive)
+seed/guides/       curated guides (JSON) → seed/seed.sql
+scripts/           build-assets, build-seed (validates), probe-seed (live probes)
+tests/             vitest suites (TC-* ids map to docs/TESTCASES.md)
+docs/              architecture, setup, operations, observability, security model, data dictionary, verification…
+```
+
+## Documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Test cases](docs/TESTCASES.md) · [Test results](docs/TEST-RESULTS.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+## Credentials
+
+This repository contains **no credentials**. The Anthropic API key, Turnstile secret and visitor-hash key are Cloudflare Worker secrets (`wrangler secret put …`). Locally they go in `.dev.vars`, which is git-ignored. The D1 `database_id` in `wrangler.jsonc` is a placeholder until you create your own database.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

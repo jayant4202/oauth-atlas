@@ -1,0 +1,64 @@
+# Test cases
+
+Automated tests (vitest) map 1:1 to the IDs below. Run them with `npm test`. Manual checks are listed at the end.
+
+| ID | Area | What it proves | Suite |
+|---|---|---|---|
+| TC-SCH-01 | Schema | Every curated seed passes the production validator | schema |
+| TC-SCH-02 | Schema | Seeds cover all 4 difficulty levels and ≥4 gate types | schema |
+| TC-SCH-03 | Evidence | All three labels occur, and every `tested` claim cites a probe source | schema |
+| TC-SCH-04 | Evidence | A claim citing an unknown source is rejected | schema |
+| TC-SCH-05 | Evidence | A `sourced` or `tested` claim with no source is rejected | schema |
+| TC-SCH-06 | Schema | Non-https URLs, `javascript:` URLs, inverted ranges and dangling claim refs are rejected | schema |
+| TC-SCH-07 | API contract | Structured-output schemas use only supported features (additionalProperties:false, every property required, no min/max) | schema |
+| TC-SCH-08 | Schema | Evidence summary counts add up | schema |
+| TC-MD-01 | Export | Markdown export has the decision table, checklist, evidence and status key for every seed | schema |
+| TC-MD-02 | Export / security | Pipes and newlines from agent text are escaped in Markdown tables | schema |
+| TC-IN-01 | Input | Names and URLs are accepted and slugified | security |
+| TC-IN-02 | Input / security | Empty, oversized, markup, localhost, IP-literal and non-string input is rejected | security |
+| TC-IN-03 | SSRF | The outbound guard blocks http, private IPs, internal TLDs, credentials, odd ports and non-https schemes | security |
+| TC-PR-01 | SSRF | Unsafe URLs are never fetched | security |
+| TC-PR-02 | SSRF | A redirect to a private host is blocked at the hop | security |
+| TC-PR-03 | DoS | The response body read is capped | security |
+| TC-PR-04 | Evidence | Authorize classification: 404/5xx fail, 429 inconclusive, an echoed client_id is not "rejection" | security |
+| TC-PR-05 | Prober | Discovery metadata is parsed and the target budget respected | security |
+| TC-CFG-01 | Config / secrets | Values are clamped; secrets never appear in config or the public config | security |
+| TC-PII-01 | Privacy | Emails, phones and IPs are redacted | security |
+| TC-RL-01 | Abuse / cost | Global and per-visitor run caps hold; a broken limiter fails closed | security |
+| TC-UI-01 | UI | `app.js` parses (catches syntax errors before a browser does) | ui |
+| TC-UI-02 | UI / deploy | Assets are content-hashed for cache busting | ui |
+| TC-UI-03 | XSS | The UI never writes HTML strings (`innerHTML`, `insertAdjacentHTML`, `document.write`) | ui |
+| TC-ORC-01 | Orchestrator | The dossier JSON block is extracted | pipeline |
+| TC-ORC-02 | Grounding | Only URLs the tools retrieved count as grounded; unsafe URLs are dropped | pipeline |
+| TC-ORC-03 | Evidence gate | Hallucinated sources and off-domain links are removed; over-claimed labels are lowered | pipeline |
+| TC-ORC-04 | Maker–checker | The Checker can lower but never raise a claim | pipeline |
+| TC-ORC-05 | End to end | Research → probe → write → gate → check(revise) → write → gate → check(pass) → valid guide; tools, structured output and adaptive thinking are wired as documented | pipeline |
+| TC-ORC-06 | Errors | No findings means a clear `no_findings` error and nothing is published | pipeline |
+| TC-ORC-07 | Errors | Model refusal and truncation surface as typed errors | pipeline |
+| TC-ORC-08 | Evidence gate | A correct guide passes the gate unchanged (no false downgrades) | pipeline |
+| TC-API-01 | HTTP / security | SPA routes have a strict CSP, HSTS, nosniff and a trace id | worker |
+| TC-API-02 | Tracing | An incoming W3C `traceparent` is continued | worker |
+| TC-API-03 | API | The library lists all 9 seeds with card fields | worker |
+| TC-API-04 | API | Guide fetch works; unknown and malformed slugs return 404 | worker |
+| TC-API-05 | API | Markdown export route | worker |
+| TC-API-06 | Config | No key means generation is reported disabled and returns 503 | worker |
+| TC-API-07 | CSRF / input | Cross-site (403), wrong content type (415), bad JSON (400), markup (400) and oversized body (413) are rejected | worker |
+| TC-API-08 | Cost | A cached guide is returned without spending a run | worker |
+| TC-API-09 | Logging / privacy | Every request is logged; the raw IP is never stored; feedback is stored | worker |
+| TC-API-10 | Abuse | Per-visitor API rate limit returns 429 | worker |
+| TC-API-11 | HTTP | Unknown paths return 404 with security headers | worker |
+| TC-DB-01 | DB | Publishing v2 supersedes v1 and keeps the history | worker |
+| TC-DB-02 | DB / privacy | Runs and steps persist; stored query and error text is redacted | worker |
+| TC-DB-03 | DB | CHECK and FK constraints reject invalid rows | worker |
+| TC-DB-04 | DB / retention | Purge removes expired counters and old logs | worker |
+
+## Manual checks (per release)
+
+| ID | Check | How |
+|---|---|---|
+| TC-M-01 | Library, guide, generate-disabled and about pages render with no console errors | Browser preview (desktop and 375 px mobile) |
+| TC-M-02 | No horizontal scroll on mobile | `document.documentElement.scrollWidth === innerWidth` |
+| TC-M-03 | Live probes re-run | `npm run probe:seed` |
+| TC-M-04 | Source spot-check of ≥10% of claims, timelines first | Record in `docs/VERIFICATION.md` |
+| TC-M-05 | One live generation end to end (needs the API key) | `/new` → a provider not in the library → check the run log and the published guide |
+| TC-M-06 | Production headers | `curl -sI https://oauth-atlas.apps.jayantgoswami.com/` |

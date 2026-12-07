@@ -1,0 +1,430 @@
+{
+  "app": {
+    "name": "Microsoft 365 (Outlook, Teams via Microsoft Graph)",
+    "slug": "microsoft-365",
+    "website": "https://www.microsoft.com/microsoft-365",
+    "category": "Email & productivity",
+    "developer_portal_url": "https://entra.microsoft.com/",
+    "docs_url": "https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview"
+  },
+  "summary": "Registering a multitenant Entra app is self-serve, and there's no Microsoft review of your app. The gate sits in each customer's tenant. Many organisations block user consent to unverified multitenant apps, so you need publisher verification (a verified Microsoft Cloud Partner Program account whose domain matches your app) and often an admin consent from every customer.",
+  "difficulty": {
+    "level": "moderate",
+    "score": 3,
+    "rationale": "No app review, but publisher verification depends on a verified Partner Center account and matching domains, and customer admins often need to consent."
+  },
+  "time": {
+    "hands_on": {
+      "min_hours": 1,
+      "max_hours": 6,
+      "note": "App registration takes minutes. Most of the time goes on enrolling in the Cloud Partner Program, verifying a custom domain and linking the Partner ID."
+    },
+    "approval_wait": {
+      "min_days": 0,
+      "max_days": 10,
+      "note": "Linking a Partner ID is instant once the partner account is verified. Partner Center account verification itself can take days (estimate). Customer admin-consent delays depend on each customer."
+    },
+    "total_to_production": "Same day for your own tenant; about 1–2 weeks to be publisher-verified, plus each customer's admin-consent process"
+  },
+  "gate": {
+    "type": "optional_review",
+    "description": "Microsoft doesn't review the app. Publisher verification is a self-service check of your partner account, and customer tenants decide whether users or admins may consent.",
+    "needed_when": "Before selling to organisations, many of which only allow consent to verified publishers or require an admin."
+  },
+  "managed_option": {
+    "available": "yes",
+    "note": "Outlook, Teams, OneDrive and others are on Composio's managed list, which is good for prototypes. Enterprise customers' admins will want to see your verified publisher name, so plan your own app before selling."
+  },
+  "phases": [
+    {
+      "id": "build",
+      "name": "Build & test",
+      "goal": "Sign in and call Graph from your own tenant.",
+      "steps": [
+        {
+          "id": "register",
+          "title": "Register a multitenant app",
+          "detail": "Entra admin center → App registrations → New registration → 'Accounts in any organizational directory' (plus personal accounts if you need Outlook.com). Add a Web redirect URI and create a client secret or certificate.",
+          "owner": "you",
+          "effort": "15 min",
+          "url": "https://entra.microsoft.com/",
+          "claim_ids": [
+            "c1"
+          ]
+        },
+        {
+          "id": "perms",
+          "title": "Choose delegated Graph permissions",
+          "detail": "For an agent acting as the user: delegated Mail.Read, Mail.Send, Calendars.ReadWrite, offline_access. Avoid application permissions unless needed: they always require admin consent.",
+          "owner": "agent",
+          "effort": "30 min",
+          "url": null,
+          "claim_ids": [
+            "c6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prod",
+      "name": "Go to production",
+      "goal": "Users in other organisations can consent without an 'unverified' warning.",
+      "steps": [
+        {
+          "id": "domain",
+          "title": "Verify a custom domain and set the publisher domain",
+          "detail": "DNS-verify a custom domain in your Entra tenant and set it as the app's publisher domain (it can't be *.onmicrosoft.com).",
+          "owner": "you",
+          "effort": "30–60 min",
+          "url": "https://learn.microsoft.com/en-us/entra/identity-platform/howto-configure-publisher-domain",
+          "claim_ids": [
+            "c3"
+          ]
+        },
+        {
+          "id": "cpp",
+          "title": "Enrol and verify in the Microsoft Cloud Partner Program",
+          "detail": "Create a Partner Center account. The account's email domain must match the publisher domain or a DNS-verified domain in your tenant. The account goes through verification.",
+          "owner": "you",
+          "effort": "1–2 h",
+          "url": null,
+          "claim_ids": [
+            "c2",
+            "c3"
+          ]
+        },
+        {
+          "id": "link",
+          "title": "Link the Partner One ID to the app",
+          "detail": "App registration → Branding & properties → Add Partner ID → Verify and save. You need the Application Administrator (or similar) role, and MFA on the Partner Center side.",
+          "owner": "you",
+          "effort": "10 min",
+          "url": "https://learn.microsoft.com/en-us/entra/identity-platform/troubleshoot-publisher-verification",
+          "claim_ids": [
+            "c2",
+            "c4"
+          ]
+        },
+        {
+          "id": "admin",
+          "title": "Help customer admins grant consent",
+          "detail": "Provide an admin-consent URL (/adminconsent) and a permissions explainer. Users who can't consent may be able to request admin approval if their tenant has the workflow enabled.",
+          "owner": "agent",
+          "effort": "1 h",
+          "url": null,
+          "claim_ids": [
+            "c5"
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "item": "Entra work/school tenant (not a personal Microsoft account)",
+      "required_for": "production",
+      "detail": "Apps registered with a personal Microsoft account can't be publisher-verified; B2C tenants and national clouds aren't supported.",
+      "claim_ids": [
+        "c2"
+      ]
+    },
+    {
+      "item": "Verified Cloud Partner Program account",
+      "required_for": "production",
+      "detail": "No cost and no licence required.",
+      "claim_ids": [
+        "c2",
+        "c4"
+      ]
+    },
+    {
+      "item": "DNS-verified custom domain",
+      "required_for": "production",
+      "detail": "Must match the partner account's email domain.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "scopes": {
+    "notes": "Delegated permissions act as the signed-in user. Application permissions act without a user and always need tenant admin consent.",
+    "tiers": [
+      {
+        "tier": "User-consentable delegated",
+        "examples": [
+          "User.Read",
+          "Mail.Read",
+          "Mail.Send",
+          "offline_access"
+        ],
+        "review_impact": "Users can consent if their tenant allows it, often only for verified publishers."
+      },
+      {
+        "tier": "Admin-only / application",
+        "examples": [
+          "Mail.Read (application)",
+          "Directory.Read.All"
+        ],
+        "review_impact": "A tenant admin must consent."
+      }
+    ]
+  },
+  "nuances": [
+    {
+      "title": "Unverified multitenant apps are blocked by default in many tenants",
+      "detail": "With risk-based step-up consent, users can't consent to most newly registered unverified multitenant apps. Microsoft recommends that tenants allow user consent only for verified publishers.",
+      "claim_ids": [
+        "c5"
+      ]
+    },
+    {
+      "title": "Domain mismatch is the most common failure",
+      "detail": "Verifying the domain alone isn't enough. The partner account's email domain must match the app's publisher domain or a verified domain in the tenant.",
+      "claim_ids": [
+        "c3"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "symptom": "'Need admin approval' screen for customer users",
+      "cause": "The tenant doesn't allow user consent for your app (unverified, or the permissions need an admin).",
+      "fix": "Get publisher-verified; send the customer's admin your admin-consent link and permission rationale.",
+      "claim_ids": [
+        "c5"
+      ]
+    },
+    {
+      "symptom": "'MPN ID is invalid or you don't have access' when linking",
+      "cause": "Partner account not verified, a location ID used instead of the account ID, missing role, or domain mismatch.",
+      "fix": "Use the Partner One (account) ID, check partner verification status and roles, and align domains.",
+      "claim_ids": [
+        "c2",
+        "c3"
+      ]
+    }
+  ],
+  "agent_assist": {
+    "can_do": [
+      "Pick delegated vs application permissions for your features",
+      "Generate the admin-consent URL and a one-page permissions explainer for customer IT",
+      "Check that the publisher domain and partner email domain align",
+      "Draft the app's privacy statement and terms links for the branding blade"
+    ],
+    "you_must": [
+      "Own the Entra tenant and verify the DNS domain",
+      "Enrol in Partner Center (legal entity details, MFA)",
+      "Link the Partner ID as an Application Administrator"
+    ],
+    "drafts": [
+      {
+        "title": "Note to a customer's IT admin",
+        "content": "Hi — <YourApp> connects to Microsoft 365 using delegated Microsoft Graph permissions: User.Read, Mail.Read, Mail.Send and offline_access. We're a verified publisher (<Company>). To approve for your organisation, open <admin consent URL> while signed in as a Global or Cloud Application Administrator. You can revoke access at any time under Enterprise applications."
+      }
+    ]
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Publisher verification is primarily for developers building multitenant apps.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c2",
+      "text": "Publisher verification needs a verified Microsoft Cloud Partner Program account (not a location ID); the app must be registered with an Entra work/school account. B2C tenants and national clouds aren't supported.",
+      "status": "sourced",
+      "source_ids": [
+        "s1",
+        "s3"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c3",
+      "text": "The app needs a publisher domain that isn't *.onmicrosoft.com, and the partner account's email domain must match it or a DNS-verified domain in the tenant.",
+      "status": "sourced",
+      "source_ids": [
+        "s2",
+        "s3"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c4",
+      "text": "Microsoft doesn't charge for publisher verification, and no licence is required.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": ""
+    },
+    {
+      "id": "c5",
+      "text": "With risk-based step-up consent, users can't consent to most newly registered unverified multitenant apps; admins see 'Unverified', and users can request admin approval if the workflow is enabled.",
+      "status": "sourced",
+      "source_ids": [
+        "s1"
+      ],
+      "note": "Microsoft sources give slightly different 2020 effective dates; the behaviour is the point."
+    },
+    {
+      "id": "c6",
+      "text": "Application permissions always require admin consent.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Standard Microsoft identity platform behaviour, but the consent-framework page wasn't retrieved in this pass."
+    },
+    {
+      "id": "c7",
+      "text": "Microsoft's common v2.0 endpoint publishes an OpenID Connect discovery document.",
+      "status": "tested",
+      "source_ids": [
+        "p1"
+      ],
+      "note": "Live check 2026-12-07: Discovery document found. authorization_endpoint=https://login.microsoftonline.com/common/oauth2/v2.0/authorize; PKCE=not advertised.",
+      "test": {
+        "check": "discovery",
+        "target": "https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration"
+      }
+    },
+    {
+      "id": "c8",
+      "text": "Partner Center account verification can take several days.",
+      "status": "uncertain",
+      "source_ids": [],
+      "note": "Estimate from community reports; no official duration was retrieved."
+    }
+  ],
+  "sources": [
+    {
+      "id": "s1",
+      "url": "https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview",
+      "title": "Microsoft Learn — Publisher verification",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s2",
+      "url": "https://learn.microsoft.com/en-us/entra/identity-platform/howto-configure-publisher-domain",
+      "title": "Microsoft Learn — Configure an app's publisher domain",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "s3",
+      "url": "https://learn.microsoft.com/en-us/entra/identity-platform/troubleshoot-publisher-verification",
+      "title": "Microsoft Learn — Troubleshoot publisher verification",
+      "kind": "official",
+      "retrieved_at": "2026-12-08"
+    },
+    {
+      "id": "p1",
+      "url": "https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration",
+      "title": "Live check (discovery) by the Prober agent",
+      "kind": "probe",
+      "retrieved_at": "2026-12-07"
+    }
+  ],
+  "_probe": {
+    "authHosts": [
+      "login.microsoftonline.com/common/v2.0"
+    ],
+    "authorizeUrls": [],
+    "links": [
+      {
+        "url": "https://entra.microsoft.com/",
+        "label": "Entra admin center"
+      }
+    ]
+  },
+  "meta": {
+    "schema_version": 1,
+    "origin": "curated",
+    "last_verified": "2026-12-08",
+    "generated_at": "2026-12-08T00:00:00.000Z",
+    "tested_by": "agents + human spot-check"
+  },
+  "probes": [
+    {
+      "id": "p1",
+      "check": "discovery",
+      "target": "https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration",
+      "result": "Discovery document found. authorization_endpoint=https://login.microsoftonline.com/common/oauth2/v2.0/authorize; PKCE=not advertised.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.561Z"
+    },
+    {
+      "id": "p2",
+      "check": "authorize_endpoint",
+      "target": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+      "result": "Endpoint exists: HTTP 200 for a request with an unregistered client_id; the response content wasn't checked.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.788Z"
+    },
+    {
+      "id": "p3",
+      "check": "link",
+      "target": "https://entra.microsoft.com/",
+      "label": "Entra admin center",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.871Z"
+    },
+    {
+      "id": "p4",
+      "check": "link",
+      "target": "https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview",
+      "label": "s1",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.899Z"
+    },
+    {
+      "id": "p5",
+      "check": "link",
+      "target": "https://learn.microsoft.com/en-us/entra/identity-platform/howto-configure-publisher-domain",
+      "label": "s2",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.920Z"
+    },
+    {
+      "id": "p6",
+      "check": "link",
+      "target": "https://learn.microsoft.com/en-us/entra/identity-platform/troubleshoot-publisher-verification",
+      "label": "s3",
+      "result": "Reachable: HTTP 200.",
+      "outcome": "pass",
+      "at": "2026-12-07T19:51:53.947Z"
+    }
+  ],
+  "oauth_metadata": {
+    "source": "https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration",
+    "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+    "authorization_endpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    "token_endpoint": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+    "userinfo_endpoint": "https://graph.microsoft.com/oidc/userinfo",
+    "token_endpoint_auth_methods_supported": [
+      "client_secret_post",
+      "private_key_jwt",
+      "client_secret_basic",
+      "self_signed_tls_client_auth"
+    ],
+    "response_types_supported": [
+      "code",
+      "id_token",
+      "code id_token",
+      "id_token token"
+    ],
+    "scopes_supported_sample": [
+      "openid",
+      "profile",
+      "email",
+      "offline_access"
+    ]
+  }
+}
