@@ -59,6 +59,8 @@ export function loadConfig(env = {}) {
     guideCacheDays: int(env.GUIDE_CACHE_DAYS, 30, 0, 365),
     libraryPageSize: int(env.LIBRARY_PAGE_SIZE, 100, 10, 500),
     corsOrigins: list(env.CORS_ORIGINS, []),
+    clientErrorReporting: bool(env.CLIENT_ERROR_REPORTING, true),
+    clientTimeoutMs: int(env.CLIENT_TIMEOUT_MS, 15000, 3000, 60000),
 
     // Secret presence (values themselves are never copied into config)
     hasAnthropicKey: Boolean(env.ANTHROPIC_API_KEY),
@@ -79,5 +81,6 @@ export function publicConfig(cfg) {
     },
     maxQueryLength: cfg.maxQueryLength,
     models: cfg.models,
+    client: { errorReporting: cfg.clientErrorReporting, timeoutMs: cfg.clientTimeoutMs },
   };
 }

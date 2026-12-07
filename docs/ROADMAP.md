@@ -15,14 +15,22 @@
 - Classified provider errors with quota refunds; 405s
 - CI/CD with GitHub Actions (test → migrate → deploy → smoke test), Dependabot
 
-## Next (v1.2)
+## ✅ v1.2.0: shipped (2026-12-08)
+
+- Redesigned library cards and guide page (facts at a glance, evidence bar, on-this-page navigation, sort, URL-synced filters, keyboard shortcut, empty state), Lighthouse 100 on every page.
+- Error handling for timeouts, no response, dropped connections, rate limits, HTML error pages, database outages and render races, with browser error reporting.
+- Release pipeline matching the portfolio: commits from GitHub Desktop, Cloudflare Workers Builds deploys, CI gates (gitleaks, Semgrep, audit, unit, Playwright on 5 browser projects, axe, Lighthouse), post-deploy and daily smoke test.
+- Automated cross-browser pass (was TC-M-09).
+
+## Next (v1.3)
 
 - **Durable runs.** Move the pipeline to Cloudflare Workflows or Queues so runs survive disconnects, retry failed stages and can be resumed. The browser subscribes to the run's steps.
 - **Per-run token budget.** Abort between stages when the cumulative `usage` exceeds a configurable ceiling.
 - **Freshness job.** A weekly cron re-probes all published guides and flags any whose probes changed outcome.
 - **Feedback loop.** A guide with "wrong" or "outdated" feedback goes into a re-research queue.
 - **Turnstile on by default** for the public deployment.
-- Hands-on cross-browser pass (Firefox, Safari macOS/iOS, Samsung Internet) recorded as TC-M-09.
+- Hands-on pass on a real iPhone and Samsung Internet (the automated pass covers the engines).
+- Turn the CI checks into required status checks on the ruleset.
 - **Portfolio card** on jayantgoswami.com/demos.html with a demo video.
 
 ## Later

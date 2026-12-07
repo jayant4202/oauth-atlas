@@ -29,8 +29,9 @@ Please report privately through GitHub's **Security → Report a vulnerability**
 | T9 | **Misleading guidance** (integrity) | Three evidence labels enforced in code, sources shown per claim, `last_verified`, open issues disclosed, human spot-check per release ([VERIFICATION.md](docs/VERIFICATION.md)), user feedback | TC-SCH-03/05, TC-ORC-03/05 |
 | T10 | **Oversized or malformed input** | Body byte cap (413), JSON-only (415), query length cap, character allow-list, IP and scheme rejection | TC-IN-01/02, TC-API-07 |
 | T11 | **Clickjacking, MIME sniffing, downgrade** | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, HSTS (2 years, preload), `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, COOP | TC-API-01 |
-| T13 | **Supply chain / CI** | Lockfile and `npm ci`; Dependabot; the workflow has `contents: read` only; the Cloudflare token is a scoped GitHub secret used only in the deploy job on the default branch, never in PR runs; app secrets never enter CI | |
+| T13 | **Supply chain / CI** | Lockfile and `npm ci`; Dependabot; workflows have `contents: read` only; deploys run in Cloudflare Workers Builds (no deploy credentials in GitHub for normal releases); the optional manual-deploy token is a scoped secret used only by a confirmation-gated `workflow_dispatch` job; app secrets never enter CI; gitleaks + Semgrep on every push | CI |
 | T14 | **Stale or poisoned offline cache** | The service worker caches same-origin GETs only, never POSTs or run status. Guides are network-first, and offline copies are labelled. Hashed assets are content-addressed | TC-UI-04 |
+| T15 | **Abuse of the browser error endpoint** (log flooding, log injection, PII in logs) | Same-origin only, JSON only, 2 KB cap, per-visitor API rate limit, fixed `kind` allow-list, every field validated or dropped, control characters stripped, PII redacted, logs only (no storage), kill switch `CLIENT_ERROR_REPORTING` | TC-ERR-03..06 |
 | T12 | **Probe traffic seen as abuse by providers** | Few requests per run, an identifying User-Agent, and an unregistered client_id, so nothing is ever authorised | |
 
 ## What agents never do
@@ -41,6 +42,22 @@ The agents **never** sign in, create accounts, accept terms, submit forms, pay, 
 
 `Content-Security-Policy` (strict, nonce-free, self only, `worker-src 'self'` for the offline service worker, plus `challenges.cloudflare.com` when Turnstile is on) · `Strict-Transport-Security` · `X-Content-Type-Options` · `X-Frame-Options` · `Referrer-Policy` · `Permissions-Policy` · `Cross-Origin-Opener-Policy` · `traceparent` / `x-trace-id`.
 
+## Security testing on every release
+
+Every push and pull request runs, and a release is only tagged when all pass:
+
+| Check | Tool | Scope |
+|---|---|---|
+| Secret scan | gitleaks (pre-commit on staged files; CI on full history) | Whole repository |
+| Static analysis | Semgrep `p/javascript`, `p/secrets`, `p/security-audit` (ERROR fails) | `src`, `public`, `scripts` |
+| Dependencies | `npm audit --omit=dev --audit-level=high` | Production dependencies |
+| Unit security suite | Vitest `TC-IN`, `TC-PR`, `TC-CFG`, `TC-PII`, `TC-RL`, `TC-SEC`, `TC-ERR-04` | SSRF, input, secrets, PII, limits, CSP, client error endpoint |
+| HTTP security | Playwright `E2E-SEC-01..03` | Headers, CSRF/content-type/size/method refusals, injection attempts |
+| Rendering security | Playwright `E2E-SEC-04/05` in every engine | Stored-XSS payloads in agent text, unsafe link schemes, `noopener` |
+| Production | `scripts/smoke.sh` after each deploy and daily | Headers, CSP, refusals, TLS expiry |
+
+New endpoints, inputs, headers or rendering paths must add tests to these suites ([TESTING.md](docs/TESTING.md#release-testing-policy)).
+
 ## Dependencies
 
-Runtime: `@anthropic-ai/sdk` only, with exact pinned versions and a lockfile committed. Dev: `wrangler`, `vitest`. Run `npm audit` each release.
+Runtime: `@anthropic-ai/sdk` only, with exact pinned versions and a lockfile committed. Dev: `wrangler`, `vitest`, `@playwright/test`, `@axe-core/playwright`, `@lhci/cli` (never shipped). CI fails on high or critical production advisories; dev-only advisories are tracked in [ISSUES.md](docs/ISSUES.md) (DEP-001).

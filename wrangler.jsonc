@@ -19,6 +19,8 @@
     "API_REQUESTS_PER_VISITOR_PER_MINUTE": "60",
     "APP_NAME": "OAuth Atlas",
     "CHECKER_MAX_REVISIONS": "1",
+    "CLIENT_ERROR_REPORTING": "true",
+    "CLIENT_TIMEOUT_MS": "15000",
     "EFFORT_CHECKER": "high",
     "EFFORT_RESEARCHER": "medium",
     "EFFORT_WRITER": "medium",

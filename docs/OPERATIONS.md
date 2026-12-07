@@ -5,7 +5,8 @@
 | When | Task |
 |---|---|
 | Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention, marks `running` runs older than 1 h as `abandoned` |
-| Each release | `npm test`, update `CHANGELOG.md`, `docs/TEST-RESULTS.md` and `docs/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
+| Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/TEST-RESULTS.md` and `docs/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
+| Daily 08:47 IST (GitHub Actions) | `smoke.yml` checks production (headers, API, caching, TLS expiry) |
 | Monthly | `npm run probe:seed` to re-probe the curated library; review `feedback` for outdated or wrong flags |
 
 ## Common tasks
@@ -29,31 +30,54 @@ UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 
 **Apply a schema change:** add `migrations/000N_<name>.sql` (additive only), then run `npm run db:migrate:local`, `npm test` and `npm run db:migrate:remote` before deploying code that uses it.
 
-## Continuous deployment
+## Releases (GitHub Desktop → Cloudflare)
 
-`.github/workflows/ci-deploy.yml` runs on every pull request and push:
+The same pipeline as the portfolio site: **you commit in GitHub Desktop, Cloudflare deploys the default branch, GitHub Actions gates and verifies.**
 
-| Trigger | What runs |
-|---|---|
-| Pull request | `npm ci` → `npm test` (all suites) → bundle dry-run |
-| Push to `oauth-atlas-main` | The same tests, then D1 migrations (`--remote`), `wrangler deploy`, and a smoke test of `/api/health` and `/api/guides` on the workers.dev URL (see below) |
-| Manual | **Actions → CI / Deploy → Run workflow** |
+| Stage | Where | What happens |
+|---|---|---|
+| Commit | GitHub Desktop | `.githooks/pre-commit` blocks `.dev.vars`/`.env` files, staged secrets (gitleaks) and failing unit/regression tests |
+| Push / pull request | GitHub Actions `ci.yml` | Build gate + gitleaks (full history) + `npm audit` + bundle check · Semgrep · unit · Playwright (5 browser projects, accessibility, resilience, security) · Lighthouse budgets |
+| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Other branches upload a preview version without deploying |
+| Verify | GitHub Actions `smoke.yml` | Waits until `/api/health` reports the pushed commit, then runs `scripts/smoke.sh` (33 checks). Also daily at 08:47 IST |
 
-Deploys are serialised (`concurrency: production-deploy`) and run in the GitHub `production` environment. You can add required reviewers to that environment for a manual approval gate.
+### Making a release
 
-**One-time setup** (repository **Settings → Secrets and variables → Actions**):
+1. In GitHub Desktop: **Current branch → New branch** (for example `release/1.2.0`). Review the changes, write the summary (`v1.2.0: …`) and **Commit**. The pre-commit hook runs; fix anything it reports.
+2. **Publish branch**, then **Create Pull Request**. CI runs every gate on the pull request; Cloudflare uploads a preview version of the branch.
+3. When every check is green, **Merge** the pull request on GitHub. Workers Builds deploys `oauth-atlas-main`, and `smoke.yml` confirms production runs that commit.
+4. Tag the release: GitHub → **Releases → Draft a new release → tag `vX.Y.Z` on `oauth-atlas-main`**, with the CHANGELOG section as notes.
+5. Record the results in [TEST-RESULTS.md](TEST-RESULTS.md) (see [TESTING.md](TESTING.md) → Release testing policy).
 
-1. Variable `CLOUDFLARE_ACCOUNT_ID` (already set).
-2. Secret `CLOUDFLARE_API_TOKEN`: in the Cloudflare dashboard go to **My Profile → API Tokens → Create Token** and pick the **Edit Cloudflare Workers** template. In the **Account policy**, add **D1 · Write** (older dashboards call it *Edit*). Keep the account policy on your account and the zone policy on `jayantgoswami.com`. Set an expiry (1 year), leave IP filtering empty (GitHub runner IPs change), then add the token as the secret. Never commit it. When it expires, deploys fail at the migrations step with an authentication error: create a new token and replace the secret.
-3. Optional variables: `SMOKE_BASE_URL` (default `https://oauth-atlas.jayantg341.workers.dev`) and `PUBLIC_URL` (default the custom domain).
+Small fixes can be committed straight to `oauth-atlas-main` from GitHub Desktop, as on the portfolio; CI and the smoke test still run, but they can't block a deploy that has already started. Pull requests are the safer default.
 
-**Why the smoke test uses workers.dev:** the `jayantgoswami.com` zone's bot protection answers **403** to GitHub-hosted runner IPs, so a check against the custom domain fails even when the site is healthy. workers.dev serves the same deployed version without the zone's rules. The custom domain is still checked, but a non-200 there only produces a warning.
+### One-time setup
 
-The app's own secrets (`ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`) live only in Cloudflare and are not touched by CI. Seeding the curated library stays a manual step (`npm run db:seed:remote`), so a deploy never overwrites guide data.
+1. **Enable the hook in your clone** (once): `git config core.hooksPath .githooks` (already set in the existing local clone). Install `node` and `gitleaks` with Homebrew so it can run.
+2. **Connect Workers Builds** (Cloudflare dashboard → **Workers & Pages → oauth-atlas → Settings → Build → Connect**): choose GitHub, repository `jayant4202/oauth-atlas`, then set
+   - Production branch: `oauth-atlas-main`
+   - Build command: `npm run build`
+   - Deploy command: `npm run deploy:ci`
+   - Non-production branch deploy command: `npx wrangler versions upload`
+   - Root directory: `/`
+   If the migrations step fails with an authentication error, edit the build token (**Settings → Build → API token**) and add **Account · D1 · Edit**.
+3. **Repository ruleset** (GitHub → Settings → Rules → Rulesets → `oauth-atlas-protection`): match the portfolio. Keep *Restrict deletions* and *Block force pushes*. **Turn off _Require signed commits_**: GitHub Desktop commits aren't signed, so the ruleset would reject them. To make CI a real gate, add *Require a pull request before merging* and *Require status checks to pass* with the `ci.yml` jobs.
+
+### Manual deploy (fallback)
+
+`.github/workflows/deploy-manual.yml` deploys the selected ref from GitHub Actions (**Actions → Manual deploy → Run workflow**, type `deploy`). It needs the `CLOUDFLARE_API_TOKEN` secret (Edit Cloudflare Workers template + Account · D1 · Write, 1-year expiry, no IP filter) and the `CLOUDFLARE_ACCOUNT_ID` variable. Use it only if Workers Builds is unavailable.
+
+### Smoke test and bot protection
+
+The `jayantgoswami.com` zone's bot protection answers **403** to GitHub-hosted runner IPs, so HTTP checks target the workers.dev address (the same deployed Worker, outside the zone; override with the `SMOKE_BASE_URL` variable). TLS and certificate checks still target the custom domain (`SITE_HOST`).
+
+The app's own secrets (`ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`) live only in Cloudflare and never enter CI. Seeding the curated library stays manual (`npm run db:seed:remote`), so a deploy never overwrites guide data.
 
 Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and GitHub Actions updates. CI tests each one.
 
 ## Rollback
+
+Fastest: Cloudflare dashboard → **Workers & Pages → oauth-atlas → Deployments** → pick the last good version → **Rollback**. Then revert the offending commit in GitHub Desktop (**History → right-click → Revert changes in commit**) and push, so the next build doesn't redeploy it. From a terminal:
 
 ```bash
 npx wrangler deployments list
@@ -70,3 +94,6 @@ D1 migrations are additive, so older code keeps working against a newer schema. 
 | Every run fails `bad_output` | `run_failed` logs | Raise `MAX_OUTPUT_TOKENS`; check the model id is valid |
 | Spike in 429 `visitor_limit` from one pseudonym | `request_log` | Expected behaviour. Consider `REQUIRE_TURNSTILE=true` |
 | 5xx on every route | `wrangler tail` | Probably a D1 binding or id problem. Check `wrangler.jsonc` and `/api/health` |
+| 503 `storage_unavailable` | `unhandled` logs with `code: storage_unavailable` | D1 is degraded. Pages still load; clients retry after 5 s. Check the Cloudflare status page |
+| Smoke test fails "didn't report <sha>" | Workers & Pages → oauth-atlas → Builds | The build or deploy failed, or Workers Builds isn't connected |
+| Spike in `client_error` logs | `wrangler tail --search client_error` | Group by `kind`, `code`, `path` and `build`; match `client_trace` to the request log |

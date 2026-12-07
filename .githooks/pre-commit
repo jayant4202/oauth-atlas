@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Pre-commit safety hook (same pattern as the portfolio repo). Runs from GitHub Desktop too.
+# Enabled per clone with:  git config core.hooksPath .githooks
+#
+# Blocks a commit if (1) a staged file contains a secret, or (2) the unit + regression suite fails.
+# The slower browser, accessibility, security-scan and Lighthouse gates run in CI on every push.
+# Emergency bypass (Terminal only): git commit --no-verify
+set -uo pipefail
+
+# GitHub Desktop runs hooks with a minimal PATH; make Homebrew and common Node installs visible.
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.volta/bin:$HOME/.nvm/current/bin:$PATH"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# 1. Never commit credentials or local env files.
+if git diff --cached --name-only | grep -E '(^|/)\.dev\.vars($|\.)|(^|/)\.env($|\.)' | grep -v '\.dev\.vars\.example$' >/dev/null; then
+  echo "✗ Commit blocked: a .dev.vars or .env file is staged. These hold secrets and must stay local." >&2
+  exit 1
+fi
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner --exit-code 1 .; then
+    echo "✗ Commit blocked: a possible secret is staged (see above). Remove it, and rotate it if it was ever real." >&2
+    exit 1
+  fi
+else
+  echo "! gitleaks not installed, so the local secret scan was skipped (brew install gitleaks). CI still scans." >&2
+fi
+
+# 2. Unit + regression tests (about 2 seconds).
+if ! command -v node >/dev/null 2>&1; then
+  echo "! Node.js not found, so tests were skipped locally (brew install node). CI still runs them." >&2
+  exit 0
+fi
+if [ ! -d node_modules ]; then
+  echo "! node_modules missing: run 'npm ci' once. Tests skipped locally; CI still runs them." >&2
+  exit 0
+fi
+if ! out=$(npm run --silent test:unit 2>&1); then
+  echo "$out" | tail -30 >&2
+  echo "✗ Commit blocked: unit/regression tests fail (details above). Run 'npm test' to reproduce." >&2
+  exit 1
+fi
+echo "✓ pre-commit: no secrets staged, unit + regression tests passed"

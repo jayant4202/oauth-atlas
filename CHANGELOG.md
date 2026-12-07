@@ -4,6 +4,29 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
+### Added
+- **Redesigned UI.** Library cards show hands-on time, approval wait, gate and a difficulty meter at a glance, plus an evidence bar and a clear "View guide" action. Hero search with stats, filter chips with counts, sort (name, easiest, hardest, wait, verified), filters kept in the URL, a `/` shortcut and a helpful empty state. Guide pages get an "On this page" menu, copy link, copy/download Markdown, print, numbered phases and a progress bar. Icons, monograms and refreshed light/dark themes. Build version in the footer.
+- **Error handling and fallbacks:** configurable request timeouts (`CLIENT_TIMEOUT_MS`), a "connection seems slow" hint, specific messages for offline, timeout, network, rate limit, not found, unavailable and server errors, each with *Try again* and a reference id; Cloudflare HTML error pages handled; a 30 s guard when generation gets no response; an offline page for routes never opened.
+- **Browser error reporting** (`POST /api/client-error`, `CLIENT_ERROR_REPORTING`): validated, PII-redacted, logs only.
+- **Build identity:** `/api/health` and `/api/config` report version and commit.
+- **Release pipeline like the portfolio:** commits from GitHub Desktop with a pre-commit hook (secrets + tests); Cloudflare Workers Builds deploys; `ci.yml` runs gitleaks, `npm audit`, Semgrep, unit, Playwright (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) with axe, and Lighthouse budgets; `smoke.yml` checks the deployed commit and runs daily; a manual deploy fallback.
+- Tests: 16 unit (68 total), 43 end-to-end scenarios (180 runs across browsers), `scripts/smoke.sh` (32 checks), [TESTING.md](docs/TESTING.md) with the release testing policy.
+
+### Changed
+- A database failure returns 503 `storage_unavailable` with `Retry-After` instead of 500.
+- Hover/focus prefetch of guides; `modulepreload` of the app script; reserved layout height (CLS 0).
+- `upgrade-insecure-requests` is sent only in production.
+- Service worker caches renamed (`v2`) so visitors pick up the new UI.
+
+### Fixed
+- In-page and evidence links had no `href` (OA-15); nested links inside `<summary>` (OA-16); a slow page could overwrite a newer one (OA-17); offline navigation to an unopened page showed JSON (OA-18); a hung request took ~47 s to fail (OA-19); database outages looked like crashes (OA-20). Mobile filter chips caused horizontal scrolling; the nav showed both mobile and desktop labels.
+
+### Security
+- Security testing on every release: gitleaks (commit + CI history), Semgrep, production dependency audit, security unit and end-to-end suites in all browser engines, smoke checks on headers and refusals (see [SECURITY.md](SECURITY.md#security-testing-on-every-release)). New threat T15 (client error endpoint).
+- Normal deploys no longer need a Cloudflare token in GitHub.
+
 ## [1.1.1] - 2026-12-08
 
 ### Fixed

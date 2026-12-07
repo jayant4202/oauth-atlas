@@ -15,6 +15,13 @@
 | OA-11 | 2026-12-08 | Low (copy) | Fixed | "0 days – 9 weeks", "No wait wait" | "Up to 9 weeks", "No approval wait" |
 | OA-12 | 2026-12-08 | High (errors / fairness) | Fixed | Provider errors (bad key, overload) surfaced as a generic "internal" error and still used up the visitor's daily run | `classifyLlmError` + `releaseRun`. TC-ERR-01/02, TC-RL-02 |
 | OA-13 | 2026-12-08 | Medium (ops) | Open | An `ANTHROPIC_API_KEY` secret exists in production that the owner did not intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded) | Owner to delete or replace the secret |
+| OA-15 | 2026-12-08 | Medium (UX, found by E2E) | Fixed | In-page links ("See every claim", evidence badges) had no `href`: `safeHref` rejected `#fragment` links, so they weren't clickable or focusable | `safeHref` allows `#[A-Za-z0-9_-]`. TC-UI-07, E2E-FT-06 |
+| OA-16 | 2026-12-08 | Low (a11y, found by axe) | Fixed | Evidence links inside `<summary>` (nested interactive controls) | Links moved into the expanded body. E2E-A11Y-01 |
+| OA-17 | 2026-12-08 | Medium (correctness) | Fixed | A slow page load could overwrite the page the visitor had since moved to | Render tokens: each view gets a scoped `show()`. TC-UI-05, E2E-RS-07 |
+| OA-18 | 2026-12-08 | Low (offline) | Fixed | Opening a never-visited page offline returned raw JSON from the service worker | Offline HTML fallback for navigations. TC-SEC-03 |
+| OA-19 | 2026-12-08 | Medium (UX) | Fixed | A hung API request took ~47 s (3 × 15 s timeouts) to show an error | A timeout retries once; "connection seems slow" hint after 6 s; timeout configurable. E2E-RS-04 |
+| OA-20 | 2026-12-08 | Medium (errors) | Fixed | A database outage surfaced as a generic 500 | 503 `storage_unavailable` + `Retry-After: 5`; the shell still loads. TC-ERR-07/08 |
+| OA-21 | 2026-12-08 | Low (CI) | Open | GitHub Desktop commits are unsigned; the repo ruleset requires signed commits | Owner to turn off *Require signed commits* (portfolio parity) or set up SSH commit signing |
 | OA-14 | 2026-12-08 | Low (CI) | Fixed | First automated deploy succeeded, but the smoke test failed with 403: the zone's bot protection blocks GitHub runner IPs on the custom domain | Smoke test runs against workers.dev (configurable `SMOKE_BASE_URL`); custom-domain check downgraded to a warning |
 
 ## Known limitations (open)
@@ -24,4 +31,5 @@
 | OA-L1 | A run is tied to the open connection; closing the tab may stop it (it is marked `abandoned` by cron) | Queue- or Workflow-based runner (ROADMAP) |
 | OA-L2 | No per-run dollar ceiling, only run-count caps | Token-budget guard using `usage` between stages |
 | OA-L3 | Slack OIDC authorize can't be verified with an unauthenticated probe | Accept, or add a browser-based probe |
+| DEP-001 | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors | Accepted (same as portfolio DEP-002); revisit when `@lhci/cli` updates |
 | OA-L4 | Policy claims can only be `sourced`, never `tested` | By design; human spot-checks each release |

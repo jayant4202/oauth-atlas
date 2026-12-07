@@ -8,7 +8,10 @@ npm test                    # builds assets + seed, runs all suites
 npm run db:migrate:local
 npm run db:seed:local
 npm run dev                 # wrangler dev on http://localhost:8787
+git config core.hooksPath .githooks   # pre-commit hook: secrets + tests (works in GitHub Desktop)
 ```
+
+Testing (browsers, accessibility, resilience, security, Lighthouse) is described in [TESTING.md](TESTING.md).
 
 Optional `.dev.vars` (git-ignored; copy from `.dev.vars.example`):
 
@@ -55,7 +58,7 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 |---|---|---|---|
 | `APP_NAME` | OAuth Atlas | | Display name |
 | `PUBLIC_ORIGIN` | (empty) | | Canonical public origin, for operators. Same-origin checks use the request host, so preview URLs keep working |
-| `ENVIRONMENT` | development | | Shown in health and logs |
+| `ENVIRONMENT` | development | | Shown in logs. Only `production` adds `upgrade-insecure-requests` to the CSP (WebKit applies it to http://localhost) |
 | `MODEL_RESEARCHER` / `MODEL_WRITER` / `MODEL_CHECKER` | claude-opus-5-5 | | Model per agent |
 | `EFFORT_RESEARCHER` / `EFFORT_WRITER` / `EFFORT_CHECKER` | medium / medium / high | low…max | `output_config.effort` per agent |
 | `USE_SERVER_FALLBACKS` | true | | Server-side model fallbacks when a model is overloaded |
@@ -81,6 +84,8 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 | `REQUEST_LOG_RETENTION_DAYS` | 30 | 1–400 | Purge horizon for logs and runs |
 | `LIBRARY_PAGE_SIZE` | 100 | 10–500 | Library list size |
 | `CORS_ORIGINS` | (empty) | | Comma-separated extra origins allowed to POST |
+| `CLIENT_ERROR_REPORTING` | true | | Browser error reports to `/api/client-error` (structured logs only, PII-redacted) |
+| `CLIENT_TIMEOUT_MS` | 15000 | 3000–60000 | Browser request timeout (GETs retry; a hung request retries once) |
 
 **Secrets** (never vars): `ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`, `TURNSTILE_SECRET`.
 

@@ -35,7 +35,8 @@
 | Checker agent | prompts + `CHECKER_SCHEMA` | Independent Claude review: `pass` or `revise`, with issues and claim downgrades. Raises are ignored |
 | Repo | `src/db/repo.js` | All SQL (parameterised), atomic publish/supersede, counters, retention |
 | Service worker | `public/sw.js` | Offline and slow-network support: app shell and hashed assets cached; guides network-first with a 4.5 s timeout, falling back to the saved copy |
-| UI | `public/*` | Vanilla JS SPA: library, guide, generate (live timeline), run log, about. DOM built with `textContent` only |
+| UI | `public/*` | Vanilla JS SPA: library, guide, generate (live timeline), run log, about. DOM built with `textContent` only; see §8 for resilience |
+| Client error intake | `src/index.js → clientError` | Same-origin, validated, PII-redacted browser error reports → structured logs only |
 
 ## 3. The maker–checker loop
 
@@ -82,4 +83,26 @@ The authoritative definitions are `src/lib/guide-schema.js` (`WRITER_SCHEMA`, `v
 | Rate-limit store unavailable | Fails closed (`limiter_unavailable`, 429) |
 | Probe target blocked, unreachable or slow | That probe is recorded as `fail` or `inconclusive`. The run continues, and no claim can become `tested` from it |
 | Visitor's connection drops mid-run | The UI detects a stalled stream (no heartbeat for 45 s) or a closed stream, then polls `GET /api/runs/:id` and finishes the same way |
+| D1 unavailable or erroring | 503 `storage_unavailable` with `Retry-After: 5` and the trace id; the app shell still loads; the UI retries GETs, then shows *Try again* and opens saved guides from the service worker |
+| Hung or very slow request | Browser timeout (`CLIENT_TIMEOUT_MS`, default 15 s), retried once; "connection seems slow" hint at 6 s |
+| Cloudflare HTML error page (502/504) | The UI never shows the HTML; it maps the status to a friendly message |
+| Navigation superseded by a newer one | Render tokens discard the stale result (no overwrite) |
+| Unexpected browser error | Reported to `/api/client-error` with the build and failed request's trace id; the user sees an error view with a reference |
 | Visitor disconnects mid-run | The run continues in `waitUntil` while the platform allows. Stale `running` rows are marked `abandoned` by the cron after 1 h |
+
+## 8. Front-end resilience
+
+| Concern | Mechanism |
+|---|---|
+| Timeouts | Every `fetch` has an `AbortController` timeout from `/api/config → client.timeoutMs`. Generation aborts if no response headers arrive within 30 s |
+| Retries | GETs retry up to 3 times with backoff on network errors, 408, 429 and 5xx, honouring `Retry-After` (≤ 8 s). A timeout is retried once. POSTs aren't retried blindly |
+| Error classes | `offline`, `timeout`, `network`, `rate_limited`, `not_found`, `unavailable`, `server`, each with its own heading, message, *Try again* and a trace reference |
+| Offline | Service worker: shell + hashed assets cached; guides network-first (4.5 s) then the saved copy, labelled; a plain offline page for unopened routes; offline/online banner |
+| Live runs | SSE idle watchdog (45 s) and dropped-stream fallback to polling `/api/runs/:id` |
+| Races | Each render gets a token; a superseded view's `show()` is a no-op |
+| Speed | Inlined, hashed assets with `modulepreload`; hover/focus prefetch with a 60 s in-memory cache; no fonts or images; reserved main height (CLS 0) |
+| Telemetry | Deduplicated reports (≤ 8 per page) to `/api/client-error`, carrying version and commit |
+
+## 9. Build, release and deploy
+
+Commits from GitHub Desktop (pre-commit hook: secrets + unit tests) → GitHub Actions `ci.yml` (gitleaks, audit, bundle, Semgrep, unit, Playwright × 5 projects with axe, Lighthouse) → Cloudflare Workers Builds deploys `oauth-atlas-main` (`npm run build`, then D1 migrations and `wrangler deploy`) → `smoke.yml` waits until `/api/health` reports the commit, then runs the smoke checks. Build identity (`version`, `commit`) is generated at build time into `src/generated/build.js`. Details: [OPERATIONS.md](OPERATIONS.md#releases-github-desktop--cloudflare), [TESTING.md](TESTING.md).

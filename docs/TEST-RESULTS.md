@@ -1,5 +1,21 @@
 # Test results
 
+## v1.2.0 (2026-12-08)
+
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, Playwright 1.65.2 (Chromium 1255, Firefox 1572, WebKit 2388), wrangler 4.171.1 (local workerd + seeded local D1), Lighthouse CI 0.16.1.
+
+| Layer | Result |
+|---|---|
+| Unit + regression (Vitest) | **68 / 68 passed**: the 52 v1.1 tests unchanged (regression) + 16 new (TC-REL, TC-ERR-03..09, TC-SEC-01..05, TC-UI-05..07) |
+| End-to-end (Playwright, 5 projects) | **180 passed, 35 skipped, 0 failed.** Skips are intentional: server/offline checks run once in Chromium; axe and keyboard tests on desktop only |
+| Accessibility (axe, WCAG 2.1 AA) | 0 serious/critical on all 6 pages × 3 desktop engines (after fixing OA-16 and the card label mismatch) |
+| Security | E2E-SEC-01..05 and TC-SEC-01..05 pass; security unit suite (11) passes; `npm audit --omit=dev`: 0 vulnerabilities. gitleaks and Semgrep run in CI |
+| Lighthouse (desktop) | `/` 100/100/100/100 · `/g/google-gmail` 100/100/100/100 · `/new` 100/100/100/100 · `/about` 100/100/100/100 (perf/a11y/best-practices/SEO). LCP 0.2–0.4 s, TBT 0 ms, CLS 0, 35–41 KB per page |
+| Smoke (`scripts/smoke.sh`) | Local: 31/32 (no build commit outside CI, expected). Production before deploy (v1.1.1): 31/33; the two checks for v1.2 features (build commit, `/api/client-error`) pass once v1.2.0 is deployed |
+
+Defects found by the new suites and fixed this cycle: OA-15 (broken in-page links, pre-existing), OA-16, OA-17, OA-18, OA-19, OA-20. Each has a regression test.
+
+
 ## v1.1.0 (2026-12-08)
 
 **Automated: 52 / 52 passed** (schema 10, security 11, ui 3, errors 5, pipeline 8, worker 15).

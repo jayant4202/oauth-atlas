@@ -1,0 +1,46 @@
+# Checks production after every push to the default branch and once a day, modelled on the portfolio
+# repo's smoke.yml. Cloudflare Workers Builds deploys the push; this workflow waits until production
+# reports the pushed commit in /api/health, then runs scripts/smoke.sh against it.
+#
+# The HTTP checks target the workers.dev address: the same deployed Worker, outside the
+# jayantgoswami.com zone, whose bot protection challenges GitHub's runners (403). TLS and certificate
+# checks still target the custom domain. See docs/OPERATIONS.md → "Smoke test and bot protection".
+name: Production smoke test
+
+on:
+  push:
+    branches: [oauth-atlas-main]
+  schedule:
+    - cron: "17 3 * * *" # daily, 08:47 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+env:
+  SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL || 'https://oauth-atlas.jayantg341.workers.dev' }}
+  SITE_HOST: ${{ vars.SITE_HOST || 'oauth-atlas.apps.jayantgoswami.com' }}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for Cloudflare to deploy this commit
+        if: github.event_name == 'push'
+        run: |
+          for i in $(seq 1 60); do
+            live=$(curl -sS --max-time 10 "$SMOKE_BASE_URL/api/health" | grep -oE '"commit":"[0-9a-f]+"' | cut -d'"' -f4 || true)
+            echo "attempt $i: production reports ${live:-nothing yet}"
+            [[ -n "$live" && "$GITHUB_SHA" == "$live"* ]] && exit 0
+            sleep 15
+          done
+          echo "::error title=Smoke test::Production didn't report ${GITHUB_SHA} within 15 minutes. Check Workers & Pages → oauth-atlas → Deployments/Builds in Cloudflare."
+          exit 1
+      - name: Run the live checks
+        run: bash scripts/smoke.sh "$SMOKE_BASE_URL"

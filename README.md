@@ -82,11 +82,13 @@ More in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Responsive** from 320 px phones to desktop. Touch targets are at least 44 px on touch screens. The header stays on one line on small phones, and tables scroll horizontally with a scroll hint.
 - **Browsers:** current Chrome, Edge, Firefox and Safari (desktop and iOS), Samsung Internet, and other ES2020 browsers. Older browsers see a fallback message that links to the plain-Markdown guides (`/g/<app>.md`).
 - **Low connectivity:** a service worker caches the app shell and every guide you open, so guides you've seen open offline, marked as a saved copy. API calls have timeouts and retry with backoff. A dropped live-generation stream falls back to polling the run's status. An offline banner explains what still works. The whole app is about 60 KB of uncompressed HTML, CSS and JS, with no web fonts or images.
-- **Accessibility:** skip link, landmarks, visible focus, `prefers-reduced-motion`, `forced-colors` (Windows high contrast), and light and dark themes.
+- **Errors:** timeouts, no response, dropped connections, rate limits, Cloudflare error pages and database outages each get a clear message, a *Try again* button and a reference id; failures are reported (PII-redacted) to the Worker's logs.
+- **Speed:** Lighthouse 100 for performance, accessibility, best practices and SEO on every page; about 40 KB per page; guides prefetch on hover.
+- **Accessibility:** WCAG 2.1 AA checked with axe on every release; skip link, landmarks, visible focus, `prefers-reduced-motion`, `forced-colors` (Windows high contrast), and light and dark themes.
 
 ## Deployment
 
-Pushes to `oauth-atlas-main` are tested and deployed by GitHub Actions. See [docs/OPERATIONS.md](docs/OPERATIONS.md#continuous-deployment) for the one-time token setup.
+Releases are committed from GitHub Desktop (a pre-commit hook checks for secrets and runs the tests). Cloudflare Workers Builds deploys `oauth-atlas-main`; GitHub Actions runs the CI gates (secrets scan, Semgrep, audit, unit, Playwright on 5 browser projects with accessibility and security checks, Lighthouse) and a smoke test against the deployed commit. Step by step: [docs/OPERATIONS.md](docs/OPERATIONS.md#releases-github-desktop--cloudflare). Testing policy: [docs/TESTING.md](docs/TESTING.md).
 
 ## Repository layout
 
@@ -95,14 +97,17 @@ src/               Worker: router, agents (researcher/writer/checker prompts, or
 public/            UI (vanilla JS, no framework); inlined at build time
 migrations/        D1 schema (numbered, additive)
 seed/guides/       curated guides (JSON) → seed/seed.sql
-scripts/           build-assets, build-seed (validates), probe-seed (live probes)
+scripts/           build-assets, build-seed (validates), probe-seed (live probes), smoke.sh (production checks)
 tests/             vitest suites (TC-* ids map to docs/TESTCASES.md)
+tests/e2e/         Playwright: pages, features, resilience, security (E2E-* ids)
+.githooks/         pre-commit hook (secrets + tests), enabled with git config core.hooksPath .githooks
+.github/workflows/ ci.yml (gates), smoke.yml (post-deploy + daily), deploy-manual.yml (fallback)
 docs/              architecture, setup, operations, observability, security model, data dictionary, verification…
 ```
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Test cases](docs/TESTCASES.md) · [Test results](docs/TEST-RESULTS.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Testing](docs/TESTING.md) · [Test cases](docs/TESTCASES.md) · [Test results](docs/TEST-RESULTS.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Credentials
 

@@ -5,8 +5,8 @@
 //  - Live generation (POST) and run status are never served from cache.
 // Same-origin GET only. No third-party requests are touched.
 
-const SHELL = "oa-shell-v1";
-const DATA = "oa-data-v1";
+const SHELL = "oa-shell-v2";
+const DATA = "oa-data-v2";
 const MAX_DATA_ENTRIES = 60;
 const NET_TIMEOUT_MS = 4500;
 
@@ -39,7 +39,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/runs/") || url.pathname === "/sw.js") return; // live state
 
   if (req.mode === "navigate") {
-    event.respondWith(networkFirst(req, SHELL, { fallbackKey: "/" }));
+    event.respondWith(networkFirst(req, SHELL, { fallbackKey: "/", navigation: true }));
   } else if (url.searchParams.has("v")) {
     event.respondWith(cacheFirstVersioned(req));
   } else if (url.pathname.startsWith("/api/guides") || url.pathname === "/api/config" || /^\/g\/[a-z0-9-]+\.md$/.test(url.pathname)) {
@@ -54,7 +54,12 @@ function withTimeout(promise, ms) {
   });
 }
 
-async function networkFirst(req, cacheName, { fallbackKey, markOffline } = {}) {
+// Shown only when a page is opened offline before the app shell was ever saved. Plain HTML: no
+// scripts or inline styles, so it passes the site's CSP.
+const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline — OAuth Atlas</title></head>
+<body><main><h1>You’re offline</h1><p>OAuth Atlas couldn’t load because there’s no connection, and this device hasn’t saved a copy yet.</p><p>Reconnect and reload the page. Once you’ve opened a guide, it stays readable offline.</p></main></body></html>`;
+
+async function networkFirst(req, cacheName, { fallbackKey, markOffline, navigation } = {}) {
   const cache = await caches.open(cacheName);
   const network = fetch(req);
   try {
@@ -75,6 +80,7 @@ async function networkFirst(req, cacheName, { fallbackKey, markOffline } = {}) {
       return new Response(cached.body, { status: cached.status, headers });
     }
     try { return await network; } catch {
+      if (navigation) return new Response(OFFLINE_HTML, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "x-oa-offline": "1" } });
       return new Response(JSON.stringify({ error: { code: "offline", message: "You're offline and this page hasn't been saved on this device yet." } }),
         { status: 503, headers: { "content-type": "application/json", "x-oa-offline": "1" } });
     }

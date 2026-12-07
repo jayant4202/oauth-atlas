@@ -1,7 +1,7 @@
 // HTTP helpers: security headers (per portfolio docs/PROTOTYPES.md §2), JSON responses, safe body
 // parsing. The page loads only same-origin scripts and styles, plus Cloudflare Turnstile when enabled.
 
-export function securityHeaders({ turnstile = false } = {}) {
+export function securityHeaders({ turnstile = false, upgradeInsecure = true } = {}) {
   const ts = turnstile ? " https://challenges.cloudflare.com" : "";
   return {
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
@@ -19,7 +19,9 @@ export function securityHeaders({ turnstile = false } = {}) {
       "base-uri 'self'",
       "form-action 'self'",
       "object-src 'none'",
-      "upgrade-insecure-requests",
+      // Production only: WebKit applies this even to http://localhost, which would break local and
+      // end-to-end testing over plain HTTP. Production is HTTPS-only (HSTS) either way.
+      ...(upgradeInsecure ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
