@@ -13,7 +13,7 @@ export function securityHeaders({ turnstile = false } = {}) {
       "font-src 'self'",
       "connect-src 'self'",
       `frame-src ${turnstile ? "https://challenges.cloudflare.com" : "'none'"}`,
-      "worker-src 'none'",
+      "worker-src 'self'",
       "manifest-src 'self'",
       "frame-ancestors 'none'",
       "base-uri 'self'",

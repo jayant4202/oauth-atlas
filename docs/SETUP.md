@@ -70,7 +70,7 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 | `PROBE_MAX_TARGETS` | 12 | 1–40 | Probes per run |
 | `PROBE_USER_AGENT` | OAuthAtlasProbe/1.0 … | | Identifies probe traffic |
 | `MAX_QUERY_LENGTH` | 120 | 10–500 | Input cap |
-| `RUNS_PER_VISITOR_PER_DAY` | 5 | 0–1000 | Per-pseudonym generation cap |
+| `RUNS_PER_VISITOR_PER_DAY` | 5 (production: 3) | 0–1000 | Per-pseudonym generation cap. Runs that fail for reasons outside the visitor's control are refunded |
 | `RUNS_PER_DAY_GLOBAL` | 40 | 0–100000 | Global daily cap (spend ceiling) |
 | `API_REQUESTS_PER_VISITOR_PER_MINUTE` | 60 | 1–10000 | API rate limit |
 | `GENERATION_ENABLED` | true | | Kill switch for live generation |

@@ -4,6 +4,28 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
+### Added
+- **Offline and slow-network support:** service worker caches the app shell, hashed assets and every guide opened. Network-first with a 4.5 s timeout, falling back to the saved copy (marked as such). Offline banner. Web app manifest (installable).
+- **Resilient API client:** request timeouts; GET retries with backoff on network errors and 408/429/5xx; clear connection-specific messages.
+- **Live-run recovery:** a stalled stream (no heartbeat for 45 s) or a dropped stream falls back to polling the run status, so a network blip no longer loses the result. The run log page auto-refreshes while a run is in progress.
+- **Error screens** with *Try again*, plus loading skeletons.
+- **CI/CD:** a GitHub Actions workflow tests every PR and push, and on the default branch applies D1 migrations, deploys and smoke-tests production. Dependabot for npm and Actions.
+- Tests: TC-ERR-01/02, TC-RL-02, TC-API-12, TC-UI-04 (52 total).
+
+### Changed
+- **Anthropic API failures are classified** (`llm_auth`, `llm_rate_limited`, `llm_overloaded`, `llm_timeout`, `llm_unreachable`, `llm_bad_request`), with visitor-safe messages; provider error bodies go only to logs. Stage errors never expose raw exception text.
+- **Failed runs that aren't the visitor's fault no longer use up their daily allowance** (refund), and a database failure when starting a run returns 503 with the allowance intact.
+- Wrong HTTP methods on API endpoints return **405 with `Allow`**, not 404. `HEAD` works on health.
+- Hashed assets are cached for 1 year (`immutable`); the shell and service worker revalidate on every load. CSP `worker-src 'self'` for the service worker.
+- **Mobile layout:** the header stays on one line, the search stacks, the toolbar becomes a 2-column grid, at-a-glance cards are 2-up, touch targets are ≥44 px, long URLs wrap, tables get a scroll hint, and safe-area insets are respected. Support for `forced-colors` and reduced motion.
+- Copy: "Up to N weeks" when there is no minimum wait; "No approval wait" on cards; the guide meta line no longer starts with a stray separator.
+- Production `RUNS_PER_VISITOR_PER_DAY` is 3.
+
+### Fixed
+- Nav label "Generatea guide" (flex whitespace), and "null" printed in the run error line.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

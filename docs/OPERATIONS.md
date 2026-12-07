@@ -29,6 +29,27 @@ UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 
 **Apply a schema change:** add `migrations/000N_<name>.sql` (additive only), then run `npm run db:migrate:local`, `npm test` and `npm run db:migrate:remote` before deploying code that uses it.
 
+## Continuous deployment
+
+`.github/workflows/ci-deploy.yml` runs on every pull request and push:
+
+| Trigger | What runs |
+|---|---|
+| Pull request | `npm ci` → `npm test` (all suites) → bundle dry-run |
+| Push to `oauth-atlas-main` | The same tests, then D1 migrations (`--remote`), `wrangler deploy`, and a smoke test of `/api/health` and `/api/guides` |
+| Manual | **Actions → CI / Deploy → Run workflow** |
+
+Deploys are serialised (`concurrency: production-deploy`) and run in the GitHub `production` environment. You can add required reviewers to that environment for a manual approval gate.
+
+**One-time setup** (repository **Settings → Secrets and variables → Actions**):
+
+1. Variable `CLOUDFLARE_ACCOUNT_ID` (already set).
+2. Secret `CLOUDFLARE_API_TOKEN`: in the Cloudflare dashboard go to **My Profile → API Tokens → Create Token** and pick the **Edit Cloudflare Workers** template. Add one permission, **Account · D1 · Edit**. Scope it to your account and the `jayantgoswami.com` zone, then add the token as the secret. Never commit it.
+
+The app's own secrets (`ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`) live only in Cloudflare and are not touched by CI. Seeding the curated library stays a manual step (`npm run db:seed:remote`), so a deploy never overwrites guide data.
+
+Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and GitHub Actions updates. CI tests each one.
+
 ## Rollback
 
 ```bash

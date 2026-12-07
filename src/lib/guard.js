@@ -57,6 +57,20 @@ export async function reserveRun(repo, cfg, visitor) {
   }
 }
 
+/**
+ * Gives a reserved run back (global and per-visitor) when it failed for a reason that wasn't the
+ * visitor's doing (model outage, bad key, our own error). Best effort: never throws.
+ */
+export async function releaseRun(repo, visitor) {
+  try {
+    await repo.decrement(`run:day:${day()}:v:${visitor}`);
+    await repo.decrement(`run:day:${day()}:global`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function verifyTurnstile(env, cfg, token, ip, fetchImpl = fetch) {
   if (!cfg.requireTurnstile) return true;
   if (!env.TURNSTILE_SECRET || typeof token !== "string" || token.length > 2048 || !token) return false;

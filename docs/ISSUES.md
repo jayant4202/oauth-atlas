@@ -10,6 +10,11 @@
 | OA-6 | 2026-12-08 | High (content) | Fixed | Requirements, scopes, nuances and blockers sections silently missing from guide pages | `show()` flattens nested arrays; `h()` flattens fully |
 | OA-7 | 2026-12-08 | Medium (content) | Fixed | Two timeline claims were wrong against their sources (Google, Zoom); one claim about a date now past (Salesforce) | Seeds corrected. See VERIFICATION §2 |
 | OA-8 | 2026-12-08 | Low (UX) | Fixed | Wait label rendered as "<1–13 weeks" | Shows "3 days – 13 weeks" |
+| OA-9 | 2026-12-08 | Medium (UX) | Fixed | Nav label rendered "Generatea guide" (leading space dropped inside a flex item) | `inline-block` nav links |
+| OA-10 | 2026-12-08 | Medium (UX) | Fixed | Run error line printed "null" and a raw URL (`replaceChildren` doesn't skip nulls or flatten arrays) | Built through `h()` |
+| OA-11 | 2026-12-08 | Low (copy) | Fixed | "0 days – 9 weeks", "No wait wait" | "Up to 9 weeks", "No approval wait" |
+| OA-12 | 2026-12-08 | High (errors / fairness) | Fixed | Provider errors (bad key, overload) surfaced as a generic "internal" error and still used up the visitor's daily run | `classifyLlmError` + `releaseRun`. TC-ERR-01/02, TC-RL-02 |
+| OA-13 | 2026-12-08 | Medium (ops) | Open | An `ANTHROPIC_API_KEY` secret exists in production that the owner did not intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded) | Owner to delete or replace the secret |
 
 ## Known limitations (open)
 

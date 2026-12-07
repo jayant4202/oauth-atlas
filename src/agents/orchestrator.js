@@ -12,7 +12,7 @@
 // The orchestrator owns control flow, budgets and persistence; agents never call each other.
 // `emit(event)` streams progress to the browser; `steps` persists the same events (run_steps table).
 
-import { runAgent, makeClient, newUsage, retrievedUrls, AgentError } from "./llm.js";
+import { runAgent, makeClient, newUsage, retrievedUrls, AgentError, classifyLlmError } from "./llm.js";
 import { runProbes } from "./prober.js";
 import {
   PROMPT_VERSION, RESEARCHER_SYSTEM, WRITER_SYSTEM, CHECKER_SYSTEM, researcherUser, writerUser, checkerUser,
@@ -148,8 +148,9 @@ export async function runPipeline(input, deps) {
       await emit({ agent, phase, status: "done", message: out?.summary || message, detail: out?.detail, duration_ms: Date.now() - t0 });
       return out?.value;
     } catch (e) {
-      await emit({ agent, phase, status: "failed", message: e?.message || "failed", duration_ms: Date.now() - t0 });
-      throw e;
+      const err = e instanceof AgentError ? e : classifyLlmError(e);
+      await emit({ agent, phase, status: "failed", message: err.message, detail: { code: err.code }, duration_ms: Date.now() - t0 });
+      throw err;
     }
   };
 
@@ -165,7 +166,7 @@ export async function runPipeline(input, deps) {
       ],
     });
     const raw = extractJsonBlock(r.text);
-    if (!raw) throw new AgentError("bad_output", "The Researcher did not return a dossier.");
+    if (!raw) throw new AgentError("bad_output", "The Researcher didn’t return its findings. Please try again.", { retryable: true, ourFault: true });
     const d = groundDossier(raw, retrievedUrls(r.content));
     if (!d.findings.length) {
       throw new AgentError("no_findings", d.open_questions[0] || "Could not find OAuth documentation for this app.");
@@ -209,7 +210,7 @@ export async function runPipeline(input, deps) {
       const { changes } = enforceEvidence(guide, dossier, probeOut.probes);
       evidenceChanges.push(...changes);
       const errs = validateGuide(guide);
-      if (errs.length && round === cfg.checkerMaxRevisions) throw new AgentError("invalid_guide", `Guide failed validation: ${errs.slice(0, 3).join("; ")}`);
+      if (errs.length && round === cfg.checkerMaxRevisions) throw new AgentError("invalid_guide", `The draft guide failed validation: ${errs.slice(0, 3).join("; ")}`, { retryable: true, ourFault: true });
       if (errs.length) checkerIssues = errs.map((e) => ({ severity: "blocker", location: e.split(":")[0], problem: e, fix: "Fix to match the schema rules." }));
       return { summary: `${changes.length} automatic corrections; ${errs.length} schema problems`, detail: { changes, errors: errs } };
     });

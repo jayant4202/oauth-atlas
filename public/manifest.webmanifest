@@ -1,0 +1,11 @@
+{
+  "name": "OAuth Atlas",
+  "short_name": "OAuth Atlas",
+  "description": "How hard is it to ship an OAuth app? Agent-researched setup and approval guides with evidence on every claim.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1115",
+  "theme_color": "#1f4fd8",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

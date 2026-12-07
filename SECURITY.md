@@ -29,6 +29,8 @@ Please report privately through GitHub's **Security → Report a vulnerability**
 | T9 | **Misleading guidance** (integrity) | Three evidence labels enforced in code, sources shown per claim, `last_verified`, open issues disclosed, human spot-check per release ([VERIFICATION.md](docs/VERIFICATION.md)), user feedback | TC-SCH-03/05, TC-ORC-03/05 |
 | T10 | **Oversized or malformed input** | Body byte cap (413), JSON-only (415), query length cap, character allow-list, IP and scheme rejection | TC-IN-01/02, TC-API-07 |
 | T11 | **Clickjacking, MIME sniffing, downgrade** | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, HSTS (2 years, preload), `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, COOP | TC-API-01 |
+| T13 | **Supply chain / CI** | Lockfile and `npm ci`; Dependabot; the workflow has `contents: read` only; the Cloudflare token is a scoped GitHub secret used only in the deploy job on the default branch, never in PR runs; app secrets never enter CI | |
+| T14 | **Stale or poisoned offline cache** | The service worker caches same-origin GETs only, never POSTs or run status. Guides are network-first, and offline copies are labelled. Hashed assets are content-addressed | TC-UI-04 |
 | T12 | **Probe traffic seen as abuse by providers** | Few requests per run, an identifying User-Agent, and an unregistered client_id, so nothing is ever authorised | |
 
 ## What agents never do
@@ -37,7 +39,7 @@ The agents **never** sign in, create accounts, accept terms, submit forms, pay, 
 
 ## Security headers (all responses)
 
-`Content-Security-Policy` (strict, nonce-free, self only, plus `challenges.cloudflare.com` when Turnstile is on) · `Strict-Transport-Security` · `X-Content-Type-Options` · `X-Frame-Options` · `Referrer-Policy` · `Permissions-Policy` · `Cross-Origin-Opener-Policy` · `traceparent` / `x-trace-id`.
+`Content-Security-Policy` (strict, nonce-free, self only, `worker-src 'self'` for the offline service worker, plus `challenges.cloudflare.com` when Turnstile is on) · `Strict-Transport-Security` · `X-Content-Type-Options` · `X-Frame-Options` · `Referrer-Policy` · `Permissions-Policy` · `Cross-Origin-Opener-Policy` · `traceparent` / `x-trace-id`.
 
 ## Dependencies
 

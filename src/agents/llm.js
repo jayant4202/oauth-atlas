@@ -7,11 +7,42 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 export class AgentError extends Error {
-  constructor(code, message) { super(message); this.name = "AgentError"; this.code = code; }
+  /**
+   * @param {string} code      stable machine code, stored in generation_runs.error_code
+   * @param {string} message   safe to show to visitors (never contains provider error bodies)
+   * @param {object} [opts]    retryable: worth trying again later; ourFault: the visitor's quota is refunded
+   */
+  constructor(code, message, { retryable = false, ourFault = false, cause } = {}) {
+    super(message);
+    this.name = "AgentError";
+    this.code = code;
+    this.retryable = retryable;
+    this.ourFault = ourFault;
+    if (cause) this.cause = cause;
+  }
+}
+
+/**
+ * Maps any failure from the Anthropic SDK (or the network under it) to an AgentError with a
+ * visitor-safe message. Provider error bodies are kept only in `cause` for logs.
+ */
+export function classifyLlmError(e) {
+  if (e instanceof AgentError) return e;
+  const status = typeof e?.status === "number" ? e.status : null;
+  const name = e?.constructor?.name || e?.name || "";
+  if (/Timeout/i.test(name)) return new AgentError("llm_timeout", "The AI model took too long to answer. Please try again in a minute.", { retryable: true, ourFault: true, cause: e });
+  if (/Connection/i.test(name) || (!status && /fetch|network|socket|ECONN/i.test(e?.message || ""))) {
+    return new AgentError("llm_unreachable", "We couldn't reach the AI model. Please try again in a minute.", { retryable: true, ourFault: true, cause: e });
+  }
+  if (status === 401 || status === 403) return new AgentError("llm_auth", "This deployment's AI key is missing or invalid, so new guides can't be generated right now. The library still works.", { ourFault: true, cause: e });
+  if (status === 429) return new AgentError("llm_rate_limited", "The AI model is rate-limited right now. Please try again in a few minutes.", { retryable: true, ourFault: true, cause: e });
+  if (status === 529 || status === 503 || status === 502 || status === 500) return new AgentError("llm_overloaded", "The AI model is overloaded right now. Please try again in a few minutes.", { retryable: true, ourFault: true, cause: e });
+  if (status === 400 || status === 404 || status === 413 || status === 422) return new AgentError("llm_bad_request", "The AI request was rejected (configuration problem). The site owner can see details in the logs.", { ourFault: true, cause: e });
+  return new AgentError("internal", "The agents hit an unexpected error.", { retryable: true, ourFault: true, cause: e });
 }
 
 export function makeClient(env, cfg) {
-  if (!env.ANTHROPIC_API_KEY) throw new AgentError("not_configured", "ANTHROPIC_API_KEY is not set");
+  if (!env.ANTHROPIC_API_KEY) throw new AgentError("not_configured", "Live generation isn’t configured on this deployment yet.", { ourFault: true });
   return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: cfg.llmTimeoutMs, maxRetries: 2 });
 }
 
@@ -50,21 +81,25 @@ export async function runAgent(client, cfg, usage, { model, effort, system, user
   for (let i = 0; i <= cfg.maxPauseContinuations; i++) {
     const params = { ...base, messages };
     // Long outputs: stream and collect the final message (avoids HTTP timeouts on big turns).
-    const stream = cfg.useServerFallbacks ? client.beta.messages.stream(params) : client.messages.stream(params);
-    response = await stream.finalMessage();
+    try {
+      const stream = cfg.useServerFallbacks ? client.beta.messages.stream(params) : client.messages.stream(params);
+      response = await stream.finalMessage();
+    } catch (e) {
+      throw classifyLlmError(e);
+    }
     usage.calls++;
     addUsage(usage, response.usage);
     if (response.stop_reason !== "pause_turn") break;
     messages = [{ role: "user", content: user }, { role: "assistant", content: response.content }];
   }
   if (response.stop_reason === "refusal") throw new AgentError("refusal", "The model declined this request.");
-  if (response.stop_reason === "pause_turn") throw new AgentError("incomplete", "Research did not finish within the continuation limit.");
-  if (response.stop_reason === "max_tokens") throw new AgentError("truncated", "The agent's answer was cut off (max_tokens).");
+  if (response.stop_reason === "pause_turn") throw new AgentError("incomplete", "Research didn’t finish within its step budget. Try again, or try the provider’s website address.", { retryable: true, ourFault: true });
+  if (response.stop_reason === "max_tokens") throw new AgentError("truncated", "An agent’s answer was cut off before it finished. Please try again.", { retryable: true, ourFault: true });
 
   const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
   let parsed = null;
   if (schema) {
-    try { parsed = JSON.parse(text); } catch { throw new AgentError("bad_output", "Agent returned invalid JSON."); }
+    try { parsed = JSON.parse(text); } catch { throw new AgentError("bad_output", "An agent returned output we couldn’t read. Please try again.", { retryable: true, ourFault: true }); }
   }
   return { text, json: parsed, content: response.content, stopReason: response.stop_reason };
 }

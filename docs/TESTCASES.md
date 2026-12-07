@@ -28,6 +28,11 @@ Automated tests (vitest) map 1:1 to the IDs below. Run them with `npm test`. Man
 | TC-UI-01 | UI | `app.js` parses (catches syntax errors before a browser does) | ui |
 | TC-UI-02 | UI / deploy | Assets are content-hashed for cache busting | ui |
 | TC-UI-03 | XSS | The UI never writes HTML strings (`innerHTML`, `insertAdjacentHTML`, `document.write`) | ui |
+| TC-UI-04 | Offline / caching | The service worker and manifest are served with the right types; hashed assets are immutable; the shell is no-cache; CSP allows the worker | errors |
+| TC-ERR-01 | Errors | Provider 401/403/429/5xx/400, timeouts and network failures map to typed errors with visitor-safe messages (no provider body, no key material) | errors |
+| TC-ERR-02 | Errors | SDK exceptions inside `runAgent` surface as `AgentError` | errors |
+| TC-RL-02 | Cost / fairness | `releaseRun` refunds a failed run to the visitor and global budgets; failures are swallowed | errors |
+| TC-API-12 | HTTP | Wrong methods on known endpoints return 405 with `Allow`; unknown paths still 404 | errors |
 | TC-ORC-01 | Orchestrator | The dossier JSON block is extracted | pipeline |
 | TC-ORC-02 | Grounding | Only URLs the tools retrieved count as grounded; unsafe URLs are dropped | pipeline |
 | TC-ORC-03 | Evidence gate | Hallucinated sources and off-domain links are removed; over-claimed labels are lowered | pipeline |
@@ -62,3 +67,6 @@ Automated tests (vitest) map 1:1 to the IDs below. Run them with `npm test`. Man
 | TC-M-04 | Source spot-check of ≥10% of claims, timelines first | Record in `docs/VERIFICATION.md` |
 | TC-M-05 | One live generation end to end (needs the API key) | `/new` → a provider not in the library → check the run log and the published guide |
 | TC-M-06 | Production headers | `curl -sI https://oauth-atlas.apps.jayantgoswami.com/` |
+| TC-M-07 | Offline | Open a guide, stop the server or go offline, reload: the saved copy shows with a notice; an unopened guide shows "Connection problem" with *Try again* |
+| TC-M-08 | Provider failure UX | Run generation with an invalid key: `llm_auth` message, "didn't count toward your daily limit", run-log link |
+| TC-M-09 | Cross-browser | Chrome, Firefox, Safari (macOS and iOS), Edge, Samsung Internet: library, guide, generate and offline |

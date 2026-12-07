@@ -1,5 +1,20 @@
 # Test results
 
+## v1.1.0 (2026-12-08)
+
+**Automated: 52 / 52 passed** (schema 10, security 11, ui 3, errors 5, pipeline 8, worker 15).
+
+| ID | Result | Notes |
+|---|---|---|
+| TC-M-01 | ✅ | Desktop and 375 px rechecked after the mobile CSS changes. No horizontal overflow on the library or guide pages; the header nav doesn't overflow |
+| TC-M-02 | ✅ | `scrollWidth - innerWidth = 0` at 375 px on `/` and `/g/google-gmail` |
+| TC-M-07 | ✅ | Opened `/g/slack` and stopped the dev server. Reloading showed the saved copy with the offline notice. Unopened `/g/zoom` showed "Connection problem" with "You're offline and this page hasn't been saved…" and *Try again*. The cache held the shell, the 4 hashed assets and 4 API responses; older asset versions were pruned |
+| TC-M-08 | ✅ | Local run with an invalid key: the Researcher step failed with `llm_auth` after 0.4 s. The error event had `retryable:false, refunded:true`; the UI showed the message, "This didn't count toward your daily limit" and a run-log link. No provider error text was exposed |
+| TC-M-09 | ⏳ partial | Verified in Chromium (in-app browser). Other browsers are covered by design (no APIs newer than ES2020, a fallback message for no-module browsers) but haven't been run by hand yet |
+| TC-M-05 | ⏳ pending | Needs a valid `ANTHROPIC_API_KEY` |
+
+Defects found and fixed this cycle: OA-9 to OA-12 (see ISSUES.md).
+
 ## v1.0.0 (2026-12-08)
 
 **Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, wrangler 4.171.1 (local workerd + local D1)

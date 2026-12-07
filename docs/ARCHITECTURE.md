@@ -34,6 +34,7 @@
 | Evidence gate | `orchestrator.enforceEvidence` | Code: drops unknown sources and off-domain step URLs, downgrades claims to what their evidence supports |
 | Checker agent | prompts + `CHECKER_SCHEMA` | Independent Claude review: `pass` or `revise`, with issues and claim downgrades. Raises are ignored |
 | Repo | `src/db/repo.js` | All SQL (parameterised), atomic publish/supersede, counters, retention |
+| Service worker | `public/sw.js` | Offline and slow-network support: app shell and hashed assets cached; guides network-first with a 4.5 s timeout, falling back to the saved copy |
 | UI | `public/*` | Vanilla JS SPA: library, guide, generate (live timeline), run log, about. DOM built with `textContent` only |
 
 ## 3. The maker–checker loop
@@ -75,8 +76,10 @@ The authoritative definitions are `src/lib/guide-schema.js` (`WRITER_SCHEMA`, `v
 | Failure | Behaviour |
 |---|---|
 | No API key / generation disabled | Library works. `/api/config` reports `not_configured` and `/new` explains. `POST /api/generate` returns 503 |
+| Anthropic API failure (bad key 401/403, rate limit 429, overload 5xx/529, timeout, network) | `classifyLlmError` maps it to `llm_auth`, `llm_rate_limited`, `llm_overloaded`, `llm_timeout` or `llm_unreachable`, with a visitor-safe message (provider error bodies go only to logs). The run is marked failed, **the visitor's daily run is refunded**, and the UI offers *Try again* when the error is retryable |
 | Model refusal / truncation / no JSON | `AgentError` with code `refusal`, `truncated` or `bad_output`. The run is marked failed and the SSE `error` event carries the message and the run-log link |
 | Research finds nothing | Code `no_findings`. Nothing is published |
 | Rate-limit store unavailable | Fails closed (`limiter_unavailable`, 429) |
 | Probe target blocked, unreachable or slow | That probe is recorded as `fail` or `inconclusive`. The run continues, and no claim can become `tested` from it |
+| Visitor's connection drops mid-run | The UI detects a stalled stream (no heartbeat for 45 s) or a closed stream, then polls `GET /api/runs/:id` and finishes the same way |
 | Visitor disconnects mid-run | The run continues in `waitUntil` while the platform allows. Stale `running` rows are marked `abandoned` by the cron after 1 h |

@@ -2,16 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OAuth Atlas</title>
   <meta name="description" content="Agent-researched guides for creating a provider OAuth app and getting it approved: difficulty, time, gates, and evidence for every claim.">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#view">Skip to content</a>
+  <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="/" data-nav>
@@ -20,17 +24,21 @@
       </a>
       <nav aria-label="Main">
         <a href="/" data-nav>Library</a>
-        <a href="/new" data-nav>Generate a guide</a>
-        <a href="/about" data-nav>How it works</a>
+        <a href="/new" data-nav>Generate<span class="hide-sm"> a guide</span></a>
+        <a href="/about" data-nav><span class="hide-sm">How it works</span><span class="show-sm">About</span></a>
       </nav>
     </div>
   </header>
-  <main id="view" class="wrap" tabindex="-1" aria-live="polite">
-    <noscript><p>OAuth Atlas needs JavaScript. Each guide is also available as Markdown at <code>/g/&lt;app&gt;.md</code>.</p></noscript>
+  <main id="view" class="wrap" tabindex="-1">
+    <!-- Shown until app.js takes over. Browsers too old for ES modules keep seeing this. -->
+    <div class="boot">
+      <p class="muted">Loading OAuth Atlas…</p>
+      <p class="small muted">If this page doesn’t load, your browser may be too old or JavaScript is off. Every guide is also available as plain Markdown, e.g. <a href="/g/github.md">/g/github.md</a>.</p>
+    </div>
   </main>
   <footer class="footer">
     <div class="wrap">
-      <p>Guides are researched and checked by agents, and every claim is labelled with its evidence. Always confirm with the provider before you submit for review. <a href="/about" data-nav>Method and limits</a></p>
+      <p>Guides are researched and checked by agents, and every claim is labelled with its evidence. Always confirm with the provider before you submit for review. <a href="/about" data-nav>Method and limits</a> · <a href="https://github.com/jayant4202/oauth-atlas" target="_blank" rel="noopener noreferrer">Source</a></p>
     </div>
   </footer>
 </body>

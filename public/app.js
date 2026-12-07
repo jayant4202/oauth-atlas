@@ -55,20 +55,71 @@ function range(min, max, unit) {
 function waitLabel(min, max) {
   if (!max) return "No wait";
   if (max <= 1) return "≤ 1 day";
+  if (!min) return max >= 14 ? `Up to ${Math.round(max / 7)} weeks` : `Up to ${num(max)} days`;
   if (max >= 14) return min < 7 ? `${num(min)} days – ${Math.round(max / 7)} weeks` : `${Math.round(min / 7)}–${Math.round(max / 7)} weeks`;
   return `${num(min)}–${num(max)} days`;
 }
 const levelBadge = (lvl, score) => h("span", { class: `badge lvl-${lvl}` }, `${LEVEL[lvl] || lvl}${score ? ` · ${score}/5` : ""}`);
 const evBadge = (status) => h("span", { class: `ev ev-${status}`, title: EV[status]?.[1] || "" }, EV[status]?.[0] || status);
 
-// ---------- API ----------
+// ---------- API (timeouts, retries, offline) ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504]);
+let lastFromOffline = false;
+
+/**
+ * JSON fetch with a timeout. GETs are retried twice with backoff on network errors and transient
+ * statuses, so a flaky mobile connection doesn't produce an error page on the first blip.
+ */
 async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { accept: "application/json", ...(opts.body ? { "content-type": "application/json" } : {}) }, ...opts });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data?.error?.message || `Request failed (${res.status})`), { status: res.status, code: data?.error?.code });
-  return data;
+  const method = (opts.method || "GET").toUpperCase();
+  const attempts = method === "GET" ? 3 : 1;
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    if (i) await sleep(600 * i * i);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs || 15000);
+    try {
+      const res = await fetch(path, { ...opts, signal: ctrl.signal, headers: { accept: "application/json", ...(opts.body ? { "content-type": "application/json" } : {}) } });
+      lastFromOffline = res.headers.get("x-oa-offline") === "1";
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) return data;
+      lastErr = Object.assign(new Error(data?.error?.message || `Request failed (${res.status})`), { status: res.status, code: data?.error?.code, retryable: RETRYABLE.has(res.status) });
+      if (!lastErr.retryable || data?.error?.code === "offline") break;
+    } catch (e) {
+      lastErr = Object.assign(new Error(navigator.onLine === false ? "You’re offline. Reconnect and try again." : e.name === "AbortError" ? "The server took too long to respond. Your connection may be slow." : "Couldn’t reach the server. Check your connection."), { code: "network", retryable: true });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr;
 }
-async function config() { return (state.config ||= await api("/api/config").catch(() => ({ generation: { enabled: false } }))); }
+async function config() { return (state.config ||= await api("/api/config").catch(() => ({ generation: { enabled: false, reason: "unreachable" } }))); }
+
+// ---------- connectivity banner + offline support ----------
+const $net = document.getElementById("netbar");
+function updateNet() {
+  const offline = navigator.onLine === false;
+  $net.hidden = !offline;
+  $net.textContent = offline ? "You’re offline. Guides you’ve opened before still work; generating new guides needs a connection." : "";
+}
+window.addEventListener("online", () => { updateNet(); toast("Back online"); });
+window.addEventListener("offline", updateNet);
+updateNet();
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => { /* optional enhancement */ }));
+}
+
+/** Full-page error with a retry button (used for any view that failed to load). */
+function errorView(e, retry) {
+  return h("div", { class: "empty" },
+    h("h1", {}, e.code === "network" || e.code === "offline" ? "Connection problem" : "Something went wrong"),
+    h("p", { class: "error" }, e.message),
+    h("div", { class: "row center" },
+      retry ? h("button", { class: "btn btn-primary", type: "button", onclick: retry }, "Try again") : null,
+      h("a", { class: "btn", href: "/" }, "Back to the library")));
+}
+const skeleton = (n = 6) => h("div", { class: "grid", "aria-busy": "true", "aria-label": "Loading" }, ...Array.from({ length: n }, () => h("div", { class: "card skel" }, h("div", { class: "skel-line w60" }), h("div", { class: "skel-line" }), h("div", { class: "skel-line w80" }))));
 async function library(force = false) { if (!state.library || force) state.library = (await api("/api/guides")).guides; return state.library; }
 
 // ---------- router ----------
@@ -84,23 +135,25 @@ document.addEventListener("click", (e) => {
 });
 window.addEventListener("popstate", render);
 
-async function render() {
+async function render(opts = {}) {
+  const quiet = opts.quiet === true; // background refresh: no loading placeholder, keep scroll and focus
   const path = location.pathname;
   for (const a of document.querySelectorAll("nav a")) a.toggleAttribute("aria-current", a.getAttribute("href") === path || (path.startsWith("/g/") && a.getAttribute("href") === "/"));
   document.querySelectorAll("nav a[aria-current]").forEach((a) => a.setAttribute("aria-current", "page"));
-  show(h("p", { class: "muted" }, "Loading…"));
+  if (!quiet) show(path === "/" ? skeleton() : h("p", { class: "muted", "aria-busy": "true" }, "Loading…"));
   try {
     if (path === "/") await viewHome();
-    else if (path.startsWith("/g/")) await viewGuide(path.slice(3));
+    else if (path.startsWith("/g/")) await viewGuide(decodeURIComponent(path.slice(3)));
     else if (path === "/new") await viewNew();
     else if (path.startsWith("/runs/")) await viewRun(path.slice(6));
     else if (path === "/about") viewAbout();
-    else show(h("div", { class: "empty" }, h("h1", {}, "Page not found"), h("a", { href: "/" }, "Back to the library")));
+    else show(h("div", { class: "empty" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Back to the library")));
   } catch (e) {
-    show(h("div", { class: "empty" }, h("h1", {}, "Something went wrong"), h("p", { class: "error" }, e.message), h("a", { href: "/" }, "Back to the library")));
+    show(errorView(e, () => render()));
   }
+  if (quiet) return;
   $view.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
+  if (!location.hash) window.scrollTo(0, 0);
 }
 
 // ---------- Home / library ----------
@@ -158,7 +211,7 @@ function card(g) {
     h("p", {}, g.summary || ""),
     h("div", { class: "meta-row" },
       h("span", { class: "pill" }, `⏱ ${range(g.hands_on_hours_min, g.hands_on_hours_max, "h")} hands-on`),
-      h("span", { class: "pill" }, `⏳ ${waitLabel(g.wait_days_min, g.wait_days_max)} wait`),
+      h("span", { class: "pill" }, g.wait_days_max ? `⏳ ${waitLabel(g.wait_days_min, g.wait_days_max)} wait` : "⏳ No approval wait"),
       h("span", { class: "pill" }, GATE[g.gate_type]?.split(" — ")[0] || g.gate_type)),
     h("div", { class: "meta-row muted" },
       `${g.claims_tested} tested · ${g.claims_sourced} sourced · ${g.claims_uncertain} uncertain · verified ${g.last_verified}${g.origin === "generated" ? " · agent-generated" : ""}`));
@@ -176,6 +229,7 @@ async function viewGuide(slug) {
       h("p", {}, "Agents can research it now."), h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(slug.replace(/-/g, " "))}` }, "Generate this guide")));
     return;
   }
+  const offlineCopy = lastFromOffline;
   const g = data.guide;
   document.title = `${g.app.name} OAuth app setup — OAuth Atlas`;
   const claims = new Map(g.claims.map((c) => [c.id, c]));
@@ -239,10 +293,16 @@ async function viewGuide(slug) {
 
   show(
     h("p", { class: "small" }, h("a", { href: "/" }, "← Library")),
-    h("div", { class: "row between top" },
+    offlineCopy ? h("div", { class: "callout warn" }, "You’re viewing a copy saved on this device because the network is unavailable or slow. It may be out of date.") : null,
+    h("div", { class: "guide-head" },
       h("div", {}, h("h1", {}, `${g.app.name}: OAuth app setup and approval`),
-        h("div", { class: "row small muted" }, ext(g.app.website, hostOf(g.app.website)), g.app.category ? `· ${g.app.category}` : null,
-          `· version ${data.version}`, `· last verified ${g.meta?.last_verified}`, generated ? "· generated live by agents" : "· curated and spot-checked")),
+        h("p", { class: "meta-line small muted" }, ...[
+          g.app.website ? ext(g.app.website, hostOf(g.app.website)) : null,
+          g.app.category || null,
+          `version ${data.version}`,
+          `last verified ${g.meta?.last_verified}`,
+          generated ? "generated live by agents" : "curated and spot-checked",
+        ].filter(Boolean).flatMap((x, i) => (i ? [h("span", { class: "sep", "aria-hidden": "true" }, " · "), x] : [x])))),
       levelBadge(g.difficulty.level, g.difficulty.score)),
     h("p", { class: "lede mt" }, g.summary),
     toolbar,
@@ -345,13 +405,35 @@ async function viewNew() {
   async function start() {
     const query = input.value.trim();
     if (!query) return;
+    if (navigator.onLine === false) { out.replaceChildren(h("p", { class: "error" }, "You’re offline. Generating a guide needs a connection.")); return; }
     btn.disabled = true;
     const timeline = h("ol", { class: "timeline", "aria-label": "Agent progress" });
-    const statusLine = h("p", { class: "muted" }, "Starting…");
+    const statusLine = h("p", { class: "muted", role: "status" }, "Starting…");
     out.replaceChildren(statusLine, timeline);
     const rows = new Map();
     const t0 = Date.now();
+    let runId = null;
+    let finished = false;
     const tick = setInterval(() => { if (statusLine.dataset.live) statusLine.textContent = `${statusLine.dataset.live} · ${Math.round((Date.now() - t0) / 1000)}s`; }, 1000);
+
+    const fail = (message, { retryable = false, refunded = false } = {}) => {
+      finished = true;
+      delete statusLine.dataset.live;
+      statusLine.replaceChildren(h("span", {},
+        h("span", { class: "error" }, message),
+        refunded ? h("span", { class: "muted" }, " This didn’t count toward your daily limit.") : null,
+        " ",
+        retryable ? h("button", { class: "btn btn-sm", type: "button", onclick: () => start() }, "Try again") : null,
+        runId ? [" ", h("a", { href: `/runs/${runId}` }, "View run log")] : null));
+    };
+    const succeed = (slug) => { finished = true; state.library = null; toast("Guide published"); navigate(`/g/${slug}`, true); };
+    const onEvent = (event, data) => {
+      if (event === "run") { runId = data.run_id; statusLine.dataset.live = `Agents are working · run ${data.run_id.slice(4, 12)}`; }
+      if (event === "step") upsertStep(timeline, rows, data);
+      if (event === "done") succeed(data.slug);
+      if (event === "error") fail(`The agents couldn’t finish: ${data.message}`, data);
+    };
+
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -360,26 +442,19 @@ async function viewNew() {
       });
       const type = res.headers.get("content-type") || "";
       if (type.includes("application/json")) {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error?.message || "Request failed");
-        if (data.cached) { navigate(`/g/${data.slug}`); return; }
+        const data = await res.json().catch(() => ({}));
+        if (data.cached) { finished = true; navigate(`/g/${data.slug}`); return; }
+        const retryAfter = Number(res.headers.get("retry-after")) || 0;
+        return fail(data?.error?.message || `Request failed (${res.status})`, { retryable: res.status >= 500 || (res.status === 429 && retryAfter > 0 && retryAfter <= 120) });
       }
-      if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
+      if (!res.ok || !res.body) return fail(`Request failed (${res.status})`, { retryable: true });
       statusLine.dataset.live = "Agents are working";
-      await readSse(res.body, (event, data) => {
-        if (event === "run") statusLine.dataset.live = `Run ${data.run_id} · trace ${data.trace_id.slice(0, 8)}`;
-        if (event === "step") upsertStep(timeline, rows, data);
-        if (event === "done") { state.library = null; clearInterval(tick); toast("Guide published"); navigate(`/g/${data.slug}`, true); }
-        if (event === "error") {
-          clearInterval(tick);
-          statusLine.replaceChildren(h("span", { class: "error" }, `The agents couldn’t finish: ${data.message}`), " ", h("a", { href: `/runs/${data.run_id}` }, "View run log"));
-          delete statusLine.dataset.live;
-        }
-      });
-    } catch (e) {
-      statusLine.replaceChildren(h("span", { class: "error" }, e.message));
-      delete statusLine.dataset.live;
+      await readSse(res.body, onEvent, { idleMs: 45000 });
+    } catch {
+      // Stream dropped (flaky network, sleep, proxy timeout): fall through to status polling.
     } finally {
+      if (!finished && runId) await pollRun(runId, statusLine, timeline, rows, { succeed, fail });
+      else if (!finished) fail("Lost the connection before the run started. Check your connection and try again.", { retryable: true });
       clearInterval(tick);
       btn.disabled = false;
       tsWidget?.reset();
@@ -387,7 +462,23 @@ async function viewNew() {
   }
 }
 
+/** After a dropped stream, follow the run through GET /api/runs/:id until it finishes. */
+async function pollRun(runId, statusLine, timeline, rows, { succeed, fail }) {
+  statusLine.dataset.live = "Connection interrupted, checking on the agents";
+  for (let i = 0; i < 60; i++) {
+    await sleep(i < 5 ? 3000 : 6000);
+    let run;
+    try { run = await api(`/api/runs/${runId}`, { timeoutMs: 10000 }); } catch { continue; }
+    for (const s of run.steps || []) if (s.seq > Number(timeline.dataset.lastSeq || 0)) upsertStep(timeline, rows, s);
+    if (run.status === "succeeded" && run.result_slug) return succeed(run.result_slug);
+    if (run.status === "failed") return fail(`The agents couldn’t finish: ${run.error_message || run.error_code}`, { retryable: true });
+    if (run.status === "abandoned") return fail("The run stopped when the connection dropped. Please try again.", { retryable: true });
+  }
+  fail("Still waiting on this run. Open the run log to check later.", {});
+}
+
 function upsertStep(timeline, rows, s) {
+  if (s.seq) timeline.dataset.lastSeq = String(Math.max(Number(timeline.dataset.lastSeq || 0), s.seq));
   const key = `${s.agent}:${s.phase}:${s.message.startsWith("Revising") ? s.seq : ""}`;
   let row = [...rows.entries()].reverse().find(([k, r]) => k.startsWith(`${s.agent}:${s.phase}:`) && r.dataset.status === "started")?.[1];
   if (!row || s.status === "started") {
@@ -405,12 +496,19 @@ function upsertStep(timeline, rows, s) {
     h("span", { class: "dur" }, s.duration_ms != null ? `${(s.duration_ms / 1000).toFixed(1)}s` : ""));
 }
 
-async function readSse(body, onEvent) {
+/** Minimal SSE reader over a fetch body. Throws if nothing (not even a heartbeat) arrives for idleMs. */
+async function readSse(body, onEvent, { idleMs = 45000 } = {}) {
   const reader = body.getReader();
   const dec = new TextDecoder();
   let buf = "";
   for (;;) {
-    const { value, done } = await reader.read();
+    let timer;
+    const idle = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("stream idle")), idleMs); });
+    let chunk;
+    try { chunk = await Promise.race([reader.read(), idle]); }
+    catch (e) { reader.cancel().catch(() => {}); throw e; }
+    finally { clearTimeout(timer); }
+    const { value, done } = chunk;
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i;
@@ -453,7 +551,11 @@ async function viewRun(id) {
   show(h("h1", {}, `Agent run for “${run.target_slug}”`),
     h("p", { class: "muted" }, `Status: ${run.status}${run.error_message ? ` (${run.error_message})` : ""} · trace ${run.trace_id} · ${run.tokens_input + run.tokens_output} tokens · ${run.web_searches} searches · ${run.web_fetches} fetches`),
     run.result_slug ? h("p", {}, h("a", { class: "btn btn-primary", href: `/g/${run.result_slug}` }, "Open the guide")) : null,
+    run.status === "running" ? h("p", { class: "muted small", role: "status" }, "Still running. This page refreshes every few seconds.") : null,
     timeline);
+  if (run.status === "running") {
+    setTimeout(() => { if (location.pathname === `/runs/${id}`) render({ quiet: true }); }, 5000);
+  }
 }
 
 // ---------- About ----------

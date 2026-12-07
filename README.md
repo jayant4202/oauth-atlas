@@ -73,9 +73,20 @@ More in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Policy can't be probed.** `tested` covers endpoints and links only. Approval requirements and timelines are at best `sourced`, and provider pages change. Two timeline claims were wrong in the first spot-check ([VERIFICATION.md](docs/VERIFICATION.md)).
 - **Generated guides are only as good as public docs.** Partner programmes such as LinkedIn's are discretionary and barely documented, so those guides will be mostly `uncertain`, which is correct.
 - **No authenticated setup.** The agents never create apps or submit reviews, so steps behind a login aren't verified end to end.
-- **A run takes about 2–4 minutes and is tied to the open connection.** If the visitor closes the tab mid-run, the run may stop. The run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/ROADMAP.md).
-- **Cost and abuse caps are coarse.** There are daily per-visitor and global run caps, not a per-run dollar ceiling. Defaults are 5 runs per visitor per day and 40 globally.
+- **A run takes about 2–4 minutes and is tied to the open connection.** Brief network drops are handled: the page polls the run's status. But if the tab is closed for more than about 30 seconds, the run may stop and is marked `abandoned`; the run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/ROADMAP.md).
+- **Cost and abuse caps are coarse.** There are daily per-visitor and global run caps, not a per-run dollar ceiling. This deployment allows 3 runs per visitor per day and 40 globally.
 - **English only.** Provider-specific edge cases (regional clouds, government tenants) are out of scope.
+
+## Devices, browsers and slow connections
+
+- **Responsive** from 320 px phones to desktop. Touch targets are at least 44 px on touch screens. The header stays on one line on small phones, and tables scroll horizontally with a scroll hint.
+- **Browsers:** current Chrome, Edge, Firefox and Safari (desktop and iOS), Samsung Internet, and other ES2020 browsers. Older browsers see a fallback message that links to the plain-Markdown guides (`/g/<app>.md`).
+- **Low connectivity:** a service worker caches the app shell and every guide you open, so guides you've seen open offline, marked as a saved copy. API calls have timeouts and retry with backoff. A dropped live-generation stream falls back to polling the run's status. An offline banner explains what still works. The whole app is about 60 KB of uncompressed HTML, CSS and JS, with no web fonts or images.
+- **Accessibility:** skip link, landmarks, visible focus, `prefers-reduced-motion`, `forced-colors` (Windows high contrast), and light and dark themes.
+
+## Deployment
+
+Pushes to `oauth-atlas-main` are tested and deployed by GitHub Actions. See [docs/OPERATIONS.md](docs/OPERATIONS.md#continuous-deployment) for the one-time token setup.
 
 ## Repository layout
 

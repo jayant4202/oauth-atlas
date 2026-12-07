@@ -5,10 +5,10 @@ import { makeRepo } from "./db/repo.js";
 import { json, problem, readJson, securityHeaders, withHeaders, isSameOrigin } from "./lib/http.js";
 import { startTrace, childSpan, requestFields, log } from "./lib/trace.js";
 import { parseAppQuery } from "./lib/input.js";
-import { visitorHash, checkApiRate, reserveRun, verifyTurnstile } from "./lib/guard.js";
+import { visitorHash, checkApiRate, reserveRun, releaseRun, verifyTurnstile } from "./lib/guard.js";
 import { toMarkdown } from "./lib/markdown.js";
 import { runPipeline } from "./agents/orchestrator.js";
-import { AgentError } from "./agents/llm.js";
+import { AgentError, classifyLlmError } from "./agents/llm.js";
 import { ASSETS } from "./generated/assets.js";
 
 const SPA_ROUTES = [/^\/$/, /^\/g\/[a-z0-9-]{1,60}$/, /^\/new$/, /^\/about$/, /^\/runs\/run_[a-z0-9]{1,40}$/];
@@ -75,7 +75,7 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     return problem(429, "rate_limited", "Too many requests. Slow down a little.", {}, { "retry-after": "60" });
   }
 
-  if (method === "GET" && pathname === "/api/health") { state.route = "health"; return json({ ok: true, trace_id: trace.traceId }); }
+  if ((method === "GET" || method === "HEAD") && pathname === "/api/health") { state.route = "health"; return json({ ok: true, trace_id: trace.traceId }); }
   if (method === "GET" && pathname === "/api/config") { state.route = "config"; return json(publicConfig(cfg)); }
   if (method === "GET" && pathname === "/api/guides") {
     state.route = "guides_list";
@@ -114,8 +114,22 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     state.route = "generate";
     return generate(request, url, env, ctx, cfg, repo, trace, state);
   }
+  const allowed = allowedMethods(pathname);
+  if (allowed) {
+    state.route = "method_not_allowed"; state.errorCode = "method_not_allowed";
+    return problem(405, "method_not_allowed", `Use ${allowed} for this endpoint.`, {}, { allow: allowed });
+  }
   state.route = "not_found";
   return problem(404, "not_found", "Not found.");
+}
+
+/** Methods each API path accepts (for 405 + Allow), or null for unknown paths. */
+function allowedMethods(pathname) {
+  if (["/api/health", "/api/config", "/api/guides"].includes(pathname)) return "GET, HEAD";
+  if (pathname === "/api/generate") return "POST";
+  if (/^\/api\/guides\/[a-z0-9-]{1,60}\/feedback$/.test(pathname)) return "POST";
+  if (/^\/api\/guides\/[a-z0-9-]{1,60}$/.test(pathname) || /^\/api\/runs\/run_[a-z0-9]{1,40}$/.test(pathname)) return "GET, HEAD";
+  return null;
 }
 
 async function generate(request, url, env, ctx, cfg, repo, trace, state) {
@@ -140,10 +154,18 @@ async function generate(request, url, env, ctx, cfg, repo, trace, state) {
   const reservation = await reserveRun(repo, cfg, state.visitor);
   if (!reservation.ok) { state.errorCode = reservation.code; return problem(429, reservation.code, reservation.message); }
 
-  const runId = await repo.createRun({
-    traceId: trace.traceId, query: parsed.query, kind: parsed.kind, slug: parsed.slug, visitorHash: state.visitor,
-    config: { models: cfg.models, effort: cfg.effort, checkerMaxRevisions: cfg.checkerMaxRevisions },
-  });
+  let runId;
+  try {
+    runId = await repo.createRun({
+      traceId: trace.traceId, query: parsed.query, kind: parsed.kind, slug: parsed.slug, visitorHash: state.visitor,
+      config: { models: cfg.models, effort: cfg.effort, checkerMaxRevisions: cfg.checkerMaxRevisions },
+    });
+  } catch (e) {
+    await releaseRun(repo, state.visitor);
+    log("error", "run_create_failed", { trace_id: trace.traceId, message: e?.message });
+    state.errorCode = "storage_unavailable";
+    return problem(503, "storage_unavailable", "We couldn’t start a run right now. Your daily allowance wasn’t used. Please try again shortly.", { retryable: true }, { "retry-after": "30" });
+  }
   log("info", "run_started", { trace_id: trace.traceId, run_id: runId, kind: parsed.kind, slug: parsed.slug });
 
   const { readable, writable } = new TransformStream();
@@ -178,11 +200,11 @@ async function generate(request, url, env, ctx, cfg, repo, trace, state) {
       await send("done", { slug: pub.slug, version: pub.version, run_id: runId });
       log("info", "run_succeeded", { trace_id: trace.traceId, run_id: runId, slug: pub.slug, tokens_in: usage.input_tokens, tokens_out: usage.output_tokens });
     } catch (e) {
-      const code = e instanceof AgentError ? e.code : "internal";
-      const msg = e instanceof AgentError ? e.message : "The agents hit an unexpected error.";
-      log("error", "run_failed", { trace_id: trace.traceId, run_id: runId, code, message: e?.message });
-      await repo.finishRun(runId, { status: "failed", errorCode: code, errorMessage: e?.message, usage }).catch(() => {});
-      await send("error", { code, message: msg, run_id: runId, trace_id: trace.traceId });
+      const err = e instanceof AgentError ? e : classifyLlmError(e);
+      const refunded = err.ourFault ? await releaseRun(repo, state.visitor) : false;
+      log("error", "run_failed", { trace_id: trace.traceId, run_id: runId, code: err.code, message: err.message, cause: err.cause?.message?.slice(0, 300), status: err.cause?.status ?? null, refunded });
+      await repo.finishRun(runId, { status: "failed", errorCode: err.code, errorMessage: err.message, usage }).catch(() => {});
+      await send("error", { code: err.code, message: err.message, retryable: err.retryable, refunded, run_id: runId, trace_id: trace.traceId });
     } finally {
       clearInterval(heartbeat);
       open = false;
@@ -196,10 +218,12 @@ async function generate(request, url, env, ctx, cfg, repo, trace, state) {
   });
 }
 
+// Cache policy: the shell and service worker revalidate every time; assets requested with their
+// content hash (?v=…) never change, so they are cached for a year; anything else for an hour.
 function asset(path, request) {
   const a = ASSETS[path];
-  if (request.headers.get("if-none-match") === a.etag) return new Response(null, { status: 304, headers: { etag: a.etag } });
-  return new Response(request.method === "HEAD" ? null : a.body, {
-    headers: { "content-type": a.type, etag: a.etag, "cache-control": path === "/index.html" ? "no-cache" : "public, max-age=3600" },
-  });
+  const versioned = new URL(request.url).searchParams.has("v");
+  const cacheControl = path === "/index.html" || path === "/sw.js" ? "no-cache" : versioned ? "public, max-age=31536000, immutable" : "public, max-age=3600";
+  if (request.headers.get("if-none-match") === a.etag) return new Response(null, { status: 304, headers: { etag: a.etag, "cache-control": cacheControl } });
+  return new Response(request.method === "HEAD" ? null : a.body, { headers: { "content-type": a.type, etag: a.etag, "cache-control": cacheControl } });
 }
