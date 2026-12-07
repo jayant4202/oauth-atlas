@@ -1,0 +1,41 @@
+# Emergency/manual deploy from GitHub Actions. Normal releases deploy through Cloudflare Workers
+# Builds when a commit lands on the default branch; use this only if Workers Builds is unavailable
+# or to redeploy a specific commit. Needs the CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID
+# variable (docs/OPERATIONS.md → "Manual deploy").
+name: Manual deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type "deploy" to deploy the selected ref to production
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://oauth-atlas.apps.jayantgoswami.com
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run deploy:ci -- --message "manual ${{ github.sha }}"
+      - run: bash scripts/smoke.sh "${{ vars.SMOKE_BASE_URL || 'https://oauth-atlas.jayantg341.workers.dev' }}"

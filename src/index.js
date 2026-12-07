@@ -10,6 +10,8 @@ import { toMarkdown } from "./lib/markdown.js";
 import { runPipeline } from "./agents/orchestrator.js";
 import { AgentError, classifyLlmError } from "./agents/llm.js";
 import { ASSETS } from "./generated/assets.js";
+import { BUILD } from "./generated/build.js";
+import { redactPII } from "./lib/pii.js";
 
 const SPA_ROUTES = [/^\/$/, /^\/g\/[a-z0-9-]{1,60}$/, /^\/new$/, /^\/about$/, /^\/runs\/run_[a-z0-9]{1,40}$/];
 
@@ -26,11 +28,15 @@ export default {
     try {
       response = await route(request, url, env, ctx, cfg, repo, trace, state);
     } catch (e) {
-      state.errorCode = "internal";
-      log("error", "unhandled", { trace_id: trace.traceId, message: e?.message, stack: e?.stack?.slice(0, 500) });
-      response = problem(500, "internal", "Something went wrong. Reference: " + trace.traceId);
+      // Storage failures are transient: say so, and tell clients when to retry (they back off).
+      const storage = /\bD1_|SQLITE|database|storage|network connection lost|timed? ?out/i.test(`${e?.name} ${e?.message}`);
+      state.errorCode = storage ? "storage_unavailable" : "internal";
+      log("error", "unhandled", { trace_id: trace.traceId, code: state.errorCode, message: e?.message, stack: e?.stack?.slice(0, 500) });
+      response = storage
+        ? problem(503, "storage_unavailable", `The service is temporarily unavailable. Please try again in a moment. Reference: ${trace.traceId}`, { retryable: true }, { "retry-after": "5" })
+        : problem(500, "internal", `Something went wrong. Reference: ${trace.traceId}`);
     }
-    response = withHeaders(response, { ...securityHeaders({ turnstile: cfg.requireTurnstile }), traceparent: trace.traceparent, "x-trace-id": trace.traceId });
+    response = withHeaders(response, { ...securityHeaders({ turnstile: cfg.requireTurnstile, upgradeInsecure: cfg.environment === "production" }), traceparent: trace.traceparent, "x-trace-id": trace.traceId });
 
     const fields = { ...requestFields(request, url, trace), route: state.route, status: response.status, duration_ms: Date.now() - started, visitor_hash: state.visitor, error_code: state.errorCode };
     log(response.status >= 500 ? "error" : "info", "request", fields);
@@ -75,8 +81,8 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     return problem(429, "rate_limited", "Too many requests. Slow down a little.", {}, { "retry-after": "60" });
   }
 
-  if ((method === "GET" || method === "HEAD") && pathname === "/api/health") { state.route = "health"; return json({ ok: true, trace_id: trace.traceId }); }
-  if (method === "GET" && pathname === "/api/config") { state.route = "config"; return json(publicConfig(cfg)); }
+  if ((method === "GET" || method === "HEAD") && pathname === "/api/health") { state.route = "health"; return json({ ok: true, version: BUILD.version, commit: BUILD.commit, trace_id: trace.traceId }); }
+  if (method === "GET" && pathname === "/api/config") { state.route = "config"; return json({ ...publicConfig(cfg), build: { version: BUILD.version, commit: BUILD.commit.slice(0, 7) } }); }
   if (method === "GET" && pathname === "/api/guides") {
     state.route = "guides_list";
     return json({ guides: await repo.listGuides({ limit: cfg.libraryPageSize }) }, 200, { "cache-control": "public, max-age=60" });
@@ -110,6 +116,10 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     const run = await repo.getRun(m[1]);
     return run ? json(run) : problem(404, "not_found", "Run not found.");
   }
+  if (method === "POST" && pathname === "/api/client-error") {
+    state.route = "client_error";
+    return clientError(request, url, cfg, trace, state);
+  }
   if (method === "POST" && pathname === "/api/generate") {
     state.route = "generate";
     return generate(request, url, env, ctx, cfg, repo, trace, state);
@@ -126,10 +136,40 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
 /** Methods each API path accepts (for 405 + Allow), or null for unknown paths. */
 function allowedMethods(pathname) {
   if (["/api/health", "/api/config", "/api/guides"].includes(pathname)) return "GET, HEAD";
-  if (pathname === "/api/generate") return "POST";
+  if (pathname === "/api/generate" || pathname === "/api/client-error") return "POST";
   if (/^\/api\/guides\/[a-z0-9-]{1,60}\/feedback$/.test(pathname)) return "POST";
   if (/^\/api\/guides\/[a-z0-9-]{1,60}$/.test(pathname) || /^\/api\/runs\/run_[a-z0-9]{1,40}$/.test(pathname)) return "GET, HEAD";
   return null;
+}
+
+const CLIENT_ERROR_KINDS = ["error", "unhandledrejection", "api", "render", "stream"];
+/**
+ * Browser error reports (uncaught errors, failed API calls, dropped streams). Kept small and
+ * structured: no free-form payloads, PII redacted, stored only in the Worker's structured logs
+ * (joined to the browser's own request via trace_id). Rate-limited like every API call.
+ */
+async function clientError(request, url, cfg, trace, state) {
+  if (!cfg.clientErrorReporting) return new Response(null, { status: 204 });
+  if (!isSameOrigin(request, url, cfg.corsOrigins)) return problem(403, "bad_origin", "Cross-site requests are not allowed.");
+  const body = await readJson(request, 2048);
+  if (!body.ok) return body.response;
+  const v = body.value || {};
+  if (!CLIENT_ERROR_KINDS.includes(v.kind)) return problem(400, "bad_kind", "Unknown error kind.");
+  const text = (s, max) => (typeof s === "string" ? redactPII(s.replace(/[\u0000-\u001f]/g, " ")).slice(0, max) : null);
+  const path = typeof v.path === "string" && /^\/[\w\-./?=&%]{0,160}$/.test(v.path) ? v.path.split("?")[0] : null;
+  log("warn", "client_error", {
+    trace_id: trace.traceId,
+    kind: v.kind,
+    message: text(v.message, 300),
+    code: typeof v.code === "string" && /^[a-z_]{1,40}$/.test(v.code) ? v.code : null,
+    status: Number.isInteger(v.status) && v.status >= 0 && v.status < 600 ? v.status : null,
+    path,
+    client_trace: typeof v.trace === "string" && /^[0-9a-f]{32}$/.test(v.trace) ? v.trace : null,
+    build: typeof v.build === "string" ? v.build.slice(0, 20) : null,
+    visitor_hash: state.visitor,
+  });
+  state.errorCode = `client_${v.kind}`;
+  return new Response(null, { status: 204 });
 }
 
 async function generate(request, url, env, ctx, cfg, repo, trace, state) {

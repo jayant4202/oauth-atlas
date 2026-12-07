@@ -6,11 +6,16 @@
   <title>OAuth Atlas</title>
   <meta name="description" content="Agent-researched guides for creating a provider OAuth app and getting it approved: difficulty, time, gates, and evidence for every claim.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1017" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="OAuth Atlas — how hard is it to ship an OAuth app?">
+  <meta property="og:description" content="Difficulty, time, approval gates and evidence for setting up and getting approval for provider OAuth apps.">
+  <meta property="og:type" content="website">
+  <meta name="robots" content="index, follow">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="modulepreload" href="/app.js">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -35,10 +40,11 @@
       <p class="muted">Loading OAuth Atlas…</p>
       <p class="small muted">If this page doesn’t load, your browser may be too old or JavaScript is off. Every guide is also available as plain Markdown, e.g. <a href="/g/github.md">/g/github.md</a>.</p>
     </div>
+    <noscript><p>OAuth Atlas needs JavaScript for search and live generation. Guides are available as plain Markdown, for example <a href="/g/github.md">GitHub</a>, <a href="/g/slack.md">Slack</a>, <a href="/g/google-gmail.md">Gmail</a>.</p></noscript>
   </main>
   <footer class="footer">
     <div class="wrap">
-      <p>Guides are researched and checked by agents, and every claim is labelled with its evidence. Always confirm with the provider before you submit for review. <a href="/about" data-nav>Method and limits</a> · <a href="https://github.com/jayant4202/oauth-atlas" target="_blank" rel="noopener noreferrer">Source</a></p>
+      <p>Guides are researched and checked by agents, and every claim is labelled with its evidence. Always confirm with the provider before you submit for review. <a href="/about" data-nav>Method and limits</a> · <a href="https://github.com/jayant4202/oauth-atlas" target="_blank" rel="noopener noreferrer">Source</a> · <span id="build" class="build"></span></p>
     </div>
   </footer>
 </body>

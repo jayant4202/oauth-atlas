@@ -42,3 +42,18 @@
 
 **Decision:** `guide_versions.content_json` holds the full guide with `schema_version`. Summary columns are denormalised for listing. Publishing supersedes and never overwrites.
 **Why:** Guide shape will evolve faster than the DB. History supports "what changed" and rollback without migrations.
+
+## D9. Cloudflare Workers Builds deploys; GitHub Actions gates and verifies
+
+**Decision:** Deploys run in Cloudflare's Git integration (Workers Builds) on commits to `oauth-atlas-main`, as on the portfolio site. GitHub Actions runs the test and security gates and a post-deploy smoke test; a confirmation-gated manual workflow is the fallback.
+**Why:** The owner commits releases from GitHub Desktop. Keeping deploy credentials in Cloudflare instead of GitHub shrinks the CI attack surface, and one pipeline shape across projects is easier to operate.
+
+## D10. Service workers blocked in tests; `upgrade-insecure-requests` only in production
+
+**Decision:** Playwright blocks service workers except in the offline tests (Chromium). The CSP directive `upgrade-insecure-requests` is sent only when `ENVIRONMENT=production`.
+**Why:** Request mocks can't see requests a service worker handles, and WebKit upgrades `http://localhost` subresources, breaking local tests. Production keeps the directive (TC-SEC-01, smoke test).
+
+## D11. Browser error reporting to structured logs
+
+**Decision:** The UI reports uncaught errors, API 5xx, render failures and dropped streams to `POST /api/client-error`, which validates, redacts and logs them. No third-party error service.
+**Why:** Visitors' failures were invisible. Same-origin logging keeps data (and PII) inside the deployment, needs no extra CSP origin, and correlates with request traces through the trace id. A config switch turns it off.

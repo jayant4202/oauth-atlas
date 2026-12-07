@@ -33,6 +33,22 @@ Automated tests (vitest) map 1:1 to the IDs below. Run them with `npm test`. Man
 | TC-ERR-02 | Errors | SDK exceptions inside `runAgent` surface as `AgentError` | errors |
 | TC-RL-02 | Cost / fairness | `releaseRun` refunds a failed run to the visitor and global budgets; failures are swallowed | errors |
 | TC-API-12 | HTTP | Wrong methods on known endpoints return 405 with `Allow`; unknown paths still 404 | errors |
+| TC-UI-05 | UI / correctness | Every view renders through a render-scoped `show()` (no stale overwrite) | release |
+| TC-UI-06 | UI / resilience | Every browser `fetch` has a timeout or is a keepalive beacon | release |
+| TC-UI-07 | UI / security | `safeHref` allows `#anchors`, same-site paths and https only (regression OA-15) | release |
+| TC-REL-01 | Release | `/api/health` and `/api/config` report the build version and commit | release |
+| TC-ERR-03 | Errors / privacy | Client error reports are accepted, PII-redacted and logged | release |
+| TC-ERR-04 | Errors / security | Client error endpoint refuses bad kinds, non-JSON, oversized and cross-site posts; 405 on GET | release |
+| TC-ERR-05 | Errors | Malformed report fields are dropped, control characters stripped | release |
+| TC-ERR-06 | Config | Client error reporting can be switched off | release |
+| TC-ERR-07 | Errors | A D1 failure returns 503 `storage_unavailable` with Retry-After and a reference, internals hidden | release |
+| TC-ERR-08 | Errors | The app shell loads while D1 is down | release |
+| TC-ERR-09 | Errors | Other unexpected errors stay 500 `internal` | release |
+| TC-SEC-01 | Security | Production CSP has `upgrade-insecure-requests`; local/test doesn't | release |
+| TC-SEC-02 | Security | Public config never contains secret values | release |
+| TC-SEC-03 | Security / offline | Offline fallback page has no script, inline style or handlers | release |
+| TC-SEC-04 | Security | `index.html`: noscript fallback, hashed modulepreload, no inline script or handlers | release |
+| TC-SEC-05 | Security | `_blank` links use `rel=noopener`; only https external hrefs | release |
 | TC-ORC-01 | Orchestrator | The dossier JSON block is extracted | pipeline |
 | TC-ORC-02 | Grounding | Only URLs the tools retrieved count as grounded; unsafe URLs are dropped | pipeline |
 | TC-ORC-03 | Evidence gate | Hallucinated sources and off-domain links are removed; over-claimed labels are lowered | pipeline |
@@ -57,6 +73,22 @@ Automated tests (vitest) map 1:1 to the IDs below. Run them with `npm test`. Man
 | TC-DB-03 | DB | CHECK and FK constraints reject invalid rows | worker |
 | TC-DB-04 | DB / retention | Purge removes expired counters and old logs | worker |
 
+## End-to-end (Playwright, `tests/e2e/`, 5 browser projects)
+
+| ID | What it proves |
+|---|---|
+| E2E-PG-01 | Each page renders with no console errors, CSP violations or horizontal overflow (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) |
+| E2E-PG-02/03 | Unknown guide shows a helpful view; footer shows the build version |
+| E2E-A11Y-01 | No serious/critical axe (WCAG 2.1 AA) violations on any page |
+| E2E-FT-01..04 | Cards show key facts and open guides; search, filter counts, sort and URL state; empty state; `/` shortcut and exact-match submit |
+| E2E-FT-05..08 | Step progress persists; on-this-page and evidence links jump; feedback once; Markdown export |
+| E2E-FT-09..11 | Generation (mocked): live progress → published guide; provider failure with refund note and retry; disabled state |
+| E2E-RS-01..06 | 503 retry, persistent 500 with reference + Try again + client error report, network failure, hung request timeout, 429, Cloudflare HTML 502 |
+| E2E-RS-07 | A slow superseded page never overwrites the current one |
+| E2E-RS-08..10 | Generation: no response, dropped stream → polling → success, daily limit without retry loop |
+| E2E-RS-11..13 | Offline: saved copy labelled, unopened page explains, banner appears and clears |
+| E2E-SEC-01..05 | Headers + trace ids everywhere; cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert and unsafe links never created (all engines); external links safe |
+
 ## Manual checks (per release)
 
 | ID | Check | How |
@@ -69,4 +101,4 @@ Automated tests (vitest) map 1:1 to the IDs below. Run them with `npm test`. Man
 | TC-M-06 | Production headers | `curl -sI https://oauth-atlas.apps.jayantgoswami.com/` |
 | TC-M-07 | Offline | Open a guide, stop the server or go offline, reload: the saved copy shows with a notice; an unopened guide shows "Connection problem" with *Try again* |
 | TC-M-08 | Provider failure UX | Run generation with an invalid key: `llm_auth` message, "didn't count toward your daily limit", run-log link |
-| TC-M-09 | Cross-browser | Chrome, Firefox, Safari (macOS and iOS), Edge, Samsung Internet: library, guide, generate and offline |
+| TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |

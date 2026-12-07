@@ -1,6 +1,6 @@
 {
   "name": "oauth-atlas",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Agent-researched, evidence-labelled guides for creating and getting approval for provider OAuth apps.",
   "type": "module",
@@ -11,18 +11,30 @@
   "scripts": {
     "build": "node scripts/build-assets.mjs && node scripts/build-seed.mjs",
     "dev": "npm run build && wrangler dev",
-    "test": "npm run build && vitest run",
+    "dev:e2e": "npm run build && wrangler d1 migrations apply oauth-atlas --local --persist-to .wrangler/e2e && wrangler d1 execute oauth-atlas --local --persist-to .wrangler/e2e --file seed/seed.sql && wrangler dev --port 8799 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var GENERATION_ENABLED:false --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000",
+    "test": "npm run test:unit",
+    "test:unit": "npm run build && vitest run",
+    "test:e2e": "playwright test",
+    "test:all": "npm run test:unit && npm run test:e2e",
+    "lighthouse": "lhci autorun",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "check": "npm run audit:prod && npm run test:all",
+    "smoke": "bash scripts/smoke.sh https://oauth-atlas.jayantg341.workers.dev",
     "probe:seed": "node scripts/probe-seed.mjs",
     "db:migrate:local": "wrangler d1 migrations apply oauth-atlas --local",
     "db:migrate:remote": "wrangler d1 migrations apply oauth-atlas --remote",
     "db:seed:local": "wrangler d1 execute oauth-atlas --local --file seed/seed.sql",
     "db:seed:remote": "wrangler d1 execute oauth-atlas --remote --file seed/seed.sql",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:ci": "wrangler d1 migrations apply oauth-atlas --remote && wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.18.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.2",
     "vitest": "5.1.2",
     "wrangler": "4.171.1"
   }

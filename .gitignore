@@ -11,3 +11,6 @@ dist/
 coverage/
 .claude/
 src/generated/
+playwright-report/
+test-results/
+.lighthouseci/
