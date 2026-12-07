@@ -57,3 +57,13 @@
 
 **Decision:** The UI reports uncaught errors, API 5xx, render failures and dropped streams to `POST /api/client-error`, which validates, redacts and logs them. No third-party error service.
 **Why:** Visitors' failures were invisible. Same-origin logging keeps data (and PII) inside the deployment, needs no extra CSP origin, and correlates with request traces through the trace id. A config switch turns it off.
+
+## D12. Bundled, validated provider logos (not hot-linked favicons)
+
+**Decision:** Provider logos are SVG files committed to `public/logos/` from sources whose licence allows redistribution (Wikimedia Commons public domain/MIT, Simple Icons CC0), checked by the build and served from the Worker. No logo service or favicon fetch at runtime.
+**Why:** Hot-linking would add third-party requests (privacy, CSP changes, broken images) and fetching provider favicons server-side would add an SSRF surface. Favicons also came in inconsistent sizes. Bundled SVGs are crisp, tiny (≤ 8 KB) and cacheable forever. Several brands (Microsoft, Slack, LinkedIn, Salesforce) were removed from Simple Icons at their request, so each logo's source and licence are recorded, and logos can be switched off with `PROVIDER_LOGOS` or removed per file.
+
+## D13. One testing document; separate version history
+
+**Decision:** Testing strategy, the test case catalogue and results live in one [TESTING.md](TESTING.md). Release narratives live in [VERSION-HISTORY.md](VERSION-HISTORY.md), next to the terse CHANGELOG.
+**Why:** Three testing files drifted apart (counts in one, IDs in another). One document keeps a test ID, what it proves and its latest result in one place. Product-facing release notes answer "why and what changed for users", which the CHANGELOG format isn't meant to.

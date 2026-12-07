@@ -49,6 +49,13 @@ n=$(grep -o '"slug"' "$tmp/guides.b" | wc -l | tr -d ' ')
 
 s=$(fetch guide "$BASE/api/guides/github")
 expect_status "GET /api/guides/github" "$s" 200
+logo=$(grep -oE '"logo":"/logos/github\.svg\?v=[A-Za-z0-9_-]{10}"' "$tmp/guide.b" | head -1 | cut -d'"' -f4)
+if [[ -n "$logo" ]]; then
+  s=$(fetch logo "$BASE$logo")
+  [[ "$s" == 200 && "$(header logo content-type)" == image/svg+xml* ]] && ok "provider logo served as SVG ($logo)" || bad "provider logo $logo: status $s, type '$(header logo content-type)'"
+else
+  bad "guide has no bundled logo (PROVIDER_LOGOS off or build without logos?)"
+fi
 s=$(fetch md "$BASE/g/github.md")
 expect_status "GET /g/github.md" "$s" 200
 expect_header md content-type "text/markdown"

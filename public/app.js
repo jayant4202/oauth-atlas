@@ -71,6 +71,7 @@ const ICONS = {
   check: ["M5 12l5 5 9-9"],
   alert: ["M12 3l10 18H2z", "M12 10v4", "M12 17v.5"],
   offline: ["M3 3l18 18", "M8.5 16.5a5 5 0 0 1 7 0", "M5 12.9a10 10 0 0 1 4.2-2.6", "M2 8.8a15 15 0 0 1 4.2-2.9", "M17.5 10.4A10 10 0 0 1 19 12.9", "M12 20h.01"],
+  close: ["M6 6l12 12", "M18 6L6 18"],
   spark: ["M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M6 6l2.5 2.5", "M15.5 15.5L18 18", "M6 18l2.5-2.5", "M15.5 8.5L18 6"],
 };
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -126,7 +127,18 @@ const evBadge = (status, text) => h("span", { class: `ev ev-${status}`, title: E
 const meter = (level, score) => h("span", { class: `meter lvl-text-${level}`, role: "img", "aria-label": `Difficulty ${score} of 5` }, ...[1, 2, 3, 4, 5].map((i) => h("span", { class: i <= score ? "on" : "" })));
 const HUES = 8;
 const hueOf = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES;
-const monogram = (name) => h("span", { class: `mono hue-${hueOf(name)}`, "aria-hidden": "true" }, String(name).replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?");
+const monogram = (name, cls = "") => h("span", { class: `mono hue-${hueOf(name)} ${cls}`.trim(), "aria-hidden": "true" }, String(name).replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?");
+/** Logo URLs come from the API but are only used if they point at this site's bundled, hashed logos. */
+const safeLogo = (u) => (typeof u === "string" && /^\/logos\/[a-z0-9-]{1,60}\.svg(\?v=[\w-]{10})?$/.test(u) ? u : null);
+/** The provider's logo on a neutral tile, or its monogram when there is no logo (or it fails to load). */
+function brandMark(name, logo, cls = "") {
+  const src = safeLogo(logo);
+  if (!src) return monogram(name, cls);
+  const img = h("img", { src, alt: "", width: "28", height: "28", decoding: "async", loading: "lazy" });
+  const tile = h("span", { class: `logo-tile ${cls}`.trim(), "aria-hidden": "true" }, img);
+  img.addEventListener("error", () => tile.replaceWith(monogram(name, cls)), { once: true });
+  return tile;
+}
 
 // ---------- error reporting (small, redacted server-side, rate-limited here) ----------
 const reported = new Set();
@@ -279,6 +291,7 @@ async function render(opts = {}) {
   const show = (...kids) => { if (current()) showNow(...kids); };
   const quiet = opts.quiet === true; // background refresh: no loading placeholder, keep scroll and focus
   const path = location.pathname;
+  document.getElementById("card-dialog")?.close(); // a route change closes any open card
   for (const a of document.querySelectorAll("nav a")) {
     const on = a.getAttribute("href") === path || (path.startsWith("/g/") && a.getAttribute("href") === "/") || (path.startsWith("/runs/") && a.getAttribute("href") === "/new");
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -342,6 +355,7 @@ async function viewHome(show) {
   const draw = () => {
     const needle = q.trim().toLowerCase();
     const list = guides.filter((g) => (filter === "all" || g.difficulty === filter) && matches(g, needle)).sort(SORTS[sort][1]);
+    clampObserver?.disconnect();
     grid.replaceChildren(...list.map(card));
     for (const c of chips.querySelectorAll(".chip")) {
       const lvl = c.dataset.level;
@@ -403,26 +417,71 @@ async function viewHome(show) {
   draw();
 }
 
-function card(g) {
-  const total = g.claims_tested + g.claims_sourced + g.claims_uncertain || 1;
+// Cards: every card has the same anatomy and fixed-height regions (title ≤ 2 lines, summary ≤ 3 lines),
+// so rows line up. The title link stretches over the whole card; when the title or summary is cut
+// off, a "See more" button opens the full card in a dialog. Everything else behaves as before.
+const clampObserver = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => entries.forEach((e) => e.target.__checkClamp?.())) : null;
+function watchClamp(el, parts, btn) {
+  const check = () => { btn.hidden = !parts.some((x) => x && (x.scrollHeight - x.clientHeight > 1 || x.scrollWidth - x.clientWidth > 1)); };
+  el.__checkClamp = check;
+  clampObserver?.observe(el);
+  requestAnimationFrame(check);
+}
+const claimTotal = (g) => g.claims_tested + g.claims_sourced + g.claims_uncertain;
+function factList(g) {
+  return h("dl", { class: "facts" },
+    h("div", {}, h("dt", {}, icon("clock", "i-xs"), "Hands-on time"), h("dd", {}, range(g.hands_on_hours_min, g.hands_on_hours_max, "hours"))),
+    h("div", {}, h("dt", {}, icon("hourglass", "i-xs"), "Approval wait"), h("dd", {}, g.wait_days_max ? waitLabel(g.wait_days_min, g.wait_days_max) : "None")),
+    h("div", {}, h("dt", {}, icon("shield", "i-xs"), "Approval gate"), h("dd", {}, GATE_SHORT[g.gate_type] || g.gate_type)),
+    h("div", {}, h("dt", {}, icon("spark", "i-xs"), "Difficulty"), h("dd", {}, meter(g.difficulty, g.difficulty_score))));
+}
+function evidenceBar(g) {
   const seg = (status, n) => { const s = h("span", { class: `seg seg-${status}`, title: `${n} ${EV[status][0].toLowerCase()}` }); s.style.flexGrow = String(n); return n ? s : null; };
+  return h("div", { class: "evbar", role: "img", "aria-label": `${g.claims_tested} tested, ${g.claims_sourced} sourced, ${g.claims_uncertain} uncertain claims` },
+    seg("tested", g.claims_tested), seg("sourced", g.claims_sourced), seg("uncertain", g.claims_uncertain));
+}
+const cardMeta = (g) => h("span", { class: "small muted" }, `${claimTotal(g) || 0} claims · verified ${dateLabel(g.last_verified)}`, g.origin === "generated" ? h("span", { class: "tag" }, "agent-generated") : null);
+
+function card(g) {
   const prefetch = () => { if (canPrefetch()) fetchGuide(g.slug).catch(() => {}); };
-  return h("a", { class: "card app-card", href: `/g/${g.slug}`, onpointerenter: prefetch, onfocus: prefetch },
+  const title = h("h3", { class: "card-name" }, h("a", { class: "card-link", href: `/g/${g.slug}`, onfocus: prefetch }, g.name));
+  const summary = h("p", { class: "card-summary" }, g.summary || "");
+  const more = h("button", { type: "button", class: "see-more", hidden: true, "aria-haspopup": "dialog", "aria-label": `See more about ${g.name}`,
+    onclick: (e) => openCardDetails(g, e.currentTarget) }, "See more");
+  const el = h("article", { class: "card app-card", onpointerenter: prefetch },
     h("div", { class: "card-head" },
-      monogram(g.name),
-      h("div", { class: "card-title" }, h("h3", {}, g.name), h("span", { class: "small muted" }, g.category || hostOf(g.website || ""))),
+      brandMark(g.name, g.logo),
+      h("div", { class: "card-title" }, title, h("span", { class: "small muted card-cat" }, g.category || hostOf(g.website || ""))),
       levelBadge(g.difficulty)),
-    h("p", { class: "card-summary" }, g.summary || ""),
-    h("dl", { class: "facts" },
-      h("div", {}, h("dt", {}, icon("clock", "i-xs"), "Hands-on time"), h("dd", {}, range(g.hands_on_hours_min, g.hands_on_hours_max, "hours"))),
-      h("div", {}, h("dt", {}, icon("hourglass", "i-xs"), "Approval wait"), h("dd", {}, g.wait_days_max ? waitLabel(g.wait_days_min, g.wait_days_max) : "None")),
-      h("div", {}, h("dt", {}, icon("shield", "i-xs"), "Approval gate"), h("dd", {}, GATE_SHORT[g.gate_type] || g.gate_type)),
-      h("div", {}, h("dt", {}, icon("spark", "i-xs"), "Difficulty"), h("dd", {}, meter(g.difficulty, g.difficulty_score)))),
-    h("div", { class: "evbar", role: "img", "aria-label": `${g.claims_tested} tested, ${g.claims_sourced} sourced, ${g.claims_uncertain} uncertain claims` },
-      seg("tested", g.claims_tested), seg("sourced", g.claims_sourced), seg("uncertain", g.claims_uncertain)),
-    h("div", { class: "card-foot" },
-      h("span", { class: "small muted" }, `${total} claims · verified ${dateLabel(g.last_verified)}`, g.origin === "generated" ? h("span", { class: "tag" }, "agent-generated") : null),
-      h("span", { class: "card-cta" }, "View guide", icon("arrow", "i-sm"))));
+    h("div", { class: "card-body" }, summary, more),
+    factList(g),
+    evidenceBar(g),
+    h("div", { class: "card-foot" }, cardMeta(g), h("span", { class: "card-cta", "aria-hidden": "true" }, "View guide", icon("arrow", "i-sm"))));
+  watchClamp(el, [title, summary, el.querySelector(".card-cat")], more);
+  return el;
+}
+
+/** The whole card, nothing cut off, in a modal dialog (Esc, the close button or the backdrop closes it). */
+function openCardDetails(g, opener) {
+  document.getElementById("card-dialog")?.close();
+  const dlg = h("dialog", { id: "card-dialog", class: "card-dialog", "aria-labelledby": "card-dialog-title" });
+  const close = () => dlg.close();
+  dlg.append(h("div", { class: "dialog-inner" },
+    h("div", { class: "card-head" },
+      brandMark(g.name, g.logo),
+      h("div", { class: "card-title" }, h("h2", { id: "card-dialog-title" }, g.name), h("span", { class: "small muted" }, g.category || hostOf(g.website || ""))),
+      h("button", { type: "button", class: "btn btn-ghost icon-btn dialog-close", "aria-label": "Close", onclick: close }, icon("close"))),
+    h("div", { class: "row gap-sm" }, levelBadge(g.difficulty, g.difficulty_score), g.website ? ext(g.website, hostOf(g.website)) : null),
+    h("p", { class: "dialog-summary" }, g.summary || ""),
+    factList(g),
+    evidenceBar(g),
+    h("p", { class: "row small muted gap-sm" }, evBadge("tested"), String(g.claims_tested), evBadge("sourced"), String(g.claims_sourced), evBadge("uncertain"), String(g.claims_uncertain)),
+    h("div", { class: "card-foot" }, cardMeta(g), h("a", { class: "btn btn-primary", href: `/g/${g.slug}`, onclick: close }, "View guide", icon("arrow", "i-sm")))));
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); }); // backdrop
+  dlg.addEventListener("close", () => { dlg.remove(); if (opener?.isConnected) opener.focus(); });
+  document.body.append(dlg);
+  if (typeof dlg.showModal === "function") dlg.showModal();
+  else { dlg.remove(); navigate(`/g/${g.slug}`); }
 }
 
 // ---------- Guide ----------
@@ -524,7 +583,7 @@ async function viewGuide(slug, show) {
     h("nav", { class: "crumbs small", "aria-label": "Breadcrumb" }, h("a", { href: "/" }, icon("back", "i-xs"), "Library"), h("span", { "aria-hidden": "true" }, " / "), h("span", { "aria-current": "page" }, g.app.name)),
     data.__offline ? h("div", { class: "callout warn" }, icon("offline", "i-sm"), " You’re viewing a copy saved on this device because the network is unavailable or slow. It may be out of date.") : null,
     h("header", { class: "guide-head" },
-      monogram(g.app.name),
+      brandMark(g.app.name, data.logo),
       h("div", { class: "guide-title" }, h("h1", {}, `${g.app.name}: OAuth app setup and approval`),
         h("p", { class: "meta-line small muted" }, ...[
           g.app.website ? ext(g.app.website, hostOf(g.app.website)) : null,
@@ -880,9 +939,17 @@ function viewAbout(show) {
   );
 }
 
-// Footer build stamp (helps support match a report to a release).
+// Footer: version and commit (helps match a report to a release), linking to the release notes.
 config().then((cfg) => {
   const el = document.getElementById("build");
   if (el && cfg.build?.version) el.textContent = `v${cfg.build.version}${cfg.build.commit && cfg.build.commit !== "dev" ? ` · ${cfg.build.commit}` : ""}`;
+  const notes = safeHref(cfg.links?.releaseNotes || "");
+  if (el && notes) {
+    el.setAttribute("href", notes);
+    el.setAttribute("title", "Release notes for this version");
+    if (/^https:/.test(notes)) { el.removeAttribute("data-nav"); el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
+  }
 });
+const year = document.getElementById("year");
+if (year) year.textContent = String(new Date().getFullYear());
 render();

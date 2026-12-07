@@ -1,11 +1,25 @@
-# Testing and release gates
+# Testing: strategy, test cases and results
+
+This is the single testing document for OAuth Atlas. Since v1.3.0 it replaces three separate files, and nothing from them was dropped:
+
+| Part | What it answers | Was |
+|---|---|---|
+| [1. Strategy and release gates](#part-1-strategy-and-release-gates) | Which layers of testing exist, what each proves, the rules every release follows, how to run everything | `docs/TESTING.md` |
+| [2. Test case catalogue](#part-2-test-case-catalogue) | Every test ID, what it proves and which suite runs it, plus the manual checks | `docs/TESTCASES.md` |
+| [3. Test results by release](#part-3-test-results-by-release) | What ran for each release, the counts, scores and defects found (newest first) | `docs/TEST-RESULTS.md` |
+
+**Keeping it current (every release):** add new IDs to Part 2 in the same change as the tests; add a results section at the top of Part 3 before tagging; change Part 1 only when a layer, gate or rule changes. Defects found by any layer go to [ISSUES.md](ISSUES.md) with the ID of the regression test that guards them. The [version history](VERSION-HISTORY.md) links each release to its results here.
+
+## Part 1: Strategy and release gates
+
+### Layers and what each proves
 
 Every change goes through the same layers as the portfolio repo. They run locally with one command each, and on GitHub for every push and pull request (`.github/workflows/ci.yml`).
 
 | Layer | Tool | What it proves | Command |
 |---|---|---|---|
 | Pre-commit | `.githooks/pre-commit` | No `.dev.vars`/`.env` staged, no secrets in staged changes (gitleaks), unit + regression suite passes. Runs from GitHub Desktop | automatic on commit |
-| Unit + regression | Vitest | Worker routes, agents, evidence gate, maker–checker, prober SSRF guards, rate limits, PII redaction, error classification and refunds, storage failures, client error reporting, config clamping, schema and seed validity, UI static checks (68 tests) | `npm test` |
+| Unit + regression | Vitest | Worker routes, agents, evidence gate, maker–checker, prober SSRF guards, rate limits, PII redaction, error classification and refunds, storage failures, client error reporting, config clamping, schema and seed validity, logo safety, UI static checks (77 tests) | `npm test` |
 | End-to-end | Playwright on `wrangler dev` + seeded local D1 | Every page in Chromium, Firefox, WebKit, Android (Pixel 7) and iPhone 14: renders, no console errors or CSP violations, no horizontal overflow; search, filters, sort, cards, progress, feedback, generation UI (mocked) | `npm run test:e2e` |
 | Resilience | Playwright request mocking | Retries on 503, persistent 500 with reference and retry, network failure, hung request timeout, 429, Cloudflare HTML 502, render race, generation with no response, dropped stream → polling, daily-limit 429, offline saved copy, offline unopened page, offline banner | part of `test:e2e` |
 | Accessibility | axe-core in Playwright | No serious or critical WCAG 2.1 AA violations on any page (desktop engines) | part of `test:e2e` |
@@ -16,19 +30,19 @@ Every change goes through the same layers as the portfolio repo. They run locall
 | Dependencies | `npm audit` | No high or critical advisories in production dependencies | `npm run audit:prod` |
 | Performance / a11y / SEO | Lighthouse CI | Accessibility ≥ 95 (error); performance, best practices, SEO ≥ 90 (warn) on `/`, a guide, `/new`, `/about` | `npm run lighthouse` |
 | Bundle | `wrangler deploy --dry-run` | The Worker bundles | CI |
-| Production | `scripts/smoke.sh` | 32 live checks (33 with the custom-domain TLS check in CI): health and build commit, API, Markdown, 404/405/403/415 handling, CSP and security headers, caching, service worker, manifest, TLS certificate expiry | `npm run smoke` |
+| Production | `scripts/smoke.sh` | 33 live checks (34 with the custom-domain TLS check in CI): health and build commit, API, provider logo, Markdown, 404/405/403/415 handling, CSP and security headers, caching, service worker, manifest, TLS certificate expiry | `npm run smoke` |
 
-## Release testing policy
+### Release testing policy
 
 These rules apply to every release, whatever its size.
 
 1. **Security testing on every release, for every feature and fix.** CI runs gitleaks, Semgrep, `npm audit`, the security unit suite (`tests/security.test.js`, `tests/release.test.js → TC-SEC`) and the Playwright security specs on every push. A release is not tagged unless all are green. A change to an endpoint, input, header, link or rendering path must add or extend a `TC-SEC-*` / `E2E-SEC-*` test.
 2. **Every bug fix ships with a test that fails without the fix.** Name it after the issue (for example `TC-UI-07 … (regression for OA-15)`), and record the issue in [ISSUES.md](ISSUES.md).
-3. **Every new feature ships with unit tests and, if it is visible, an end-to-end test.** Add IDs to [TESTCASES.md](TESTCASES.md).
+3. **Every new feature ships with unit tests and, if it is visible, an end-to-end test.** Add the IDs to the [test case catalogue](#part-2-test-case-catalogue).
 4. **Full regression on every change.** The whole unit suite runs on every commit (pre-commit hook) and the whole unit + end-to-end + Lighthouse suite runs in CI. No test is skipped to make a release pass; intentional single-engine skips are listed below.
-5. **Record the results.** Each release adds a section to [TEST-RESULTS.md](TEST-RESULTS.md) with counts per layer, Lighthouse scores, the smoke result and defects found.
+5. **Record the results.** Each release adds a section at the top of [Part 3](#part-3-test-results-by-release) with counts per layer, Lighthouse scores, the smoke result and defects found.
 
-## Setup on a Mac
+### Setup on a Mac
 
 ```bash
 brew install node gitleaks            # Node 20+; gitleaks for the pre-commit secret scan
@@ -39,7 +53,7 @@ git config core.hooksPath .githooks   # enable the pre-commit hook (once per clo
 
 GitHub Desktop runs the hook too. If Node isn't installed, the hook warns and lets the commit through; CI still runs everything.
 
-## Everyday commands
+### Everyday commands
 
 ```bash
 npm test               # build + unit/regression (≈1 s)
@@ -52,9 +66,210 @@ npm run smoke          # live checks against production (workers.dev)
 
 A failed Playwright run leaves a screenshot and trace per failure in `test-results/`. Open one with `npx playwright show-trace test-results/<test>/trace.zip`, or the HTML report with `npx playwright show-report`.
 
-## Known test-environment limits
+### Known test-environment limits
 
 - **Service workers are blocked in tests by default** (`serviceWorkers: "block"`), because Playwright's request mocks can't see requests a service worker handles. The offline tests allow them and run in Chromium only, where Playwright's offline emulation reaches the service worker reliably.
 - **HTTP-level security checks run once** (Chromium project); they test the server, not the browser.
 - **The test server uses `ENVIRONMENT=test`**, which omits `upgrade-insecure-requests` from the CSP. WebKit applies that directive even to `http://localhost`. Production keeps it (TC-SEC-01, smoke test).
 - **Live generation isn't exercised end to end in CI** (it needs a paid API key). The pipeline is unit-tested with a mocked model (TC-ORC-05) and the UI with mocked API responses (E2E-FT-09/10, E2E-RS-08/09/10).
+
+## Part 2: Test case catalogue
+
+Every automated test name starts with its ID, so a failing test points straight to a row here. Unit and regression tests (Vitest, `npm test`) come first, then end-to-end (Playwright, `npm run test:e2e`), then the manual checks run each release.
+
+### Unit and regression (Vitest, `tests/*.test.js`)
+
+| ID | Area | What it proves | Suite |
+|---|---|---|---|
+| TC-SCH-01 | Schema | Every curated seed passes the production validator | schema |
+| TC-SCH-02 | Schema | Seeds cover all 4 difficulty levels and ≥4 gate types | schema |
+| TC-SCH-03 | Evidence | All three labels occur, and every `tested` claim cites a probe source | schema |
+| TC-SCH-04 | Evidence | A claim citing an unknown source is rejected | schema |
+| TC-SCH-05 | Evidence | A `sourced` or `tested` claim with no source is rejected | schema |
+| TC-SCH-06 | Schema | Non-https URLs, `javascript:` URLs, inverted ranges and dangling claim refs are rejected | schema |
+| TC-SCH-07 | API contract | Structured-output schemas use only supported features (additionalProperties:false, every property required, no min/max) | schema |
+| TC-SCH-08 | Schema | Evidence summary counts add up | schema |
+| TC-MD-01 | Export | Markdown export has the decision table, checklist, evidence and status key for every seed | schema |
+| TC-MD-02 | Export / security | Pipes and newlines from agent text are escaped in Markdown tables | schema |
+| TC-IN-01 | Input | Names and URLs are accepted and slugified | security |
+| TC-IN-02 | Input / security | Empty, oversized, markup, localhost, IP-literal and non-string input is rejected | security |
+| TC-IN-03 | SSRF | The outbound guard blocks http, private IPs, internal TLDs, credentials, odd ports and non-https schemes | security |
+| TC-PR-01 | SSRF | Unsafe URLs are never fetched | security |
+| TC-PR-02 | SSRF | A redirect to a private host is blocked at the hop | security |
+| TC-PR-03 | DoS | The response body read is capped | security |
+| TC-PR-04 | Evidence | Authorize classification: 404/5xx fail, 429 inconclusive, an echoed client_id is not "rejection" | security |
+| TC-PR-05 | Prober | Discovery metadata is parsed and the target budget respected | security |
+| TC-CFG-01 | Config / secrets | Values are clamped; secrets never appear in config or the public config | security |
+| TC-PII-01 | Privacy | Emails, phones and IPs are redacted | security |
+| TC-RL-01 | Abuse / cost | Global and per-visitor run caps hold; a broken limiter fails closed | security |
+| TC-UI-01 | UI | `app.js` parses (catches syntax errors before a browser does) | ui |
+| TC-UI-02 | UI / deploy | Assets are content-hashed for cache busting | ui |
+| TC-UI-03 | XSS | The UI never writes HTML strings (`innerHTML`, `insertAdjacentHTML`, `document.write`) | ui |
+| TC-UI-04 | Offline / caching | The service worker and manifest are served with the right types; hashed assets are immutable; the shell is no-cache; CSP allows the worker | errors |
+| TC-ERR-01 | Errors | Provider 401/403/429/5xx/400, timeouts and network failures map to typed errors with visitor-safe messages (no provider body, no key material) | errors |
+| TC-ERR-02 | Errors | SDK exceptions inside `runAgent` surface as `AgentError` | errors |
+| TC-RL-02 | Cost / fairness | `releaseRun` refunds a failed run to the visitor and global budgets; failures are swallowed | errors |
+| TC-API-12 | HTTP | Wrong methods on known endpoints return 405 with `Allow`; unknown paths still 404 | errors |
+| TC-UI-05 | UI / correctness | Every view renders through a render-scoped `show()` (no stale overwrite) | release |
+| TC-UI-06 | UI / resilience | Every browser `fetch` has a timeout or is a keepalive beacon | release |
+| TC-UI-07 | UI / security | `safeHref` allows `#anchors`, same-site paths and https only (regression OA-15) | release |
+| TC-LOGO-01 | Brand / integrity | Every curated guide has a bundled logo; every logo passes the safety check; provenance recorded in `public/logos/SOURCES.md` | brand |
+| TC-LOGO-02 | Brand / security | The build rejects logos with scripts, event handlers, external or `javascript:` references, CSS `url()`, foreign objects, no viewBox, > 12 KB or a bad file name | brand |
+| TC-LOGO-03 | Brand / API | `/api/guides` and `/api/guides/:slug` return the hashed logo URL; logos are served same-origin as immutable SVG with the security headers | brand |
+| TC-LOGO-04 | Config | `PROVIDER_LOGOS=false` removes logos (monograms everywhere) | brand |
+| TC-LOGO-05 | UI / security | The UI only renders logos from this site's `/logos/` paths; a broken logo falls back to the monogram | brand |
+| TC-UI-08 | UI | Cards: one stretched title link, *See more* outside it, a modal dialog with the full card that returns focus and closes on route change; title ≤ 2 lines, summary ≤ 3 lines | brand |
+| TC-UI-09 | UI / compliance | The footer contains only the AI-content, no-affiliation/trademark and privacy disclosures plus the version link | brand |
+| TC-UI-10 | UI / security | The background is decorative, same-origin, script-free and hidden for print and forced colours | brand |
+| TC-CFG-05 | Config / security | `RELEASE_NOTES_URL` is configurable, https-only (falls back to the default), exposed as `links.releaseNotes` | brand |
+| TC-REL-01 | Release | `/api/health` and `/api/config` report the build version and commit | release |
+| TC-ERR-03 | Errors / privacy | Client error reports are accepted, PII-redacted and logged | release |
+| TC-ERR-04 | Errors / security | Client error endpoint refuses bad kinds, non-JSON, oversized and cross-site posts; 405 on GET | release |
+| TC-ERR-05 | Errors | Malformed report fields are dropped, control characters stripped | release |
+| TC-ERR-06 | Config | Client error reporting can be switched off | release |
+| TC-ERR-07 | Errors | A D1 failure returns 503 `storage_unavailable` with Retry-After and a reference, internals hidden | release |
+| TC-ERR-08 | Errors | The app shell loads while D1 is down | release |
+| TC-ERR-09 | Errors | Other unexpected errors stay 500 `internal` | release |
+| TC-SEC-01 | Security | Production CSP has `upgrade-insecure-requests`; local/test doesn't | release |
+| TC-SEC-02 | Security | Public config never contains secret values | release |
+| TC-SEC-03 | Security / offline | Offline fallback page has no script, inline style or handlers | release |
+| TC-SEC-04 | Security | `index.html`: noscript fallback, hashed modulepreload, no inline script or handlers | release |
+| TC-SEC-05 | Security | `_blank` links use `rel=noopener`; only https external hrefs | release |
+| TC-ORC-01 | Orchestrator | The dossier JSON block is extracted | pipeline |
+| TC-ORC-02 | Grounding | Only URLs the tools retrieved count as grounded; unsafe URLs are dropped | pipeline |
+| TC-ORC-03 | Evidence gate | Hallucinated sources and off-domain links are removed; over-claimed labels are lowered | pipeline |
+| TC-ORC-04 | Maker–checker | The Checker can lower but never raise a claim | pipeline |
+| TC-ORC-05 | End to end | Research → probe → write → gate → check(revise) → write → gate → check(pass) → valid guide; tools, structured output and adaptive thinking are wired as documented | pipeline |
+| TC-ORC-06 | Errors | No findings means a clear `no_findings` error and nothing is published | pipeline |
+| TC-ORC-07 | Errors | Model refusal and truncation surface as typed errors | pipeline |
+| TC-ORC-08 | Evidence gate | A correct guide passes the gate unchanged (no false downgrades) | pipeline |
+| TC-API-01 | HTTP / security | SPA routes have a strict CSP, HSTS, nosniff and a trace id | worker |
+| TC-API-02 | Tracing | An incoming W3C `traceparent` is continued | worker |
+| TC-API-03 | API | The library lists all 9 seeds with card fields | worker |
+| TC-API-04 | API | Guide fetch works; unknown and malformed slugs return 404 | worker |
+| TC-API-05 | API | Markdown export route | worker |
+| TC-API-06 | Config | No key means generation is reported disabled and returns 503 | worker |
+| TC-API-07 | CSRF / input | Cross-site (403), wrong content type (415), bad JSON (400), markup (400) and oversized body (413) are rejected | worker |
+| TC-API-08 | Cost | A cached guide is returned without spending a run | worker |
+| TC-API-09 | Logging / privacy | Every request is logged; the raw IP is never stored; feedback is stored | worker |
+| TC-API-10 | Abuse | Per-visitor API rate limit returns 429 | worker |
+| TC-API-11 | HTTP | Unknown paths return 404 with security headers | worker |
+| TC-DB-01 | DB | Publishing v2 supersedes v1 and keeps the history | worker |
+| TC-DB-02 | DB / privacy | Runs and steps persist; stored query and error text is redacted | worker |
+| TC-DB-03 | DB | CHECK and FK constraints reject invalid rows | worker |
+| TC-DB-04 | DB / retention | Purge removes expired counters and old logs | worker |
+
+### End-to-end (Playwright, `tests/e2e/`, 5 browser projects)
+
+| ID | What it proves |
+|---|---|
+| E2E-PG-01 | Each page renders with no console errors, CSP violations or horizontal overflow (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) |
+| E2E-PG-02/03 | Unknown guide shows a helpful view; footer shows the build version |
+| E2E-A11Y-01 | No serious/critical axe (WCAG 2.1 AA) violations on any page |
+| E2E-FT-01..04 | Cards show key facts and open guides; search, filter counts, sort and URL state; empty state; `/` shortcut and exact-match submit |
+| E2E-FT-05..08 | Step progress persists; on-this-page and evidence links jump; feedback once; Markdown export |
+| E2E-FT-09..11 | Generation (mocked): live progress → published guide; provider failure with refund note and retry; disabled state |
+| E2E-RS-01..06 | 503 retry, persistent 500 with reference + Try again + client error report, network failure, hung request timeout, 429, Cloudflare HTML 502 |
+| E2E-RS-07 | A slow superseded page never overwrites the current one |
+| E2E-RS-08..10 | Generation: no response, dropped stream → polling → success, daily limit without retry loop |
+| E2E-RS-11..13 | Offline: saved copy labelled, unopened page explains, banner appears and clears |
+| E2E-FT-12 | Every card shows its provider logo (loaded); cards in a row have equal height and their facts line up (desktop) |
+| E2E-FT-13 | *See more* opens the whole card (nothing cut off, axe-clean); Esc, Close and the backdrop close it with focus restored; *View guide* inside it navigates |
+| E2E-FT-14 | A logo that fails to load falls back to the monogram |
+| E2E-FT-15 | The footer shows only the disclosures and the version, which opens the release notes in a new tab safely |
+| E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, background); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
+
+### Manual checks (per release)
+
+| ID | Check | How |
+|---|---|---|
+| TC-M-01 | Library, guide, generate-disabled and about pages render with no console errors | Browser preview (desktop and 375 px mobile) |
+| TC-M-02 | No horizontal scroll on mobile | `document.documentElement.scrollWidth === innerWidth` |
+| TC-M-03 | Live probes re-run | `npm run probe:seed` |
+| TC-M-04 | Source spot-check of ≥10% of claims, timelines first | Record in `docs/VERIFICATION.md` |
+| TC-M-05 | One live generation end to end (needs the API key) | `/new` → a provider not in the library → check the run log and the published guide |
+| TC-M-06 | Production headers | `curl -sI https://oauth-atlas.apps.jayantgoswami.com/` |
+| TC-M-07 | Offline | Open a guide, stop the server or go offline, reload: the saved copy shows with a notice; an unopened guide shows "Connection problem" with *Try again* |
+| TC-M-08 | Provider failure UX | Run generation with an invalid key: `llm_auth` message, "didn't count toward your daily limit", run-log link |
+| TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
+
+## Part 3: Test results by release
+
+### v1.3.0 (2026-12-08)
+
+**Scope:** provider logos, consistent cards with *See more* dialog, developer/agentic background, disclosures-only footer, configurable release-notes link, merged testing documentation.
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, Playwright 1.65.2 (Chromium, Firefox, WebKit, Pixel 7, iPhone 14 projects), wrangler 4.171.1 (local workerd + seeded local D1), Lighthouse CI 0.16.1.
+
+| Layer | Result |
+|---|---|
+| Unit + regression (Vitest) | **77 / 77 passed**: the 68 v1.2.0 tests unchanged (regression) + 9 new (TC-LOGO-01..05, TC-UI-08..10, TC-CFG-05) |
+| End-to-end (Playwright, 5 projects) | **200 passed, 35 skipped, 0 failed** (v1.2.0: 180 passed). New: E2E-FT-12..15 in every project. Skips are the same intentional ones (server/offline checks once in Chromium; axe and keyboard on desktop) |
+| Regression changes | E2E-SEC-04 "no images in main" became "the only images are bundled `/logos/` paths" (a logo is now a legitimate image); E2E-SEC-01 now also covers `/logos/github.svg` and `/bg-agents.svg`. No other test changed |
+| Accessibility (axe, WCAG 2.1 AA) | 0 serious/critical on all 6 pages × 3 desktop engines, and on the open card dialog (E2E-FT-13) |
+| Security | Logo safety check (TC-LOGO-02: scripts, handlers, external refs, `url()`, foreign objects, size, name), UI logo allow-list (TC-LOGO-05), https-only release-notes URL (TC-CFG-05), headers on logo/background assets (E2E-SEC-01), security unit and E2E suites all pass. `npm audit --omit=dev`: 0. gitleaks and Semgrep run in CI |
+| Lighthouse (desktop) | `/` 100/100/100/100 · `/g/google-gmail` 100/100/100/100 · `/new` 100/100/100/100 · `/about` 100/100/100/100. LCP 0.4 s, TBT 0 ms, CLS 0; 59 KB (library, incl. 9 logos), 40–47 KB other pages |
+| Smoke (`scripts/smoke.sh`) | Local: 32/33 (no build commit outside CI, expected); the new logo check passes |
+| Manual / visual | Library, card dialog, guide header, footer checked in light and dark themes at 1280 px and 375 px; no horizontal overflow; Esc/close/backdrop close the dialog and focus returns |
+
+Defects found this cycle: OA-24 (user report: inconsistent cards, unreadable cut-off summaries) fixed with regression tests TC-UI-08 and E2E-FT-12/13; one flaky Firefox "page crashed" run of E2E-FT-13 did not reproduce on re-run or in the full regression.
+
+### v1.2.0 (2026-12-08)
+
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, Playwright 1.65.2 (Chromium 1255, Firefox 1572, WebKit 2388), wrangler 4.171.1 (local workerd + seeded local D1), Lighthouse CI 0.16.1.
+
+| Layer | Result |
+|---|---|
+| Unit + regression (Vitest) | **68 / 68 passed**: the 52 v1.1 tests unchanged (regression) + 16 new (TC-REL, TC-ERR-03..09, TC-SEC-01..05, TC-UI-05..07) |
+| End-to-end (Playwright, 5 projects) | **180 passed, 35 skipped, 0 failed.** Skips are intentional: server/offline checks run once in Chromium; axe and keyboard tests on desktop only |
+| Accessibility (axe, WCAG 2.1 AA) | 0 serious/critical on all 6 pages × 3 desktop engines (after fixing OA-16 and the card label mismatch) |
+| Security | E2E-SEC-01..05 and TC-SEC-01..05 pass; security unit suite (11) passes; `npm audit --omit=dev`: 0 vulnerabilities. gitleaks and Semgrep run in CI |
+| Lighthouse (desktop) | `/` 100/100/100/100 · `/g/google-gmail` 100/100/100/100 · `/new` 100/100/100/100 · `/about` 100/100/100/100 (perf/a11y/best-practices/SEO). LCP 0.2–0.4 s, TBT 0 ms, CLS 0, 35–41 KB per page |
+| Smoke (`scripts/smoke.sh`) | Local: 31/32 (no build commit outside CI, expected). Production before deploy (v1.1.1): 31/33; the two checks for v1.2 features (build commit, `/api/client-error`) pass once v1.2.0 is deployed |
+
+Defects found by the new suites and fixed this cycle: OA-15 (broken in-page links, pre-existing), OA-16, OA-17, OA-18, OA-19, OA-20. Each has a regression test.
+
+### v1.1.0 (2026-12-08)
+
+**Automated: 52 / 52 passed** (schema 10, security 11, ui 3, errors 5, pipeline 8, worker 15).
+
+| ID | Result | Notes |
+|---|---|---|
+| TC-M-01 | ✅ | Desktop and 375 px rechecked after the mobile CSS changes. No horizontal overflow on the library or guide pages; the header nav doesn't overflow |
+| TC-M-02 | ✅ | `scrollWidth - innerWidth = 0` at 375 px on `/` and `/g/google-gmail` |
+| TC-M-07 | ✅ | Opened `/g/slack` and stopped the dev server. Reloading showed the saved copy with the offline notice. Unopened `/g/zoom` showed "Connection problem" with "You're offline and this page hasn't been saved…" and *Try again*. The cache held the shell, the 4 hashed assets and 4 API responses; older asset versions were pruned |
+| TC-M-08 | ✅ | Local run with an invalid key: the Researcher step failed with `llm_auth` after 0.4 s. The error event had `retryable:false, refunded:true`; the UI showed the message, "This didn't count toward your daily limit" and a run-log link. No provider error text was exposed |
+| TC-M-09 | ⏳ partial | Verified in Chromium (in-app browser). Other browsers are covered by design (no APIs newer than ES2020, a fallback message for no-module browsers) but haven't been run by hand yet |
+| TC-M-05 | ⏳ pending | Needs a valid `ANTHROPIC_API_KEY` |
+
+Defects found and fixed this cycle: OA-9 to OA-12 (see ISSUES.md).
+
+### v1.0.0 (2026-12-08)
+
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, wrangler 4.171.1 (local workerd + local D1)
+
+#### Automated: 47 / 47 passed
+
+| Suite | Tests | Result |
+|---|---|---|
+| tests/schema.test.js | 10 | ✅ pass |
+| tests/security.test.js | 11 | ✅ pass |
+| tests/ui.test.js | 3 | ✅ pass |
+| tests/pipeline.test.js | 8 | ✅ pass |
+| tests/worker.test.js | 15 | ✅ pass |
+
+Duration ≈ 0.25 s.
+
+#### Manual
+
+| ID | Result | Notes |
+|---|---|---|
+| TC-M-01 | ✅ after fixes | The first run showed a blank page. A syntax error in `app.js` (an extra `)`) was cached by the browser for 1 h. Fixed, and added TC-UI-01 plus hashed asset URLs (TC-UI-02). A second issue: conditional guide sections (requirements, scopes, nuances, blockers) didn't render because nested arrays weren't flattened. Fixed with a `show()` helper that flattens fully. Rechecked GitHub, Gmail, Slack and Zoom guides, the library and `/new` (disabled state). |
+| TC-M-02 | ✅ | 375 px: `scrollWidth 375 = innerWidth 375` on `/g/zoom` |
+| TC-M-03 | ✅ with 1 expected failure | 9 providers probed. Slack `openid/connect/authorize` returns 404 (documented, not claimed). See VERIFICATION §1 |
+| TC-M-04 | ✅ | 8 claims spot-checked: 2 corrected, 2 extended with nuance. See VERIFICATION §3 |
+| TC-M-05 | ⏳ pending | Needs `ANTHROPIC_API_KEY` set as a Worker secret. The pipeline is covered by TC-ORC-05 with a scripted model |
+| TC-M-06 | ✅ | Deployed 2026-12-08 (version d6e9576b). `/api/health` 200; 9 guides; CSP, HSTS and X-Frame-Options present; Markdown export OK; `/api/generate` returns 503 `not_configured` until the API key secret is set |
+
+#### Defects found this cycle
+
+See [ISSUES.md](ISSUES.md): OA-1 to OA-8 (all fixed).

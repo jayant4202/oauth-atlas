@@ -5,7 +5,7 @@
 | When | Task |
 |---|---|
 | Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention, marks `running` runs older than 1 h as `abandoned` |
-| Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/TEST-RESULTS.md` and `docs/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
+| Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/VERSION-HISTORY.md`, `docs/ROADMAP.md`, `docs/TESTING.md` (Part 3) and `docs/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
 | Daily 08:47 IST (GitHub Actions) | `smoke.yml` checks production (headers, API, caching, TLS expiry) |
 | Monthly | `npm run probe:seed` to re-probe the curated library; review `feedback` for outdated or wrong flags |
 
@@ -39,7 +39,7 @@ The same pipeline as the portfolio site: **you commit in GitHub Desktop, Cloudfl
 | Commit | GitHub Desktop | `.githooks/pre-commit` blocks `.dev.vars`/`.env` files, staged secrets (gitleaks) and failing unit/regression tests |
 | Push / pull request | GitHub Actions `ci.yml` | Build gate + gitleaks (full history) + `npm audit` + bundle check · Semgrep · unit · Playwright (5 browser projects, accessibility, resilience, security) · Lighthouse budgets |
 | Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Other branches upload a preview version without deploying |
-| Verify | GitHub Actions `smoke.yml` | Waits until `/api/health` reports the pushed commit, then runs `scripts/smoke.sh` (33 checks). Also daily at 08:47 IST |
+| Verify | GitHub Actions `smoke.yml` | Waits until `/api/health` reports the pushed commit, then runs `scripts/smoke.sh` (34 checks). Also daily at 08:47 IST |
 
 ### Making a release
 
@@ -47,7 +47,7 @@ The same pipeline as the portfolio site: **you commit in GitHub Desktop, Cloudfl
 2. **Publish branch**, then **Create Pull Request**. CI runs every gate on the pull request; Cloudflare uploads a preview version of the branch.
 3. When every check is green, **Merge** the pull request on GitHub. Workers Builds deploys `oauth-atlas-main`, and `smoke.yml` confirms production runs that commit.
 4. Tag the release: GitHub → **Releases → Draft a new release → tag `vX.Y.Z` on `oauth-atlas-main`**, with the CHANGELOG section as notes.
-5. Record the results in [TEST-RESULTS.md](TEST-RESULTS.md) (see [TESTING.md](TESTING.md) → Release testing policy).
+5. Record the results at the top of [TESTING.md → Part 3](TESTING.md#part-3-test-results-by-release) (see the [release testing policy](TESTING.md#release-testing-policy)), and add the release to [VERSION-HISTORY.md](VERSION-HISTORY.md).
 
 Small fixes can be committed straight to `oauth-atlas-main` from GitHub Desktop, as on the portfolio; CI and the smoke test still run, but they can't block a deploy that has already started. Pull requests are the safer default.
 

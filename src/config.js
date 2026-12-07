@@ -8,6 +8,8 @@ const int = (v, d, min, max) => {
   return Math.min(max, Math.max(min, n));
 };
 const bool = (v, d) => (v == null || v === "" ? d : /^(1|true|yes|on)$/i.test(String(v)));
+/** An https URL, or the default when the value is missing or not https. */
+const httpsUrl = (v, d) => { try { const u = new URL(String(v)); return u.protocol === "https:" ? u.toString() : d; } catch { return d; } };
 const str = (v, d) => (v == null || String(v).trim() === "" ? d : String(v).trim());
 const list = (v, d) => (v == null || String(v).trim() === "" ? d : String(v).split(",").map((s) => s.trim()).filter(Boolean));
 
@@ -59,6 +61,8 @@ export function loadConfig(env = {}) {
     guideCacheDays: int(env.GUIDE_CACHE_DAYS, 30, 0, 365),
     libraryPageSize: int(env.LIBRARY_PAGE_SIZE, 100, 10, 500),
     corsOrigins: list(env.CORS_ORIGINS, []),
+    providerLogos: bool(env.PROVIDER_LOGOS, true),
+    releaseNotesUrl: httpsUrl(env.RELEASE_NOTES_URL, "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/VERSION-HISTORY.md"),
     clientErrorReporting: bool(env.CLIENT_ERROR_REPORTING, true),
     clientTimeoutMs: int(env.CLIENT_TIMEOUT_MS, 15000, 3000, 60000),
 
@@ -82,5 +86,6 @@ export function publicConfig(cfg) {
     maxQueryLength: cfg.maxQueryLength,
     models: cfg.models,
     client: { errorReporting: cfg.clientErrorReporting, timeoutMs: cfg.clientTimeoutMs },
+    links: { releaseNotes: cfg.releaseNotesUrl },
   };
 }

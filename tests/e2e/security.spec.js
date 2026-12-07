@@ -7,7 +7,7 @@ const serverOnly = (testInfo) => test.skip(testInfo.project.name !== "chromium",
 
 test("E2E-SEC-01 every page and API response carries the security headers and a trace id", async ({ request }, testInfo) => {
   serverOnly(testInfo);
-  for (const path of ["/", "/g/github", "/new", "/about", "/api/health", "/api/guides", "/nope", "/g/github.md"]) {
+  for (const path of ["/", "/g/github", "/new", "/about", "/api/health", "/api/guides", "/nope", "/g/github.md", "/logos/github.svg", "/bg-agents.svg"]) {
     const h = (await request.get(path)).headers();
     expect(h["content-security-policy"], path).toContain("default-src 'self'");
     expect(h["content-security-policy"], path).toContain("frame-ancestors 'none'");
@@ -56,7 +56,10 @@ test("E2E-SEC-04 agent-written text with markup renders as text; unsafe links ar
   await page.goto("/g/github");
   await expect(page.locator(".lede")).toContainText("<img src=x");
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
-  expect(await page.locator("main img, main script").count()).toBe(0);
+  expect(await page.locator("main script").count()).toBe(0);
+  // The only images are this site's bundled provider logos (never agent-supplied URLs).
+  const srcs = await page.locator("main img").evaluateAll((imgs) => imgs.map((i) => i.getAttribute("src")));
+  for (const src of srcs) expect(src).toMatch(/^\/logos\/[a-z0-9-]+\.svg\?v=[\w-]{10}$/);
   expect(await page.locator('main a[href^="javascript:"], main a[href^="data:"]').count()).toBe(0);
 });
 

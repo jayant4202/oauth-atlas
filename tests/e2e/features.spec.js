@@ -1,5 +1,6 @@
 // User journeys: search, filter, sort, cards, guide navigation, progress, feedback, generation UI.
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { watch, jsonBody } from "./helpers.js";
 
 test.describe("library", () => {
@@ -130,5 +131,88 @@ test.describe("generation (mocked API: no model calls)", () => {
     await page.goto("/new");
     await expect(page.locator(".callout.warn")).toContainText(/switched off|isn’t configured/);
     await expect(page.getByRole("button", { name: "Research and write the guide" })).toBeDisabled();
+  });
+});
+
+test.describe("cards, logos and footer (v1.3.0)", () => {
+  test("E2E-FT-12 every card shows its provider logo, and cards in a row line up", async ({ page }, testInfo) => {
+    const w = watch(page);
+    await page.goto("/");
+    const cards = page.locator(".app-card");
+    await expect(cards).toHaveCount(9);
+    const logos = page.locator(".app-card .logo-tile img");
+    await expect(logos).toHaveCount(9);
+    for (let i = 0; i < 9; i++) { // logos are lazy-loaded, so bring each into view first
+      await logos.nth(i).scrollIntoViewIfNeeded();
+      await expect.poll(() => logos.nth(i).evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+    }
+    if (!testInfo.project.name.startsWith("mobile")) {
+      // Same row → same height, and the facts block starts at the same offset in every card.
+      const boxes = await cards.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), h: Math.round(r.height), facts: Math.round(el.querySelector(".facts").getBoundingClientRect().top - r.top) }; }));
+      const rows = Object.values(boxes.reduce((m, b) => ((m[b.top] ||= []).push(b), m), {}));
+      expect(rows.length).toBeGreaterThan(1);
+      const spread = (xs) => Math.max(...xs) - Math.min(...xs); // ≤ 1px allows sub-pixel rounding
+      for (const row of rows) {
+        expect(spread(row.map((b) => b.h)), JSON.stringify(row)).toBeLessThanOrEqual(1);
+        expect(spread(row.map((b) => b.facts)), JSON.stringify(row)).toBeLessThanOrEqual(1);
+      }
+    }
+    w.assertClean();
+  });
+
+  test("E2E-FT-13 'See more' opens the whole card in a dialog; Esc, the close button and the backdrop close it", async ({ page }, testInfo) => {
+    await page.goto("/");
+    const card = page.locator(".app-card").filter({ hasText: "Microsoft 365" });
+    const more = card.getByRole("button", { name: /^See more/ });
+    await expect(more).toBeVisible();
+    const summary = await card.locator(".card-summary").textContent();
+    await more.click();
+    const dlg = page.getByRole("dialog", { name: /Microsoft 365/ });
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator(".dialog-summary")).toHaveText(summary);
+    expect(await dlg.locator(".dialog-summary").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1); // nothing cut off
+    await expect(dlg).toContainText("Hands-on time");
+    await expect(dlg.getByRole("link", { name: "View guide" })).toHaveAttribute("href", "/g/microsoft-365");
+    if (!testInfo.project.name.startsWith("mobile")) {
+      const results = await new AxeBuilder({ page }).include("#card-dialog").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(results.violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => v.id)).toEqual([]);
+    }
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await more.click();
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#card-dialog")).toHaveCount(0);
+    await more.click();
+    await page.mouse.click(5, 5); // backdrop
+    await expect(page.locator("#card-dialog")).toHaveCount(0);
+    // View guide inside the dialog navigates and the dialog goes away.
+    await more.click();
+    await page.getByRole("dialog").getByRole("link", { name: "View guide" }).click();
+    await expect(page).toHaveURL(/\/g\/microsoft-365$/);
+    await expect(page.locator("#card-dialog")).toHaveCount(0);
+    await expect(page.locator(".guide-head .logo-tile img")).toBeVisible();
+  });
+
+  test("E2E-FT-14 a logo that fails to load falls back to the monogram", async ({ page }) => {
+    await page.route("**/logos/github.svg*", (r) => r.abort("failed"));
+    await page.goto("/");
+    const gh = page.locator(".app-card").filter({ hasText: "GitHub" });
+    await expect(gh.locator(".mono")).toHaveText("G");
+    await expect(gh.locator(".logo-tile")).toHaveCount(0);
+  });
+
+  test("E2E-FT-15 the footer shows only the disclosures and the version, which links to the release notes", async ({ page }) => {
+    await page.goto("/about");
+    const footer = page.locator("footer");
+    await expect(footer).toContainText("AI-generated content.");
+    await expect(footer).toContainText("No affiliation.");
+    await expect(footer).toContainText("Privacy.");
+    await expect(footer.getByRole("link")).toHaveCount(1);
+    const v = footer.locator("#build");
+    await expect(v).toHaveText(/^v\d+\.\d+\.\d+/);
+    await expect(v).toHaveAttribute("href", /^https:\/\/.+VERSION-HISTORY\.md$/);
+    await expect(v).toHaveAttribute("target", "_blank");
+    await expect(v).toHaveAttribute("rel", /noopener/);
   });
 });

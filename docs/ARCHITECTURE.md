@@ -36,6 +36,7 @@
 | Repo | `src/db/repo.js` | All SQL (parameterised), atomic publish/supersede, counters, retention |
 | Service worker | `public/sw.js` | Offline and slow-network support: app shell and hashed assets cached; guides network-first with a 4.5 s timeout, falling back to the saved copy |
 | UI | `public/*` | Vanilla JS SPA: library, guide, generate (live timeline), run log, about. DOM built with `textContent` only; see §8 for resilience |
+| Provider logos | `public/logos/` → `scripts/logo-check.mjs` → `src/generated/logos.js` | Bundled, validated SVGs; the API adds each guide's hashed `logo` URL; the UI renders it on a tile or falls back to the monogram |
 | Client error intake | `src/index.js → clientError` | Same-origin, validated, PII-redacted browser error reports → structured logs only |
 
 ## 3. The maker–checker loop

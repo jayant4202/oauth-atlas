@@ -1,5 +1,5 @@
 // v1.2.0: build identity, browser error reporting, storage-failure handling, production-only CSP
-// directives, offline fallback page and front-end hardening. Each test maps to an ID in TESTCASES.md.
+// directives, offline fallback page and front-end hardening. Each test maps to an ID in docs/TESTING.md → Part 2.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import worker from "../src/index.js";

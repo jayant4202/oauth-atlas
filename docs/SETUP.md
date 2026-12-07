@@ -86,6 +86,8 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 | `CORS_ORIGINS` | (empty) | | Comma-separated extra origins allowed to POST |
 | `CLIENT_ERROR_REPORTING` | true | | Browser error reports to `/api/client-error` (structured logs only, PII-redacted) |
 | `CLIENT_TIMEOUT_MS` | 15000 | 3000–60000 | Browser request timeout (GETs retry; a hung request retries once) |
+| `PROVIDER_LOGOS` | true | | Show bundled provider logos (`public/logos/<slug>.svg`); off → monograms |
+| `RELEASE_NOTES_URL` | GitHub `docs/VERSION-HISTORY.md` | https only | Where the footer version links |
 
 **Secrets** (never vars): `ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`, `TURNSTILE_SECRET`.
 

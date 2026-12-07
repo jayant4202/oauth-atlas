@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Decorative background: an agent workflow graph (orchestrator → researcher / prober → writer ⇄ checker → publish). -->
+  <g stroke="#6d7dff" stroke-width="1.4" opacity=".55">
+    <path d="M120 120h120c20 0 30 10 30 30v40"/>
+    <path d="M270 230v40c0 20 10 30 30 30h90"/>
+    <path d="M270 230v150c0 20 10 30 30 30h90"/>
+    <path d="M490 300h70c20 0 30 10 30 30v20"/>
+    <path d="M490 410h70c20 0 30-10 30-30v-20"/>
+    <path d="M650 370h110"/>
+    <path d="M820 370v-110c0-20 10-30 30-30h60"/>
+  </g>
+  <g stroke="#a26bff" stroke-width="1.4" stroke-dasharray="3 7" opacity=".6">
+    <path d="M690 345c30-40 80-40 100 0"/>
+    <path d="M790 395c-20 40-70 40-100 0"/>
+    <path d="M60 470h160c20 0 30-10 30-30v-10"/>
+  </g>
+  <g stroke="#6d7dff" stroke-width="1.4" opacity=".7">
+    <rect x="40" y="96" width="80" height="48" rx="12"/>
+    <rect x="230" y="190" width="80" height="40" rx="12"/>
+    <rect x="390" y="280" width="100" height="40" rx="12"/>
+    <rect x="390" y="390" width="100" height="40" rx="12"/>
+    <rect x="590" y="346" width="60" height="48" rx="12"/>
+    <rect x="760" y="346" width="60" height="48" rx="12"/>
+  </g>
+  <g fill="#6d7dff" opacity=".7">
+    <circle cx="80" cy="120" r="5"/>
+    <circle cx="270" cy="210" r="4"/>
+    <circle cx="420" cy="300" r="3"/><circle cx="440" cy="300" r="3"/><circle cx="460" cy="300" r="3"/>
+    <circle cx="420" cy="410" r="3"/><circle cx="440" cy="410" r="3"/><circle cx="460" cy="410" r="3"/>
+    <circle cx="620" cy="370" r="5"/>
+    <circle cx="790" cy="370" r="5"/>
+    <circle cx="910" cy="230" r="6"/>
+  </g>
+  <g fill="#2fd1c4" opacity=".75">
+    <circle cx="240" cy="120" r="3"/><circle cx="390" cy="300" r="3"/><circle cx="560" cy="300" r="3"/>
+    <circle cx="705" cy="370" r="3"/><circle cx="880" cy="230" r="3"/><circle cx="160" cy="470" r="3"/>
+  </g>
+  <g stroke="#6d7dff" stroke-width="1.4" opacity=".55">
+    <path d="M64 112l-6 8 6 8M96 112l6 8-6 8"/>
+  </g>
+</svg>

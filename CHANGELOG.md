@@ -4,6 +4,25 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+### Added
+- **Provider logos** on library cards and guide headers, on a uniform white tile; monogram fallback for guides without a logo or when a logo fails to load. Logos are bundled SVGs (`public/logos/`, provenance and licences in `SOURCES.md`), validated at build time and served same-origin with immutable caching. `logo` field on `/api/guides` and `/api/guides/:slug`. Config `PROVIDER_LOGOS`.
+- **See more** on cards whose title, category or summary is cut off: opens the whole card in an accessible modal dialog (Esc, close button, backdrop; focus returns).
+- **Background with a developer/agentic feel** on every page (dot grid, soft glows, agent-workflow graph), hidden for print and forced colours.
+- **[Version history](docs/VERSION-HISTORY.md)**: product-style release notes per version, linked from the footer version (`RELEASE_NOTES_URL`, https only).
+- Smoke test checks a provider logo is served (33 checks; 34 with TLS).
+- Tests: TC-LOGO-01..05, TC-UI-08..10, TC-CFG-05 (77 unit), E2E-FT-12..15 (200 end-to-end runs).
+
+### Changed
+- **Consistent cards:** same anatomy and fixed-height regions (title ≤ 2 lines, summary ≤ 3 lines) so cards in a row match and their facts line up; the card is an `<article>` whose title link covers it, so clicking anywhere still opens the guide.
+- **Footer** shows only the mandatory disclosures (AI-generated content, no affiliation/trademarks, privacy) and the version.
+- **Documentation:** `TESTING.md`, `TESTCASES.md` and `TEST-RESULTS.md` merged into one [TESTING.md](docs/TESTING.md) (strategy, catalogue, results). The [roadmap](docs/ROADMAP.md) is rewritten as a product roadmap (vision, metrics, Now/Next/Later, enhancements, bug fixes, risks).
+
+### Fixed
+- Generated Lighthouse and Playwright reports were still tracked in git; removed from the repository (OA-23).
+- Long provider names wrapped to four lines and pushed card facts out of line; cut-off summaries couldn't be read from the card (OA-24).
+
 ## [1.2.0] - 2026-12-08
 
 ### Added

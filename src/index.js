@@ -10,6 +10,7 @@ import { toMarkdown } from "./lib/markdown.js";
 import { runPipeline } from "./agents/orchestrator.js";
 import { AgentError, classifyLlmError } from "./agents/llm.js";
 import { ASSETS } from "./generated/assets.js";
+import { LOGOS } from "./generated/logos.js";
 import { BUILD } from "./generated/build.js";
 import { redactPII } from "./lib/pii.js";
 
@@ -85,7 +86,8 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
   if (method === "GET" && pathname === "/api/config") { state.route = "config"; return json({ ...publicConfig(cfg), build: { version: BUILD.version, commit: BUILD.commit.slice(0, 7) } }); }
   if (method === "GET" && pathname === "/api/guides") {
     state.route = "guides_list";
-    return json({ guides: await repo.listGuides({ limit: cfg.libraryPageSize }) }, 200, { "cache-control": "public, max-age=60" });
+    const guides = await repo.listGuides({ limit: cfg.libraryPageSize });
+    return json({ guides: guides.map((g) => ({ ...g, logo: logoFor(cfg, g.slug) })) }, 200, { "cache-control": "public, max-age=60" });
   }
   let m = /^\/api\/guides\/([a-z0-9-]{1,60})$/.exec(pathname);
   if (method === "GET" && m) {
@@ -94,7 +96,7 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     const version = v && /^\d{1,4}$/.test(v) ? Number(v) : null;
     const row = await repo.getGuide(m[1], version);
     if (!row) return problem(404, "not_found", "No guide for that app yet.");
-    return json({ slug: row.slug, version: row.version, versions: row.versions, guide: row.guide }, 200, { "cache-control": "public, max-age=60" });
+    return json({ slug: row.slug, version: row.version, versions: row.versions, logo: logoFor(cfg, row.slug), guide: row.guide }, 200, { "cache-control": "public, max-age=60" });
   }
   m = /^\/api\/guides\/([a-z0-9-]{1,60})\/feedback$/.exec(pathname);
   if (method === "POST" && m) {
@@ -256,6 +258,11 @@ async function generate(request, url, env, ctx, cfg, repo, trace, state) {
   return new Response(readable, {
     headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-run-id": runId, "x-accel-buffering": "no" },
   });
+}
+
+/** Hashed same-origin logo URL for a guide, or null (the UI then shows a monogram). */
+function logoFor(cfg, slug) {
+  return cfg.providerLogos ? LOGOS[slug] || null : null;
 }
 
 // Cache policy: the shell and service worker revalidate every time; assets requested with their
