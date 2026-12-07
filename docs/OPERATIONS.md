@@ -36,7 +36,7 @@ UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 | Trigger | What runs |
 |---|---|
 | Pull request | `npm ci` → `npm test` (all suites) → bundle dry-run |
-| Push to `oauth-atlas-main` | The same tests, then D1 migrations (`--remote`), `wrangler deploy`, and a smoke test of `/api/health` and `/api/guides` |
+| Push to `oauth-atlas-main` | The same tests, then D1 migrations (`--remote`), `wrangler deploy`, and a smoke test of `/api/health` and `/api/guides` on the workers.dev URL (see below) |
 | Manual | **Actions → CI / Deploy → Run workflow** |
 
 Deploys are serialised (`concurrency: production-deploy`) and run in the GitHub `production` environment. You can add required reviewers to that environment for a manual approval gate.
@@ -44,7 +44,10 @@ Deploys are serialised (`concurrency: production-deploy`) and run in the GitHub 
 **One-time setup** (repository **Settings → Secrets and variables → Actions**):
 
 1. Variable `CLOUDFLARE_ACCOUNT_ID` (already set).
-2. Secret `CLOUDFLARE_API_TOKEN`: in the Cloudflare dashboard go to **My Profile → API Tokens → Create Token** and pick the **Edit Cloudflare Workers** template. Add one permission, **Account · D1 · Edit**. Scope it to your account and the `jayantgoswami.com` zone, then add the token as the secret. Never commit it.
+2. Secret `CLOUDFLARE_API_TOKEN`: in the Cloudflare dashboard go to **My Profile → API Tokens → Create Token** and pick the **Edit Cloudflare Workers** template. In the **Account policy**, add **D1 · Write** (older dashboards call it *Edit*). Keep the account policy on your account and the zone policy on `jayantgoswami.com`. Set an expiry (1 year), leave IP filtering empty (GitHub runner IPs change), then add the token as the secret. Never commit it. When it expires, deploys fail at the migrations step with an authentication error: create a new token and replace the secret.
+3. Optional variables: `SMOKE_BASE_URL` (default `https://oauth-atlas.jayantg341.workers.dev`) and `PUBLIC_URL` (default the custom domain).
+
+**Why the smoke test uses workers.dev:** the `jayantgoswami.com` zone's bot protection answers **403** to GitHub-hosted runner IPs, so a check against the custom domain fails even when the site is healthy. workers.dev serves the same deployed version without the zone's rules. The custom domain is still checked, but a non-200 there only produces a warning.
 
 The app's own secrets (`ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`) live only in Cloudflare and are not touched by CI. Seeding the curated library stays a manual step (`npm run db:seed:remote`), so a deploy never overwrites guide data.
 

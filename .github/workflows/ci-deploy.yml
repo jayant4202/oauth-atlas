@@ -73,12 +73,23 @@ jobs:
       - name: Deploy Worker
         if: steps.creds.outputs.ready == 'true'
         run: npm run deploy -- --message "gh ${{ github.sha }}"
+      # Smoke-tests the workers.dev URL: it serves the same deployed version but is not behind the
+      # zone's bot protection, which answers 403 to GitHub-hosted runner IPs. Override with the
+      # SMOKE_BASE_URL repository variable. The custom domain is checked too, but only warns.
       - name: Smoke test
         if: steps.creds.outputs.ready == 'true'
+        env:
+          SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL || 'https://oauth-atlas.jayantg341.workers.dev' }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL || 'https://oauth-atlas.apps.jayantgoswami.com' }}
         run: |
+          code=000
           for i in 1 2 3 4 5; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' https://oauth-atlas.apps.jayantgoswami.com/api/health) && [ "$code" = 200 ] && break
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SMOKE_BASE_URL/api/health") && [ "$code" = 200 ] && break
             sleep 5
           done
-          [ "$code" = 200 ] || { echo "::error::Health check failed ($code). Roll back with: npx wrangler rollback"; exit 1; }
-          test "$(curl -s https://oauth-atlas.apps.jayantgoswami.com/api/guides | grep -o '"slug"' | wc -l)" -ge 1
+          [ "$code" = 200 ] || { echo "::error::Health check failed on $SMOKE_BASE_URL ($code). Roll back with: npx wrangler rollback"; exit 1; }
+          n=$(curl -s "$SMOKE_BASE_URL/api/guides" | grep -o '"slug"' | wc -l)
+          [ "$n" -ge 1 ] || { echo "::error::/api/guides returned no guides"; exit 1; }
+          echo "Smoke test passed on $SMOKE_BASE_URL ($n guides)"
+          pub=$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/api/health" || true)
+          [ "$pub" = 200 ] || echo "::warning::$PUBLIC_URL answered $pub from the CI runner (likely the zone's bot protection blocking datacenter IPs; the site is fine for visitors if workers.dev passed)."

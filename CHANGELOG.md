@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-08
+
+### Fixed
+- CI smoke test failed with 403 after a successful deploy: the custom domain's bot protection blocks GitHub runner IPs. The smoke test now checks the workers.dev URL (configurable `SMOKE_BASE_URL`), and a non-200 from the custom domain is a warning only (OA-14).
+
+### Changed
+- Continuous deployment is live: the `CLOUDFLARE_API_TOKEN` secret is set, so every push to `oauth-atlas-main` migrates, deploys and smoke-tests.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added
