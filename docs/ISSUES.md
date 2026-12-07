@@ -15,6 +15,7 @@
 | OA-11 | 2026-12-08 | Low (copy) | Fixed | "0 days – 9 weeks", "No wait wait" | "Up to 9 weeks", "No approval wait" |
 | OA-12 | 2026-12-08 | High (errors / fairness) | Fixed | Provider errors (bad key, overload) surfaced as a generic "internal" error and still used up the visitor's daily run | `classifyLlmError` + `releaseRun`. TC-ERR-01/02, TC-RL-02 |
 | OA-13 | 2026-12-08 | Medium (ops) | Open | An `ANTHROPIC_API_KEY` secret exists in production that the owner did not intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded) | Owner to delete or replace the secret |
+| OA-14 | 2026-12-08 | Low (CI) | Fixed | First automated deploy succeeded, but the smoke test failed with 403: the zone's bot protection blocks GitHub runner IPs on the custom domain | Smoke test runs against workers.dev (configurable `SMOKE_BASE_URL`); custom-domain check downgraded to a warning |
 
 ## Known limitations (open)
 
