@@ -25,7 +25,7 @@ Duration ≈ 0.25 s.
 | TC-M-03 | ✅ with 1 expected failure | 9 providers probed. Slack `openid/connect/authorize` returns 404 (documented, not claimed). See VERIFICATION §1 |
 | TC-M-04 | ✅ | 8 claims spot-checked: 2 corrected, 2 extended with nuance. See VERIFICATION §3 |
 | TC-M-05 | ⏳ pending | Needs `ANTHROPIC_API_KEY` set as a Worker secret. The pipeline is covered by TC-ORC-05 with a scripted model |
-| TC-M-06 | ⏳ pending | After deployment |
+| TC-M-06 | ✅ | Deployed 2026-12-08 (version d6e9576b). `/api/health` 200; 9 guides; CSP, HSTS and X-Frame-Options present; Markdown export OK; `/api/generate` returns 503 `not_configured` until the API key secret is set |
 
 ### Defects found this cycle
 

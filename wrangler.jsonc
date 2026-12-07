@@ -13,6 +13,7 @@
     { "binding": "DB", "database_name": "oauth-atlas", "database_id": "fd1354d1-38d3-485d-89ee-6a88889a7084", "migrations_dir": "migrations" }
   ],
   "triggers": { "crons": ["17 3 * * *"] },
+  "routes": [{ "pattern": "oauth-atlas.apps.jayantgoswami.com", "custom_domain": true }],
   // Every tunable is listed in src/config.js and docs/SETUP.md. Values here are the production defaults.
   "vars": {
     "APP_NAME": "OAuth Atlas",
