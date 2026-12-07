@@ -15,6 +15,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Tests: 16 unit (68 total), 43 end-to-end scenarios (180 runs across browsers), `scripts/smoke.sh` (32 checks), [TESTING.md](docs/TESTING.md) with the release testing policy.
 
 ### Changed
+- **Cloudflare observability:** Workers Logs and traces enabled for 100% of requests and persisted, invocation logs and Workers Issues on, query strings kept.
 - A database failure returns 503 `storage_unavailable` with `Retry-After` instead of 500.
 - Hover/focus prefetch of guides; `modulepreload` of the app script; reserved layout height (CLS 0).
 - `upgrade-insecure-requests` is sent only in production.

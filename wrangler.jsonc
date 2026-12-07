@@ -8,7 +8,16 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Workers Logs + traces: every request sampled and kept (see docs/OBSERVABILITY.md). Query strings are kept
+  // because they hold only search terms and filters; application logs redact PII before writing.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": false,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true },
+    "traces": { "enabled": true, "head_sampling_rate": 1, "persist": true },
+    "issues": { "enabled": true }
+  },
   "d1_databases": [
     { "binding": "DB", "database_name": "oauth-atlas", "database_id": "fd1354d1-38d3-485d-89ee-6a88889a7084", "migrations_dir": "migrations" }
   ],

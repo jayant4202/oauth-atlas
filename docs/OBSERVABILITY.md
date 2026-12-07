@@ -27,6 +27,8 @@ One JSON line per event. Every field passes through `redactDeep` (emails, phones
 
 Live tail: `npx wrangler tail oauth-atlas --format pretty`.
 
+**Cloudflare Workers observability** (`wrangler.jsonc → observability`): every request is sampled (`head_sampling_rate: 1`) for logs and traces, both persisted and searchable in the dashboard (Workers & Pages → oauth-atlas → Observability). Invocation logs are on, Workers **Issues** groups recurring errors, and query strings are kept (`redact_query_string: false`) because they hold only search terms and filters; application logs redact PII before writing. Trace ids from `x-trace-id` match the `trace_id` field in every log line.
+
 **Build identity.** `/api/health` and `/api/config` report `version` and `commit` (from Workers Builds' `WORKERS_CI_COMMIT_SHA`). The footer shows them, browser error reports carry them, and the smoke test uses them to confirm what production runs.
 
 **Browser errors.** The UI reports uncaught errors, unhandled rejections, 5xx API failures, render failures and dropped live streams to `/api/client-error` (at most 8 distinct reports per page load, deduplicated). Network and offline errors aren't reported (they'd fail anyway). Switch off with `CLIENT_ERROR_REPORTING=false`.
