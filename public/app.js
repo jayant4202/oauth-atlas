@@ -716,7 +716,7 @@ async function viewNew(show) {
           : reason === "unreachable" ? "We couldn’t reach the server to check whether generation is available. Check your connection and reload."
             : "Live generation is switched off right now. The library still works."),
       form,
-      h("p", { class: "hint" }, `Takes about 2–4 minutes. ${cfg.generation?.perVisitorPerDay ? `Limit: ${cfg.generation.perVisitorPerDay} new guides per visitor per day. ` : ""}Existing guides open instantly${force ? "; this run will re-research and publish a new version" : ""}.`)),
+      h("p", { class: "hint" }, `Takes about 2–4 minutes. ${cfg.generation?.perVisitorPerDay ? `Limit: ${cfg.generation.perVisitorPerDay} new guide${cfg.generation.perVisitorPerDay === 1 ? "" : "s"} per visitor per day. ` : ""}Existing guides open instantly${force ? "; this run will re-research and publish a new version" : ""}.`)),
     h("ol", { class: "pipeline" }, ...stepsList.map(([t, d], i) => h("li", {}, h("span", { class: "pipe-num" }, String(i + 1)), h("div", {}, h("strong", {}, t), h("span", { class: "small muted" }, d))))),
     out);
   if (!enabled) btn.disabled = true;

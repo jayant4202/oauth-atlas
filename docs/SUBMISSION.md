@@ -24,7 +24,7 @@ The library holds nine guides, chosen so that each shows a different kind of obs
 
 **Unfamiliar apps, generated live.** On [/new](https://oauth-atlas.apps.jayantgoswami.com/new), type any app name or website. You watch each agent step as it happens (research → grounding check → endpoint probe → writer → evidence gate → checker → publish), and the guide gets its own shareable page. A run takes about 2–4 minutes. Apps that work well for a first try: Dropbox, Atlassian (Jira), Xero, Spotify, Box, Asana.
 
-Limits during review: 3 generated guides per visitor per day and 40 for the whole site per day. Asking for an app already in the library returns the stored guide immediately and doesn't use a run.
+Limits during review: 1 generated guide per visitor per day and 10 for the whole site per day, to keep API spend bounded. Asking for an app already in the library returns the stored guide immediately and doesn't use a run.
 
 ## 2. Guidance checked against real sources and setup attempts
 

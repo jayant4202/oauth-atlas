@@ -75,7 +75,7 @@ More in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Generated guides are only as good as public docs.** Partner programmes such as LinkedIn's are discretionary and barely documented, so those guides will be mostly `uncertain`, which is correct.
 - **No authenticated setup.** The agents never create apps or submit reviews, so steps behind a login aren't verified end to end.
 - **A run takes about 2–4 minutes and is tied to the open connection.** Brief network drops are handled: the page polls the run's status. But if the tab is closed for more than about 30 seconds, the run may stop and is marked `abandoned`; the run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/ROADMAP.md).
-- **Cost and abuse caps are coarse.** There are daily per-visitor and global run caps, not a per-run dollar ceiling. This deployment allows 3 runs per visitor per day and 40 globally.
+- **Cost and abuse caps are coarse.** There are daily per-visitor and global run caps, not a per-run dollar ceiling. This deployment allows 1 run per visitor per day and 10 for the whole site, to keep API spend low (roughly $1–3 per run).
 - **English only.** Provider-specific edge cases (regional clouds, government tenants) are out of scope.
 
 ## Devices, browsers and slow connections

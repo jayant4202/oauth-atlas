@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Production run caps lowered for the review period: `RUNS_PER_VISITOR_PER_DAY` 3 → 1, `RUNS_PER_DAY_GLOBAL` 40 → 10. Worst-case API spend is about $10–30 a day.
+- The generation page says "1 new guide" instead of "1 new guides".
+
+### Added
+- `docs/SUBMISSION.md`: reviewer guide, mapping of the brief to evidence, and a demo script.
+
 ## [1.3.0] - 2026-12-08
 
 ### Added
