@@ -12,7 +12,7 @@ Before your users can connect an app to your product or agent, you need an OAuth
 
 Type any app name or website and a multi-agent pipeline researches the provider, probes its OAuth endpoints, writes the guide, checks it, and publishes a shareable page. You watch each step as it happens.
 
-- **Live:** https://oauth-atlas.apps.jayantgoswami.com (part of [jayantgoswami.com](https://jayantgoswami.com) prototypes)
+- **Live:** https://oauth-atlas.apps.jayantgoswami.com (part of [jayantgoswami.com](https://jayantgoswami.com) prototypes; case study at [jayantgoswami.com/case-studies/oauth-atlas](https://jayantgoswami.com/case-studies/oauth-atlas))
 - **Library:** 9 curated guides covering every difficulty level and five gate types: GitHub, Google Workspace (Gmail), HubSpot, LinkedIn, Microsoft 365, Notion, Salesforce, Slack and Zoom.
 - **What was checked and corrected:** [docs/VERIFICATION.md](docs/VERIFICATION.md)
 - **Reviewer guide and demo script:** [docs/SUBMISSION.md](docs/SUBMISSION.md)
@@ -110,7 +110,7 @@ docs/              architecture, setup, operations, observability, security mode
 
 ## Documentation
 
-[Submission & demo](docs/SUBMISSION.md) · [Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Testing: strategy, cases and results](docs/TESTING.md) · [Version history](docs/VERSION-HISTORY.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Submission & demo](docs/SUBMISSION.md) · [Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Testing: strategy, cases and results](docs/TESTING.md) · [Version history](docs/VERSION-HISTORY.md) · [Rollback plan](docs/ROLLBACK.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Credentials
 

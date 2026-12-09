@@ -44,3 +44,30 @@ jobs:
           exit 1
       - name: Run the live checks
         run: bash scripts/smoke.sh "$SMOKE_BASE_URL"
+
+  # Post-deploy browser suite (tests/live/): every page in six browser/device profiles and on a slow
+  # network, security headers, API health and UI consistency. Read-only: it never starts a paid
+  # generation run. Paced to stay under the per-visitor API rate limit (one runner = one visitor).
+  live-e2e:
+    name: Live browser suite (post-deploy)
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run the live suite
+        env:
+          LIVE_BASE_URL: ${{ env.SMOKE_BASE_URL }}
+        run: npm run test:live
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-live
+          path: playwright-report-live
+          retention-days: 14

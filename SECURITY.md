@@ -41,7 +41,7 @@ The agents **never** sign in, create accounts, accept terms, submit forms, pay, 
 
 ## Security headers (all responses)
 
-`Content-Security-Policy` (strict, nonce-free, self only, `worker-src 'self'` for the offline service worker, plus `challenges.cloudflare.com` when Turnstile is on) · `Strict-Transport-Security` · `X-Content-Type-Options` · `X-Frame-Options` · `Referrer-Policy` · `Permissions-Policy` · `Cross-Origin-Opener-Policy` · `traceparent` / `x-trace-id`.
+`Content-Security-Policy` (strict, nonce-free, self only, `worker-src 'self'` for the offline service worker, plus `challenges.cloudflare.com` when Turnstile is on, and only Cloudflare Web Analytics' `static.cloudflareinsights.com` / `cloudflareinsights.com` when `WEB_ANALYTICS` is on; Cloudflare's per-request bot-detection inline script stays blocked by design, OA-26) · `Strict-Transport-Security` · `X-Content-Type-Options` · `X-Frame-Options` · `Referrer-Policy` · `Permissions-Policy` · `Cross-Origin-Opener-Policy` · `traceparent` / `x-trace-id`.
 
 ## Security testing on every release
 
@@ -56,6 +56,7 @@ Every push and pull request runs, and a release is only tagged when all pass:
 | HTTP security | Playwright `E2E-SEC-01..03` | Headers, CSRF/content-type/size/method refusals, injection attempts |
 | Rendering security | Playwright `E2E-SEC-04/05` in every engine | Stored-XSS payloads in agent text, unsafe link schemes, `noopener` |
 | Production | `scripts/smoke.sh` after each deploy and daily | Headers, CSP, refusals, TLS expiry |
+| Production (browsers) | `tests/live/` after each deploy and daily (`smoke.yml`) | Headers, strict CSP and trace IDs on pages and API, no cookies, no secrets in config, refusals, enforced-CSP violations in six real browser profiles |
 
 New endpoints, inputs, headers or rendering paths must add tests to these suites ([TESTING.md](docs/TESTING.md#release-testing-policy)).
 

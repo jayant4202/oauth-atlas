@@ -10,11 +10,37 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [1.3.0](#130--brand-clarity-and-readability) | 2026-12-08 | Brand clarity and readability | Minor | pending your commit | [Part 3 → v1.3.0](TESTING.md#v130-2026-12-08) |
+| [1.3.1](#131--on-the-portfolio-tested-after-every-deploy) | 2026-12-09 | On the portfolio, tested after every deploy | Patch | pending your commit | [Part 3 → v1.3.1](TESTING.md#v131-2026-12-09) |
+| [1.3.0](#130--brand-clarity-and-readability) | 2026-12-08 | Brand clarity and readability | Minor | `eb7b7a0` | [Part 3 → v1.3.0](TESTING.md#v130-2026-12-08) |
 | [1.2.0](#120--polished-ui-resilience-and-a-real-release-pipeline) | 2026-12-08 | Polished UI, resilience, release pipeline | Minor | PR #4 (`3d14663`) | [v1.2.0](TESTING.md#v120-2026-12-08) |
 | [1.1.1](#111--fix-the-post-deploy-smoke-test) | 2026-12-08 | Fix post-deploy smoke test | Patch | PR #3 (`e0ce306`) | covered by v1.2.0 run |
 | [1.1.0](#110--works-on-bad-networks-and-phones) | 2026-12-08 | Works on bad networks and phones | Minor | `74a1dd6` | [v1.1.0](TESTING.md#v110-2026-12-08) |
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
+
+---
+
+## 1.3.1 — On the portfolio, tested after every deploy
+
+**Why this release.** OAuth Atlas is now featured on jayantgoswami.com (portfolio v1.7.0: a case study, a demo card and a home-page card), and it is being submitted for review. A reviewer may arrive from any browser, device or network, so a passing local test run is no longer enough: the deployed site itself has to be checked after every deploy, and every release needs a written way back.
+
+**What changed for users**
+- Nothing visible changes in the library or guides. The privacy disclosure in the footer now says that Cloudflare Web Analytics counts visits without cookies, which was already happening.
+- The generation page reads "Limit: 1 new guide per visitor per day" (the review-period cap).
+
+**What changed for operators**
+- **Live browser suite after every deploy.** `smoke.yml` now runs a second job that drives the deployed Worker in six browser and device profiles and on a throttled slow-mobile connection (LIVE-* tests). It never starts a generation run, so it costs nothing, and it is paced to stay under the per-visitor API rate limit instead of bypassing it.
+- **Run caps** for the review period: 1 run per visitor per day, 10 per day site-wide (was 3 and 40), roughly $10–30 a day at most.
+- **New config** `WEB_ANALYTICS` (production `true`): lets Cloudflare's cookieless analytics beacon through the CSP, and nothing else.
+- **[ROLLBACK.md](ROLLBACK.md)**: the standing rollback procedure. Each release below now has its own rollback section.
+- No database migration; no new secrets.
+
+**Security and privacy.** The CSP change is the narrowest possible: one script host and one connect host, only when `WEB_ANALYTICS` is on, with no `unsafe-inline` or `unsafe-eval` (TC-SEC-06). The live suite also found that Cloudflare's bot-detection snippet (Bot Fight Mode) is injected inline on the custom domain and blocked by the CSP; that is expected and harmless, because its content changes per request and can't be allowed by hash (OA-26, accepted). Cloudflare Web Analytics sets no cookies and stores no IP addresses.
+
+**Quality.** Unit 78/78 (1 new); end-to-end 200 passed, 0 failed across 5 browser projects; live suite 68 passed, 0 failed against the release build (6 profiles + slow network), and against production before release it failed only on the beacon issue this release fixes (OA-27); Lighthouse 100 on all 4 audited pages, CLS 0; `npm audit --omit=dev` 0. Details: [TESTING.md → v1.3.1](TESTING.md#v131-2026-12-09).
+
+**Known issues at release.** OA-13, OA-22, OA-25 unchanged; OA-26 accepted. Live generation still hasn't been run end to end in production (TC-M-05).
+
+**Rollback.** Return to **1.3.0** (Workers & Pages → oauth-atlas → Deployments → the 1.3.0 version, commit `eb7b7a0` → Rollback), then revert the 1.3.1 commit in GitHub Desktop. Effects: the beacon is blocked again (console error only), the run caps return to 3 per visitor and 40 a day, and the footer wording reverts. Nothing in D1 changes. The live-suite workflow job lives in the repository, so it stays until the revert is pushed; against 1.3.0 it fails on OA-27, which is expected. See [ROLLBACK.md](ROLLBACK.md).
 
 ---
 

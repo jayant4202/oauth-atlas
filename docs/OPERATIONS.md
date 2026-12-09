@@ -77,6 +77,8 @@ Dependabot (`.github/dependabot.yml`) opens weekly PRs for npm and GitHub Action
 
 ## Rollback
 
+The full procedure, kill switches and what a rollback doesn't undo are in [ROLLBACK.md](ROLLBACK.md); each release's specific plan is in [VERSION-HISTORY.md](VERSION-HISTORY.md). Quick version:
+
 Fastest: Cloudflare dashboard → **Workers & Pages → oauth-atlas → Deployments** → pick the last good version → **Rollback**. Then revert the offending commit in GitHub Desktop (**History → right-click → Revert changes in commit**) and push, so the next build doesn't redeploy it. From a terminal:
 
 ```bash

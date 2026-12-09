@@ -37,7 +37,7 @@ export default {
         ? problem(503, "storage_unavailable", `The service is temporarily unavailable. Please try again in a moment. Reference: ${trace.traceId}`, { retryable: true }, { "retry-after": "5" })
         : problem(500, "internal", `Something went wrong. Reference: ${trace.traceId}`);
     }
-    response = withHeaders(response, { ...securityHeaders({ turnstile: cfg.requireTurnstile, upgradeInsecure: cfg.environment === "production" }), traceparent: trace.traceparent, "x-trace-id": trace.traceId });
+    response = withHeaders(response, { ...securityHeaders({ turnstile: cfg.requireTurnstile, upgradeInsecure: cfg.environment === "production", webAnalytics: cfg.webAnalytics }), traceparent: trace.traceparent, "x-trace-id": trace.traceId });
 
     const fields = { ...requestFields(request, url, trace), route: state.route, status: response.status, duration_ms: Date.now() - started, visitor_hash: state.visitor, error_code: state.errorCode };
     log(response.status >= 500 ? "error" : "info", "request", fields);

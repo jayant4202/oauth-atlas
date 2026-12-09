@@ -2,6 +2,7 @@
 
 **Working experience:** https://oauth-atlas.apps.jayantgoswami.com
 **Source repository:** https://github.com/jayant4202/oauth-atlas (branch `oauth-atlas-main`)
+**Case study:** https://jayantgoswami.com/case-studies/oauth-atlas
 **Version:** see the footer of the live site, or `GET /api/health`
 
 This page maps each part of the brief to where it is answered, and gives a 5-minute demo script.

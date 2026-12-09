@@ -33,6 +33,8 @@ Live tail: `npx wrangler tail oauth-atlas --format pretty`.
 
 **Browser errors.** The UI reports uncaught errors, unhandled rejections, 5xx API failures, render failures and dropped live streams to `/api/client-error` (at most 8 distinct reports per page load, deduplicated). Network and offline errors aren't reported (they'd fail anyway). Switch off with `CLIENT_ERROR_REPORTING=false`.
 
+**Visits** are counted by Cloudflare Web Analytics (cookieless; Cloudflare injects the beacon on the custom domain; the CSP allows it when `WEB_ANALYTICS` is on). **Post-deploy health in real browsers** comes from the live suite in `smoke.yml` (six browser/device profiles plus a slow network, after every deploy and daily); its Playwright report is kept as a workflow artifact for 14 days.
+
 ## Stored request log (D1 `request_log`)
 
 Written for every request (`REQUEST_LOG_ENABLED`) through `waitUntil`, so it never delays the response. Kept for `REQUEST_LOG_RETENTION_DAYS` (30 by default). The visitor is identified only by the daily-rotating HMAC pseudonym.

@@ -120,10 +120,20 @@ describe("TC-SEC: release security checks", () => {
   it("TC-SEC-01 production CSP upgrades insecure requests; local/test environments don't (WebKit + http://localhost)", async () => {
     expect(securityHeaders()["Content-Security-Policy"]).toContain("upgrade-insecure-requests");
     expect(securityHeaders({ upgradeInsecure: false })["Content-Security-Policy"]).not.toContain("upgrade-insecure-requests");
+
     env.ENVIRONMENT = "production";
     expect((await call("/")).headers.get("content-security-policy")).toContain("upgrade-insecure-requests");
     env.ENVIRONMENT = "test";
     expect((await call("/")).headers.get("content-security-policy")).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("TC-SEC-06 CSP allows the Cloudflare Web Analytics beacon only when WEB_ANALYTICS is on", () => {
+    const off = securityHeaders()["Content-Security-Policy"];
+    expect(off).not.toContain("cloudflareinsights.com");
+    const on = securityHeaders({ webAnalytics: true })["Content-Security-Policy"];
+    expect(on).toMatch(/script-src 'self' https:\/\/static\.cloudflareinsights\.com;/);
+    expect(on).toMatch(/connect-src 'self' https:\/\/cloudflareinsights\.com;/);
+    expect(on).not.toMatch(/unsafe-inline|unsafe-eval/);
   });
 
   it("TC-SEC-02 public config exposes no secret values even when secrets are set", () => {

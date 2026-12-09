@@ -62,6 +62,7 @@ export function loadConfig(env = {}) {
     libraryPageSize: int(env.LIBRARY_PAGE_SIZE, 100, 10, 500),
     corsOrigins: list(env.CORS_ORIGINS, []),
     providerLogos: bool(env.PROVIDER_LOGOS, true),
+    webAnalytics: bool(env.WEB_ANALYTICS, false),
     releaseNotesUrl: httpsUrl(env.RELEASE_NOTES_URL, "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/VERSION-HISTORY.md"),
     clientErrorReporting: bool(env.CLIENT_ERROR_REPORTING, true),
     clientTimeoutMs: int(env.CLIENT_TIMEOUT_MS, 15000, 3000, 60000),

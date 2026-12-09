@@ -42,6 +42,9 @@ The library is only valuable if it stays correct. v1.4 makes freshness automatic
 | N6 | Run migrations on deploy (OA-25) | Bug / ops | The production deploy command skips D1 migrations → `npm run deploy:ci` + D1 Edit on the build token, before the next schema change | P1 | XS | Needs owner (dashboard) |
 | N7 | Remove or replace the unintended API key (OA-13) | Bug / ops | Generation looks enabled but fails → delete the secret, or set a real key with a spend limit | P1 | XS | Needs owner |
 | N8 | Required status checks on the ruleset | Process | CI can't block a direct push to main → require the `ci.yml` jobs and pull requests | P1 | XS | Needs owner |
+| N9 | One verified live generation (TC-M-05) | Quality | Generation has only been tested with a scripted model → run one guide end to end in production and record it in VERIFICATION.md | P1 | XS | Needs owner (spend approval) |
+
+**Shipped in v1.3.1 (2026-12-09):** listed on jayantgoswami.com (case study, demo and home card, portfolio v1.7.0); post-deploy live browser suite in six browser/device profiles plus a slow network; rollback plan for every release; review-period run caps (1 per visitor, 10 per day); Web Analytics CSP fix (OA-27).
 
 ## 4. Next: v1.5–v1.6 "Durable, open and bigger" (target: Q1 2027)
 
@@ -79,6 +82,8 @@ The library is only valuable if it stays correct. v1.4 makes freshness automatic
 | OA-13 | Unintended `ANTHROPIC_API_KEY` in production | Medium | Owner action (N7) | v1.4 |
 | OA-22 | Branch-preview builds fail | Low | Owner action (N5) | v1.4 |
 | OA-25 | Production deploy command skips migrations | Low (no pending migrations) | Owner action (N6) | Before the next schema change |
+| OA-26 | Cloudflare bot-detection snippet blocked by CSP (console only) | Low | Accepted; revisit if Bot Fight Mode is replaced by Turnstile + rate limits | Watch |
+| OA-27 | Web Analytics beacon blocked by CSP | Low | Fixed in v1.3.1 | Done |
 | OA-L1 | Runs tied to the open connection | Limitation | Durable runs (X1) | v1.5 |
 | OA-L2 | No per-run cost ceiling | Limitation | Token budget (N3) | v1.4 |
 | OA-L3 | Slack OIDC authorize can't be verified unauthenticated | Limitation | Accept; revisit with a browser-based probe | Later |

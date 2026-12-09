@@ -1,17 +1,19 @@
 // HTTP helpers: security headers (per portfolio docs/PROTOTYPES.md §2), JSON responses, safe body
-// parsing. The page loads only same-origin scripts and styles, plus Cloudflare Turnstile when enabled.
+// parsing. The page loads only same-origin scripts and styles, plus Cloudflare Turnstile and the
+// Cloudflare Web Analytics beacon (cookieless; injected by Cloudflare's edge) when each is enabled.
 
-export function securityHeaders({ turnstile = false, upgradeInsecure = true } = {}) {
+export function securityHeaders({ turnstile = false, upgradeInsecure = true, webAnalytics = false } = {}) {
   const ts = turnstile ? " https://challenges.cloudflare.com" : "";
+  const wa = webAnalytics ? " https://static.cloudflareinsights.com" : "";
   return {
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
     "Content-Security-Policy": [
       "default-src 'self'",
-      `script-src 'self'${ts}`,
+      `script-src 'self'${ts}${wa}`,
       "style-src 'self'",
       "img-src 'self' data:",
       "font-src 'self'",
-      "connect-src 'self'",
+      `connect-src 'self'${webAnalytics ? " https://cloudflareinsights.com" : ""}`,
       `frame-src ${turnstile ? "https://challenges.cloudflare.com" : "'none'"}`,
       "worker-src 'self'",
       "manifest-src 'self'",

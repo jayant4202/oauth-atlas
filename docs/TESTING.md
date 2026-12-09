@@ -30,6 +30,7 @@ Every change goes through the same layers as the portfolio repo. They run locall
 | Dependencies | `npm audit` | No high or critical advisories in production dependencies | `npm run audit:prod` |
 | Performance / a11y / SEO | Lighthouse CI | Accessibility ≥ 95 (error); performance, best practices, SEO ≥ 90 (warn) on `/`, a guide, `/new`, `/about` | `npm run lighthouse` |
 | Bundle | `wrangler deploy --dry-run` | The Worker bundles | CI |
+| Post-deploy browser suite | Playwright on the deployed Worker (`tests/live/`) | Every page in Chromium, Firefox, WebKit, iPad Mini, Pixel 7 and iPhone 14 plus a throttled slow-mobile network: renders without console/CSP errors or overflow, identical header and footer, logos load and cards line up, *See more*, Markdown export, security headers and trace IDs on pages and API, API health and refusals, axe. Read-only and paced under the API rate limit. Runs after the smoke test on every deploy and daily | `LIVE_BASE_URL=… npm run test:live` |
 | Production | `scripts/smoke.sh` | 33 live checks (34 with the custom-domain TLS check in CI): health and build commit, API, provider logo, Markdown, 404/405/403/415 handling, CSP and security headers, caching, service worker, manifest, TLS certificate expiry | `npm run smoke` |
 
 ### Release testing policy
@@ -41,6 +42,8 @@ These rules apply to every release, whatever its size.
 3. **Every new feature ships with unit tests and, if it is visible, an end-to-end test.** Add the IDs to the [test case catalogue](#part-2-test-case-catalogue).
 4. **Full regression on every change.** The whole unit suite runs on every commit (pre-commit hook) and the whole unit + end-to-end + Lighthouse suite runs in CI. No test is skipped to make a release pass; intentional single-engine skips are listed below.
 5. **Record the results.** Each release adds a section at the top of [Part 3](#part-3-test-results-by-release) with counts per layer, Lighthouse scores, the smoke result and defects found.
+6. **Test the deployed site, not just the build.** After every deploy the smoke test and the live browser suite run against production (`smoke.yml`). A release isn't done until both are green; if they fail on something the release changed, follow [ROLLBACK.md](ROLLBACK.md).
+7. **Every release has a rollback plan** in its [VERSION-HISTORY](VERSION-HISTORY.md) entry, checked before the release is committed.
 
 ### Setup on a Mac
 
@@ -158,6 +161,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-DB-02 | DB / privacy | Runs and steps persist; stored query and error text is redacted | worker |
 | TC-DB-03 | DB | CHECK and FK constraints reject invalid rows | worker |
 | TC-DB-04 | DB / retention | Purge removes expired counters and old logs | worker |
+| TC-SEC-06 | Security / CSP | The CSP allows Cloudflare's Web Analytics beacon (one script host, one connect host) only when `WEB_ANALYTICS` is on, never with `unsafe-inline`/`unsafe-eval` | release |
 
 ### End-to-end (Playwright, `tests/e2e/`, 5 browser projects)
 
@@ -179,6 +183,24 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-FT-15 | The footer shows only the disclosures and the version, which opens the release notes in a new tab safely |
 | E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, background); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
 
+### Post-deploy live suite (Playwright, `tests/live/`, 6 profiles + slow network)
+
+Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev address because Bot Fight Mode challenges GitHub's runners on the custom domain). Read-only: no test starts a generation run.
+
+| ID | What it proves |
+|---|---|
+| LIVE-PG-01 | Each page renders on production with no console errors or enforced-CSP violations and no horizontal overflow, in Chromium, Firefox, WebKit, iPad Mini, Pixel 7 and iPhone 14; the footer shows the version. The only tolerated message is Cloudflare's per-request bot-detection snippet being blocked (OA-26), recorded as an annotation; report-only messages are recorded, not failed |
+| LIVE-PG-02 | Navigation, footer disclosures and font are identical on every page |
+| LIVE-FT-01 | The library lists at least 9 guides, every logo loads, cards in a row have equal height |
+| LIVE-FT-02 | *See more* opens the full card and Esc closes it |
+| LIVE-FT-03 | A guide shows evidence labels; its Markdown export returns `text/markdown` |
+| LIVE-FT-04 | The generate page shows the per-visitor limit and never starts a run on its own |
+| LIVE-SEC-01 | Security headers, strict CSP, trace ID and no cookies on every page and API response |
+| LIVE-SEC-02 | Health, config and guides answer; config exposes no secrets |
+| LIVE-SEC-03 | Wrong methods → 405, unknown API paths → 404 |
+| LIVE-A11Y-01 | No serious/critical axe violations on any page in production |
+| LIVE-NET-01 | On a throttled slow-mobile connection (400 ms, ~50 KB/s), the library and a guide are usable within 20 s |
+
 ### Manual checks (per release)
 
 | ID | Check | How |
@@ -194,6 +216,24 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v1.3.1 (2026-12-09)
+
+**Scope:** post-deploy live browser suite, Web Analytics CSP fix (OA-27), review-period run caps, rollback plan, submission guide. Released together with portfolio v1.7.0, which features OAuth Atlas.
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, Playwright 1.65.2, wrangler 4.171.1, Lighthouse CI 0.16.1. Live runs from this Mac (not challenged by Bot Fight Mode).
+
+| Layer | Result |
+|---|---|
+| Unit + regression (Vitest) | **78 / 78 passed**: the 77 v1.3.0 tests unchanged + TC-SEC-06 |
+| End-to-end (Playwright, 5 projects) | **200 passed, 35 skipped, 0 failed**, unchanged from v1.3.0 (same intentional single-engine skips). The footer disclosure wording change passed E2E-FT-15 |
+| Live suite: release build (local Worker) | **68 passed, 23 skipped, 0 failed** across 6 profiles + slow network. Skips are request-level and axe checks that run once, in Chromium |
+| Live suite: production before release | Every LIVE-PG-01 run failed on the CSP blocking the Cloudflare Web Analytics beacon (OA-27, fixed here) and, in some runs, on Cloudflare's bot-detection snippet (OA-26, now tolerated with an annotation). All other live tests passed. A first, unpaced run also tripped the per-visitor API rate limit ("Slow down a little"): the limit works, and the suite now runs one test at a time, 4 s apart |
+| Accessibility | 0 serious/critical (E2E on 3 desktop engines; LIVE-A11Y-01 on the release build) |
+| Security | TC-SEC-06 (narrow CSP allowance), LIVE-SEC-01..03, security unit and E2E suites pass. `npm audit --omit=dev`: 0. gitleaks and Semgrep run in CI |
+| Lighthouse (desktop) | `/`, `/g/google-gmail`, `/new`, `/about`: 100 in every category; LCP 0.4 s, CLS 0 |
+| Post-deploy | To be recorded after your push: smoke test and live suite in `smoke.yml` |
+
+Defects found this cycle: OA-27 (beacon blocked, fixed with TC-SEC-06), OA-26 (Cloudflare bot-detection snippet blocked by CSP; accepted). Both were invisible to the local suites because Cloudflare injects these scripts only at its edge, which is the reason the live suite exists.
 
 ### v1.3.0 (2026-12-08)
 

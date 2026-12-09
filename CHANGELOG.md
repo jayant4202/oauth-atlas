@@ -4,12 +4,24 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-09
+
+Listed on jayantgoswami.com, with post-deploy testing and a rollback plan for every release.
+
+### Added
+- **Post-deploy live browser suite** (`tests/live/`, `npm run test:live`, `playwright.live.config.js`): every page on the deployed Worker in Chromium, Firefox, WebKit, iPad, Pixel 7 and iPhone 14, plus a throttled slow-mobile network. Checks rendering, console and CSP errors, overflow, consistent header/footer, logos and card alignment, *See more*, Markdown export, security headers and trace IDs, API health, refusals, and axe. Read-only (never starts a paid run) and paced under the per-visitor API rate limit. Runs in `smoke.yml` after the smoke test on every deploy and daily (LIVE-PG/FT/SEC/A11Y/NET).
+- **Rollback plan** ([docs/ROLLBACK.md](docs/ROLLBACK.md)): when to roll back, Worker rollback, kill switches, what a rollback doesn't undo (D1, secrets, dashboard settings), verification and record-keeping. Every release's notes in VERSION-HISTORY now carry a *Rollback* section.
+- `docs/SUBMISSION.md`: reviewer guide, mapping of the brief to evidence, and a demo script.
+- Config `WEB_ANALYTICS` (default `false`, production `true`).
+- Test TC-SEC-06.
+
 ### Changed
 - Production run caps lowered for the review period: `RUNS_PER_VISITOR_PER_DAY` 3 → 1, `RUNS_PER_DAY_GLOBAL` 40 → 10. Worst-case API spend is about $10–30 a day.
 - The generation page says "1 new guide" instead of "1 new guides".
+- Privacy disclosure in the footer now mentions cookieless Cloudflare Web Analytics.
 
-### Added
-- `docs/SUBMISSION.md`: reviewer guide, mapping of the brief to evidence, and a demo script.
+### Fixed
+- **Cloudflare Web Analytics beacon blocked by the CSP on every page (OA-27).** Cloudflare injects the beacon at the edge on the custom domain; the strict CSP blocked it and logged a console error on every page. With `WEB_ANALYTICS` on, the CSP allows exactly `https://static.cloudflareinsights.com` (script) and `https://cloudflareinsights.com` (connect), as on the portfolio. Found by the new live suite.
 
 ## [1.3.0] - 2026-12-08
 
