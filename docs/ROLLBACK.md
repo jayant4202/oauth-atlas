@@ -43,6 +43,9 @@ commit → Push origin**. Workers Builds then deploys the reverted code.
 | Turn generation off by config | `GENERATION_ENABLED` = `"false"` in `wrangler.jsonc`, then push | Same, through a normal deploy |
 | Cap spend instead of stopping it | Lower `RUNS_PER_DAY_GLOBAL` / `RUNS_PER_VISITOR_PER_DAY` | Fewer runs per day; fails closed when reached |
 | Stop analytics beacon (1.3.1+) | `WEB_ANALYTICS` = `"false"` | The CSP stops allowing Cloudflare's beacon host |
+| Tighten the per-run cost ceiling (1.4.0+) | Lower `RUN_TOKEN_BUDGET` (min 20000) | Long runs stop earlier and are refunded |
+| Stop the freshness job (1.4.0+) | `FRESHNESS_ENABLED` = `"false"` | No more scheduled re-checks; existing notices stay until resolved or dismissed |
+| Too many false "needs re-check" notices (1.4.0+) | Raise `FEEDBACK_RECHECK_THRESHOLD`, and dismiss items ([OPERATIONS → Re-check queue](OPERATIONS.md#re-check-queue)) | Fewer feedback flags; dismissed notices disappear at once |
 
 Changing a var in the Cloudflare dashboard works immediately but is overwritten by the next deploy;
 change `wrangler.jsonc` as well.
@@ -53,6 +56,8 @@ change `wrangler.jsonc` as well.
   code keeps working against a newer schema. To restore data, use Time Travel (30 days):
   `npx wrangler d1 time-travel info oauth-atlas` (note the bookmark before any migration), then
   `npx wrangler d1 time-travel restore oauth-atlas --timestamp <ISO time>`.
+- **Migration 0002 (v1.4.0).** Leave `freshness_checks` and `recheck_queue` in place when rolling back to 1.3.x: older code never reads them, and dropping them loses the freshness history and open queue items. If you must remove them, take a Time Travel bookmark first, then `DROP TABLE recheck_queue; DROP TABLE freshness_checks;` and delete the `0002_…` row from `d1_migrations`.
+- **Browser state.** A visitor's saved theme (`oa-theme`) and step progress stay in their browser; older versions ignore the theme key.
 - **Secrets.** Check **Settings → Variables and Secrets** after a rollback. If a secret leaked, rotate it at
   the provider first, then `npx wrangler secret put <NAME>`.
 - **Dashboard settings** (custom domain, Bot Fight Mode, Turnstile widget, build settings) are not

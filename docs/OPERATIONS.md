@@ -4,10 +4,11 @@
 
 | When | Task |
 |---|---|
-| Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention, marks `running` runs older than 1 h as `abandoned` |
+| Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention (freshness history after 400 days), marks `running` runs older than 1 h as `abandoned`. Then the **freshness job** (v1.4.0) re-runs the live checks of up to 3 guides not checked for 7 days |
+| Weekly | Review the [re-check queue](#re-check-queue): re-research or dismiss each open item |
 | Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/VERSION-HISTORY.md`, `docs/ROADMAP.md`, `docs/TESTING.md` (Part 3) and `docs/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
 | Daily 08:47 IST (GitHub Actions) | `smoke.yml` checks production (headers, API, caching, TLS expiry) |
-| Monthly | `npm run probe:seed` to re-probe the curated library; review `feedback` for outdated or wrong flags |
+| Monthly | `npm run probe:seed` to re-probe the curated library; review `feedback` comments (the queue only counts them) |
 
 ## Common tasks
 
@@ -28,7 +29,43 @@ UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 
 **Re-research one app:** open `/g/<slug>` and click **Re-research** (this sends `force: true` and counts against the caps).
 
-**Apply a schema change:** add `migrations/000N_<name>.sql` (additive only), then run `npm run db:migrate:local`, `npm test` and `npm run db:migrate:remote` before deploying code that uses it.
+**Apply a schema change:** add `migrations/000N_<name>.sql` (additive only), then run `npm run db:migrate:local`, `npm test` and `npm run db:migrate:remote` before deploying code that uses it. Reads of new tables must fall back gracefully when the table is missing (see `missingV2Table` in `src/db/repo.js`, TC-MIG-01), so a late migration degrades a feature instead of breaking pages.
+
+> **v1.4.0 adds migration `0002_freshness_and_recheck.sql`.** Production's deploy command is still `npx wrangler deploy` (OA-25), which does not apply migrations. Run `npm run db:migrate:remote` once, before or right after pushing v1.4.0, then confirm with `npx wrangler d1 migrations list oauth-atlas --remote` (nothing pending).
+
+### Re-check queue
+
+Guides land here when the freshness job sees a live check flip between pass and fail (`probe_changed`), or when readers report them as wrong or outdated (`feedback`). While an item is open the guide shows a **Needs re-check** notice and its library card a *needs re-check* tag.
+
+```sql
+-- What needs attention (newest first)
+SELECT a.slug, q.reason, q.signal_count, q.opened_at, q.detail_json
+  FROM recheck_queue q JOIN apps a ON a.id = q.app_id
+ WHERE q.status = 'open' ORDER BY q.opened_at DESC;
+
+-- Freshness history for one guide
+SELECT checked_at, outcome, probes_run, probes_changed FROM freshness_checks
+ WHERE app_id = (SELECT id FROM apps WHERE slug = '<slug>') ORDER BY checked_at DESC LIMIT 10;
+
+-- Dismiss an item after reviewing it (the guide is still right)
+UPDATE recheck_queue SET status = 'dismissed', resolution = 'reviewed: <why>',
+       resolved_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+ WHERE app_id = (SELECT id FROM apps WHERE slug = '<slug>') AND status = 'open';
+```
+
+Run them with `npx wrangler d1 execute oauth-atlas --remote --command "<sql>"`. Items close themselves when a new version is published (**Re-research**, or an updated seed) or, for `probe_changed`, when the checks recover. To re-research, open `/g/<slug>` and click **Re-research** (counts against the caps and costs a run).
+
+**Freshness job.** Runs in the daily cron after the purge. Logs `freshness_done` (counts) and `freshness_changed` (per guide). Turn it off with `FRESHNESS_ENABLED=false`; it makes no model calls, so the only cost is a few outbound requests per guide.
+
+### Promote a generated guide's logo
+
+When a generated guide is worth keeping, add its logo so it stops showing a monogram:
+
+```bash
+npm run logo:add -- <slug> /path/to/logo.svg --source "https://… (where you got it)" --licence MIT
+```
+
+Accepted licences: MIT, CC0-1.0, Public domain, Apache-2.0, CC-BY-4.0 (see [DECISIONS D14](DECISIONS.md)). The script checks the SVG (no scripts, no external references, size), copies it to `public/logos/<slug>.svg` and adds a row to `public/logos/SOURCES.md`. `--force` replaces an existing logo. The build fails if any logo lacks a SOURCES row with an accepted licence, so a hand-copied file can't slip through. Brand trademarks remain their owners'; the footer disclaimer covers nominative use.
 
 ## Releases (GitHub Desktop → Cloudflare)
 
@@ -38,7 +75,7 @@ The same pipeline as the portfolio site: **you commit in GitHub Desktop, Cloudfl
 |---|---|---|
 | Commit | GitHub Desktop | `.githooks/pre-commit` blocks `.dev.vars`/`.env` files, staged secrets (gitleaks) and failing unit/regression tests |
 | Push / pull request | GitHub Actions `ci.yml` | Build gate + gitleaks (full history) + `npm audit` + bundle check · Semgrep · unit · Playwright (5 browser projects, accessibility, resilience, security) · Lighthouse budgets |
-| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Other branches upload a preview version without deploying |
+| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then the deploy command. Intended: `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`); **production is currently set to `npx wrangler deploy`, which skips migrations (OA-25)**. Other branches upload a preview version without deploying |
 | Verify | GitHub Actions `smoke.yml` | Waits until `/api/health` reports the pushed commit, then runs `scripts/smoke.sh` (34 checks). Also daily at 08:47 IST |
 
 ### Making a release

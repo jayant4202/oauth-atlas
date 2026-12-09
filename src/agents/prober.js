@@ -35,9 +35,11 @@ export async function safeFetch(url, cfg, { method = "GET", maxRedirects = 3, fe
       clearTimeout(timer);
       return { ok: false, error: e?.name === "AbortError" ? "timeout" : "network_error", url: current };
     }
-    clearTimeout(timer);
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
-      const next = new URL(res.headers.get("location"), current).toString();
+      clearTimeout(timer);
+      try { await res.body?.cancel(); } catch { /* ignore */ }
+      let next;
+      try { next = new URL(res.headers.get("location"), current).toString(); } catch { return { ok: false, error: "bad_redirect", url: current }; }
       if (method === "GET" && hop === 0 && url.includes("client_id=")) {
         // For the authorize probe the first redirect IS the observation (e.g. to an error/login page).
         return { ok: true, status: res.status, url: current, location: next, body: "" };
@@ -45,7 +47,11 @@ export async function safeFetch(url, cfg, { method = "GET", maxRedirects = 3, fe
       current = next;
       continue;
     }
-    const body = await readCapped(res, cfg.probeMaxBytes);
+    // The timeout also covers reading the body, so a server that trickles bytes can't hold the probe open.
+    let body;
+    try { body = await readCapped(res, cfg.probeMaxBytes); } catch (e) {
+      return { ok: false, error: e?.name === "AbortError" || ctrl.signal.aborted ? "timeout" : "network_error", url: current };
+    } finally { clearTimeout(timer); }
     return { ok: true, status: res.status, url: current, contentType: res.headers.get("content-type") || "", body };
   }
   return { ok: false, error: "too_many_redirects", url: current };
@@ -93,6 +99,70 @@ export function classifyAuthorize(r) {
   return { outcome: "pass", result: `Endpoint exists: HTTP ${r.status}${where} for a request with an unregistered client_id${reaction}.` };
 }
 
+/** Classifies a discovery-document response. Returns { outcome, result, doc? }. */
+export function classifyDiscovery(r) {
+  if (!r.ok) return { outcome: "fail", result: `No response (${r.error}).` };
+  if (r.status !== 200) return { outcome: "fail", result: `HTTP ${r.status} — no discovery document at this path.` };
+  let doc;
+  try { doc = JSON.parse(r.body); } catch { return { outcome: "inconclusive", result: "200 but the body is not JSON." }; }
+  if (!doc || typeof doc !== "object" || !(doc.authorization_endpoint || doc.token_endpoint)) return { outcome: "fail", result: "200 but no OAuth endpoints in the document." };
+  return {
+    outcome: "pass",
+    doc,
+    result: `Discovery document found. authorization_endpoint=${doc.authorization_endpoint || "n/a"}; PKCE=${(Array.isArray(doc.code_challenge_methods_supported) ? doc.code_challenge_methods_supported : []).join(",") || "not advertised"}.`,
+  };
+}
+
+/** Classifies a link check. */
+export function classifyLink(r, requested) {
+  if (!r.ok) return { outcome: r.error === "blocked_url" ? "fail" : "inconclusive", result: `Not reachable (${r.error}).` };
+  if (r.status < 400) {
+    let moved = "";
+    if (r.url !== requested) { try { moved = ` after redirect to ${new URL(r.url).host}`; } catch { moved = " after a redirect"; } }
+    return { outcome: "pass", result: `Reachable: HTTP ${r.status}${moved}.` };
+  }
+  if (r.status === 401 || r.status === 403 || r.status === 429) return { outcome: "inconclusive", result: `HTTP ${r.status} — page exists but blocks automated access or needs sign-in.` };
+  return { outcome: "fail", result: `HTTP ${r.status} — link looks broken.` };
+}
+
+/** Builds the authorize-probe URL: the endpoint plus a deliberately invalid client. */
+export function authorizeProbeUrl(base, { oidc = false } = {}) {
+  const u = new URL(base);
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("client_id", PROBE_CLIENT_ID);
+  u.searchParams.set("redirect_uri", PROBE_REDIRECT);
+  u.searchParams.set("state", "probe");
+  if (oidc) u.searchParams.set("scope", "openid"); // OIDC endpoints may require it
+  return u.toString();
+}
+
+/**
+ * Freshness job (ROADMAP N1): re-runs a published guide's stored live checks exactly as recorded
+ * (same check type and target) and reports which outcomes moved between pass and fail. Moves to or
+ * from "inconclusive" (rate limits, bot walls) are recorded but don't count as a change, so a flaky
+ * provider doesn't flag a guide. `oidcEndpoint` (the guide's discovered authorization_endpoint) gets
+ * scope=openid, exactly as the original probe did. Returns { results: [{check, target, before, after, result}], changed }.
+ */
+export async function reprobe(probes, cfg, { fetchImpl = fetch, limit = cfg.probeMaxTargets, oidcEndpoint = null } = {}) {
+  const results = [];
+  const seen = new Set();
+  for (const p of probes || []) {
+    if (results.length >= limit) break;
+    const key = `${p?.check}|${p?.target}`;
+    if (!p || seen.has(key) || !isSafeOutboundUrl(p.target)) continue;
+    seen.add(key);
+    let after;
+    if (p.check === "discovery") after = classifyDiscovery(await safeFetch(p.target, cfg, { fetchImpl }));
+    else if (p.check === "authorize_endpoint") {
+      after = classifyAuthorize(await safeFetch(authorizeProbeUrl(p.target, { oidc: p.target === oidcEndpoint }), cfg, { fetchImpl }));
+    } else if (p.check === "link") after = classifyLink(await safeFetch(p.target, cfg, { fetchImpl, maxRedirects: 4 }), p.target);
+    else continue;
+    results.push({ check: p.check, target: p.target, before: p.outcome, after: after.outcome, result: after.result });
+  }
+  const moved = (r) => r.before !== r.after && r.before !== "inconclusive" && r.after !== "inconclusive";
+  return { results, changed: results.filter(moved) };
+}
+
 function pickMetadata(doc) {
   const keep = [
     "issuer", "authorization_endpoint", "token_endpoint", "userinfo_endpoint", "revocation_endpoint",
@@ -120,19 +190,8 @@ export async function runProbes(targets, cfg, { fetchImpl = fetch, now = () => n
     for (const path of ["/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"]) {
       if (!take()) break;
       const url = `https://${host}${path}`;
-      const r = await safeFetch(url, cfg, { fetchImpl });
-      let outcome = "fail", result;
-      if (!r.ok) result = `No response (${r.error}).`;
-      else if (r.status === 200) {
-        try {
-          const doc = JSON.parse(r.body);
-          if (doc.authorization_endpoint || doc.token_endpoint) {
-            outcome = "pass";
-            metadata = metadata || { source: url, ...pickMetadata(doc) };
-            result = `Discovery document found. authorization_endpoint=${doc.authorization_endpoint || "n/a"}; PKCE=${(doc.code_challenge_methods_supported || []).join(",") || "not advertised"}.`;
-          } else result = "200 but no OAuth endpoints in the document.";
-        } catch { result = "200 but the body is not JSON."; outcome = "inconclusive"; }
-      } else result = `HTTP ${r.status} — no discovery document at this path.`;
+      const { outcome, result, doc } = classifyDiscovery(await safeFetch(url, cfg, { fetchImpl }));
+      if (outcome === "pass") metadata = metadata || { source: url, ...pickMetadata(doc) };
       probes.push({ check: "discovery", target: url, result, outcome, at: now() });
       if (outcome === "pass") break; // one document per host is enough
     }
@@ -141,13 +200,7 @@ export async function runProbes(targets, cfg, { fetchImpl = fetch, now = () => n
   const authorizeUrls = [...new Set([...(targets.authorizeUrls || []), ...(metadata?.authorization_endpoint ? [metadata.authorization_endpoint] : [])])].slice(0, 2);
   for (const base of authorizeUrls) {
     if (!take() || !isSafeOutboundUrl(base)) continue;
-    const u = new URL(base);
-    u.searchParams.set("response_type", "code");
-    u.searchParams.set("client_id", PROBE_CLIENT_ID);
-    u.searchParams.set("redirect_uri", PROBE_REDIRECT);
-    u.searchParams.set("state", "probe");
-    if (metadata?.authorization_endpoint === base) u.searchParams.set("scope", "openid"); // OIDC endpoints may require it
-    const r = await safeFetch(u.toString(), cfg, { fetchImpl });
+    const r = await safeFetch(authorizeProbeUrl(base, { oidc: metadata?.authorization_endpoint === base }), cfg, { fetchImpl });
     const { outcome, result } = classifyAuthorize(r);
     probes.push({ check: "authorize_endpoint", target: base, result, outcome, at: now() });
   }
@@ -161,12 +214,7 @@ export async function runProbes(targets, cfg, { fetchImpl = fetch, now = () => n
   }
   for (const l of links) {
     if (!take()) break;
-    const r = await safeFetch(l.url, cfg, { fetchImpl, maxRedirects: 4 });
-    let outcome, result;
-    if (!r.ok) { outcome = r.error === "blocked_url" ? "fail" : "inconclusive"; result = `Not reachable (${r.error}).`; }
-    else if (r.status < 400) { outcome = "pass"; result = `Reachable: HTTP ${r.status}${r.url !== l.url ? ` after redirect to ${new URL(r.url).host}` : ""}.`; }
-    else if (r.status === 401 || r.status === 403 || r.status === 429) { outcome = "inconclusive"; result = `HTTP ${r.status} — page exists but blocks automated access or needs sign-in.`; }
-    else { outcome = "fail"; result = `HTTP ${r.status} — link looks broken.`; }
+    const { outcome, result } = classifyLink(await safeFetch(l.url, cfg, { fetchImpl, maxRedirects: 4 }), l.url);
     probes.push({ check: "link", target: l.url, label: l.label || null, result, outcome, at: now() });
   }
   return { probes, metadata };

@@ -10,12 +10,44 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [1.3.1](#131--on-the-portfolio-tested-after-every-deploy) | 2026-12-09 | On the portfolio, tested after every deploy | Patch | pending your commit | [Part 3 → v1.3.1](TESTING.md#v131-2026-12-09) |
+| [1.4.0](#140--trust-at-scale) | 2026-12-10 | Trust at scale: freshness, feedback queue, cost ceiling, themes | Minor | pending your commit | [Part 3 → v1.4.0](TESTING.md#v140-2026-12-10) |
+| [1.3.1](#131--on-the-portfolio-tested-after-every-deploy) | 2026-12-09 | On the portfolio, tested after every deploy | Patch | `f9b1fb5` | [Part 3 → v1.3.1](TESTING.md#v131-2026-12-09) |
 | [1.3.0](#130--brand-clarity-and-readability) | 2026-12-08 | Brand clarity and readability | Minor | `eb7b7a0` | [Part 3 → v1.3.0](TESTING.md#v130-2026-12-08) |
 | [1.2.0](#120--polished-ui-resilience-and-a-real-release-pipeline) | 2026-12-08 | Polished UI, resilience, release pipeline | Minor | PR #4 (`3d14663`) | [v1.2.0](TESTING.md#v120-2026-12-08) |
 | [1.1.1](#111--fix-the-post-deploy-smoke-test) | 2026-12-08 | Fix post-deploy smoke test | Patch | PR #3 (`e0ce306`) | covered by v1.2.0 run |
 | [1.1.0](#110--works-on-bad-networks-and-phones) | 2026-12-08 | Works on bad networks and phones | Minor | `74a1dd6` | [v1.1.0](TESTING.md#v110-2026-12-08) |
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
+
+---
+
+## 1.4.0 — Trust at scale
+
+**Why this release.** A guide is only useful while it's right, and provider policies change without notice. Until now nothing told us a guide had drifted, reader reports went nowhere, and a single run had no cost ceiling. 1.4.0 closes those gaps before the library grows (ROADMAP N1–N4). It also fixes a CodeQL security alert, a cost-abuse path, and the layout problem visitors noticed, and adds the theme picker visitors asked for.
+
+**What changed for users**
+- **Dark, Light or System theme.** A button at the right of the header opens a three-option menu. Dark is the default for everyone. The choice is remembered on this device only and applied before the page draws, so there's no flash. Printing always uses light colours.
+- **"Needs re-check" notices.** If our weekly live checks find that an endpoint or link behaves differently than when the guide was verified, or readers report it as wrong or outdated, the guide shows a notice explaining why and its library card is tagged *needs re-check*, until a new version is published.
+- **Feedback now does something.** "Something's wrong" or "Outdated" queues the guide for re-research; the confirmation says so.
+- **More breathing room.** Content no longer sits flush under the header or against the footer, and spacing follows one scale across the page.
+- **Footer version** shows just the release (`v1.4.0`).
+- **Safer links.** A link to the Generate page now only fills in the form; you start the run yourself.
+
+**What changed for operators**
+- **Database migration `0002`** (additive): `freshness_checks` and `recheck_queue`. **Apply it with `npm run db:migrate:remote`**: the production deploy command doesn't run migrations yet (OA-25). The code is safe if the migration runs late: pages, feedback and publishing keep working, and the freshness job and queue start working once it's applied (TC-MIG-01).
+- **Freshness job** runs inside the existing daily cron, after the retention purge: up to `FRESHNESS_GUIDES_PER_RUN` (3) guides a day whose checks are older than `FRESHNESS_INTERVAL_DAYS` (7), up to `FRESHNESS_PROBES_PER_GUIDE` (8) checks each. No model calls, no cost. Kill switch `FRESHNESS_ENABLED=false`.
+- **Re-check queue**: see open items with the SQL in [OPERATIONS.md → Re-check queue](OPERATIONS.md#re-check-queue). An item closes itself when a new version is published or the live checks recover; dismissing one is a single SQL update.
+- **`RUN_TOKEN_BUDGET`** (default 500,000 tokens per run, clamped 20,000–5,000,000) caps each run's spend. A run that reaches it stops before the next model call, is refunded, and is logged with `error_code = budget_exceeded`.
+- **`npm run logo:add`** adds a logo when a generated guide is promoted, and the build now refuses a logo with no source and allowed licence in `public/logos/SOURCES.md`.
+- New config: `RUN_TOKEN_BUDGET`, `FRESHNESS_ENABLED`, `FRESHNESS_INTERVAL_DAYS`, `FRESHNESS_GUIDES_PER_RUN`, `FRESHNESS_PROBES_PER_GUIDE`, `FEEDBACK_RECHECK_THRESHOLD` (all with safe defaults; see [SETUP.md](SETUP.md)). No new secrets.
+- API additions (backward compatible): `needs_recheck` on `/api/guides`, `recheck` on `/api/guides/:slug`, `queued` on feedback responses; `HEAD` now works on every read.
+
+**Security and privacy.** CodeQL alert #1 (`js/incomplete-sanitization`) is fixed by context-aware Markdown escaping (OA-28). Links to `/new?q=…` can no longer start a paid run (OA-29). Probe timeouts now cover slow response bodies (OA-34). The theme is applied by a same-origin script, so the CSP still has no `unsafe-inline`. The re-check queue stores no visitor data: feedback is counted by the existing daily-rotating visitor pseudonym, and the queue keeps only the guide, reason and counts. Re-seeding no longer deletes feedback (OA-32).
+
+**Quality.** Unit 98/98 (20 new); end-to-end 246 passed, 44 skipped, 0 failed across 5 browser projects (11 new tests, including axe in the light theme); Lighthouse 100 in every category on all 4 audited pages, LCP 0.4 s, CLS 0; `npm audit --omit=dev` 0. The full end-to-end run found one more bug, keyboard focus lost from the theme menu when a page finished loading (OA-42), fixed before release. Details: [TESTING.md → v1.4.0](TESTING.md#v140-2026-12-10).
+
+**Known issues at release.** OA-25 (apply migration 0002 by hand this time), OA-13, OA-22, OA-40 (CodeQL closes after the push) open; OA-26 and DEP-001 accepted. Live generation still hasn't been run end to end in production (TC-M-05), so N3's budget has only been tested with a scripted model.
+
+**Rollback.** Return to **1.3.1** (Workers & Pages → oauth-atlas → Deployments → the 1.3.1 version, commit `f9b1fb5` → Rollback), then revert the 1.4.0 commit in GitHub Desktop. Effects: the theme picker, re-check notices, freshness job, token budget and logo check go away; the footer shows the commit again; the default theme follows the OS again; `/new?q=` links start runs again (OA-29 returns). **Leave migration 0002 in place**: 1.3.1 ignores the two new tables, and dropping them would lose the freshness history and queue. A visitor's saved theme stays in their browser and is ignored. No secrets or dashboard settings change. See [ROLLBACK.md](ROLLBACK.md).
 
 ---
 

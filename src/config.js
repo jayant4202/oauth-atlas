@@ -39,12 +39,24 @@ export function loadConfig(env = {}) {
     maxPauseContinuations: int(env.MAX_PAUSE_CONTINUATIONS, 3, 0, 10),
     checkerMaxRevisions: int(env.CHECKER_MAX_REVISIONS, 1, 0, 3),
     llmTimeoutMs: int(env.LLM_TIMEOUT_MS, 240000, 10000, 600000),
+    // Per-run cost ceiling (ROADMAP N3): input + output tokens across every agent call in one run. The
+    // run stops before the next model call once it is reached, and the visitor's run is refunded.
+    runTokenBudget: int(env.RUN_TOKEN_BUDGET, 500000, 20000, 5000000),
 
     // Prober (deterministic, non-LLM checks)
     probeTimeoutMs: int(env.PROBE_TIMEOUT_MS, 6000, 1000, 20000),
     probeMaxBytes: int(env.PROBE_MAX_BYTES, 262144, 4096, 2097152),
     probeMaxTargets: int(env.PROBE_MAX_TARGETS, 12, 1, 40),
     probeUserAgent: str(env.PROBE_USER_AGENT, "OAuthAtlasProbe/1.0 (+docs/SECURITY.md)"),
+
+    // Freshness job (ROADMAP N1): the daily cron re-runs the stored live checks of guides not checked
+    // for FRESHNESS_INTERVAL_DAYS, a few guides per run (no model calls, no cost beyond Worker requests).
+    freshnessEnabled: bool(env.FRESHNESS_ENABLED, true),
+    freshnessIntervalDays: int(env.FRESHNESS_INTERVAL_DAYS, 7, 1, 90),
+    freshnessGuidesPerRun: int(env.FRESHNESS_GUIDES_PER_RUN, 3, 1, 25),
+    freshnessProbesPerGuide: int(env.FRESHNESS_PROBES_PER_GUIDE, 8, 1, 20),
+    // Feedback → re-check queue (ROADMAP N2): distinct visitors saying "wrong"/"outdated" before a guide is queued.
+    feedbackRecheckThreshold: int(env.FEEDBACK_RECHECK_THRESHOLD, 1, 1, 100),
 
     // Input, abuse and cost limits (fail closed)
     maxQueryLength: int(env.MAX_QUERY_LENGTH, 120, 10, 500),

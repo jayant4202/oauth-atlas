@@ -24,7 +24,7 @@
 
 | Component | File | Responsibility |
 |---|---|---|
-| Router / edge | `src/index.js` | Routing, security headers, tracing, per-visitor rate limit, request log, SSE stream, cron purge |
+| Router / edge | `src/index.js` | Routing, security headers, tracing, per-visitor rate limit, request log, SSE stream, cron (purge, then freshness) |
 | Config | `src/config.js` | Single source of every tunable; clamps values; exposes only safe fields to the browser |
 | Orchestrator | `src/agents/orchestrator.js` | Runs the stages in order, emits step events, enforces the revision bound, assembles the final guide |
 | Researcher agent | `prompts.js` + `llm.js` | Claude with `web_search_20260209` and `web_fetch_20260209`. Returns a JSON dossier of findings, each with a URL and quote |
@@ -37,6 +37,10 @@
 | Service worker | `public/sw.js` | Offline and slow-network support: app shell and hashed assets cached; guides network-first with a 4.5 s timeout, falling back to the saved copy |
 | UI | `public/*` | Vanilla JS SPA: library, guide, generate (live timeline), run log, about. DOM built with `textContent` only; see §8 for resilience |
 | Provider logos | `public/logos/` → `scripts/logo-check.mjs` → `src/generated/logos.js` | Bundled, validated SVGs; the API adds each guide's hashed `logo` URL; the UI renders it on a tile or falls back to the monogram |
+| Freshness agent (v1.4.0) | `src/agents/freshness.js` + `prober.reprobe` | Daily: re-runs each due guide's stored probes (no model). A pass↔fail flip opens a `probe_changed` re-check item; recovery resolves it. Bounded by `FRESHNESS_*` |
+| Re-check queue (v1.4.0) | `recheck_queue` via `repo.openRecheck/resolveRecheck` | One open item per (guide, reason). Fed by the freshness agent and by "wrong"/"outdated" feedback; resolved by publishing a new version. Drives the *Needs re-check* notice |
+| Run token budget (v1.4.0) | `llm.assertBudget` | Sums input + output tokens across every agent call of a run; refuses the next call past `RUN_TOKEN_BUDGET` and caps `max_tokens` to what is left. `budget_exceeded` is refunded |
+| Theme | `public/theme.js` + CSS tokens | Applies Dark (default) / Light / System before first paint from `localStorage`; no inline script |
 | Client error intake | `src/index.js → clientError` | Same-origin, validated, PII-redacted browser error reports → structured logs only |
 
 ## 3. The maker–checker loop
@@ -107,3 +111,22 @@ The authoritative definitions are `src/lib/guide-schema.js` (`WRITER_SCHEMA`, `v
 ## 9. Build, release and deploy
 
 Commits from GitHub Desktop (pre-commit hook: secrets + unit tests) → GitHub Actions `ci.yml` (gitleaks, audit, bundle, Semgrep, unit, Playwright × 5 projects with axe, Lighthouse) → Cloudflare Workers Builds deploys `oauth-atlas-main` (`npm run build`, then D1 migrations and `wrangler deploy`) → `smoke.yml` waits until `/api/health` reports the commit, then runs the smoke checks. Build identity (`version`, `commit`) is generated at build time into `src/generated/build.js`. Details: [OPERATIONS.md](OPERATIONS.md#releases-github-desktop--cloudflare), [TESTING.md](TESTING.md).
+
+## 10. Keeping guides fresh (v1.4.0)
+
+```
+cron 03:17 UTC ─► purge ─► runFreshness
+                              │  guidesDueForFreshness(now − FRESHNESS_INTERVAL_DAYS, FRESHNESS_GUIDES_PER_RUN)
+                              ▼
+                   for each guide: reprobe(stored probes ≤ FRESHNESS_PROBES_PER_GUIDE)
+                              │  compare pass/fail with the published guide (inconclusive ignored)
+                 ┌────────────┴────────────┐
+             changed                   unchanged / recovered
+   openRecheck(probe_changed)      resolveRecheck(probe_changed, "recovered")
+                 └──────────► recordFreshness ◄┘
+
+feedback "wrong"/"outdated" ─► negativeFeedbackVisitors ≥ FEEDBACK_RECHECK_THRESHOLD ─► openRecheck(feedback)
+publishGuide (re-research or seed) ─► resolve every open item for the app ("republished")
+```
+
+The maker–checker principle carries over: the freshness agent only *signals*; it never edits a guide. Re-research is a deliberate (paid) run started by a person, and the published result still passes the evidence gate and the Checker. Every read of the new tables falls back to "no items" if migration 0002 is missing, so code and schema can be deployed in either order.

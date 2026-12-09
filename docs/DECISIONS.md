@@ -67,3 +67,18 @@
 
 **Decision:** Testing strategy, the test case catalogue and results live in one [TESTING.md](TESTING.md). Release narratives live in [VERSION-HISTORY.md](VERSION-HISTORY.md), next to the terse CHANGELOG.
 **Why:** Three testing files drifted apart (counts in one, IDs in another). One document keeps a test ID, what it proves and its latest result in one place. Product-facing release notes answer "why and what changed for users", which the CHANGELOG format isn't meant to.
+
+## D14. Logo licence allowlist enforced by the build
+
+**Decision:** A logo ships only if `public/logos/SOURCES.md` records its origin and a licence from a fixed allowlist (`LOGO_LICENCES` in `scripts/logo-check.mjs`: MIT, CC0-1.0, Public domain, Apache-2.0, CC-BY-4.0). `npm run build` fails otherwise; `npm run logo:add` is the one way to add one.
+**Why:** Generated guides will want logos, and adding them by hand is where unclear provenance creeps in. Permissive licences only, so no share-alike or non-commercial terms reach the site. Changing the allowlist is a code change with review, not a judgement call at copy time.
+
+## D15. Freshness from stored probes; reader reports open a queue, not a rewrite
+
+**Decision:** The daily freshness job re-runs the guide's own stored probes (no model calls) and only a pass↔fail flip counts as a change; reader reports and flips open one item per (guide, reason) in `recheck_queue`. Nothing rewrites a guide automatically: a person re-researches or dismisses.
+**Why:** Re-running probes is free and deterministic; re-researching costs money and can introduce new errors, so it needs a human decision. Ignoring moves to or from "inconclusive" (rate limits, bot walls) avoids false alarms. One open item per reason keeps the queue small and lets counts accumulate.
+
+## D16. Dark-first themes without inline script
+
+**Decision:** Dark is the default; Light and System are opt-in and stored in `localStorage` (`oa-theme`). A tiny same-origin classic script (`/theme.js`) in `<head>` applies the choice before first paint; the HTML carries `data-theme="dark"` so the page is dark without JavaScript.
+**Why:** The brand reads as a developer tool and the owner asked for dark by default. An inline script would avoid one request but would need `unsafe-inline` or a hash in the CSP; a cached same-origin file keeps the CSP strict and still prevents a flash.

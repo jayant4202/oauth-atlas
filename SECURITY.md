@@ -18,7 +18,7 @@ Please report privately through GitHub's **Security → Report a vulnerability**
 
 | # | Threat | Mitigation | Test |
 |---|---|---|---|
-| T1 | **Spend draining**: scripted calls to `/api/generate` | Daily per-visitor and global run caps via an atomic D1 counter that **fails closed**; per-minute API rate limit; cache hits cost nothing; optional Turnstile; `GENERATION_ENABLED` kill switch; bounded tool uses, tokens, revisions and continuations per run | TC-RL-01, TC-API-08, TC-API-10 |
+| T1 | **Spend draining**: scripted calls to `/api/generate` | Daily per-visitor and global run caps via an atomic D1 counter that **fails closed**; per-minute API rate limit; cache hits cost nothing; optional Turnstile; `GENERATION_ENABLED` kill switch; bounded tool uses, tokens, revisions and continuations per run; **per-run token ceiling `RUN_TOKEN_BUDGET`** (v1.4.0, refunded on hit); links to `/new?q=` only pre-fill the form, so a run needs the visitor's own click (v1.4.0, OA-29) | TC-RL-01, TC-API-08, TC-API-10, TC-BUD-01..03, E2E-GN-01 |
 | T2 | **Secret exposure** | The key exists only as a Worker secret. `loadConfig` stores booleans for secret presence, never values. `/api/config` is an allow-list. Logs pass through `redactDeep`. `.dev.vars` is git-ignored and the repo holds no credentials | TC-CFG-01 |
 | T3 | **SSRF through the prober** (a visitor or a hostile page steers probes to internal hosts) | Probe URLs must be https on port 443 with no credentials and a public dotted hostname. IP literals, private ranges and internal TLDs are rejected. **Every redirect hop is re-checked**, with a timeout, a byte cap and a target budget. GET only, never with credentials | TC-IN-03, TC-PR-01..03 |
 | T4 | **Prompt injection** from fetched pages or visitor input | Untrusted text is wrapped in tags with explicit "data, not instructions" prompts. The Researcher has only read-only server tools and cannot act. Output is schema-constrained. **The evidence gate in code** removes sources that weren't actually retrieved and off-domain step URLs, and lowers unsupported claims. The Checker can't raise claims. Injected text can at most produce a wrong *uncertain* sentence, which is visible and labelled | TC-ORC-02/03/04 |
@@ -34,6 +34,8 @@ Please report privately through GitHub's **Security → Report a vulnerability**
 | T16 | **Malicious or third-party images** (SVG script injection, tracking pixels, logo URLs injected through guide data) | Logos are bundled files, never fetched from providers; the build rejects SVGs with scripts, handlers, external/`javascript:` references, `url()`, foreign objects or > 12 KB; served same-origin under the CSP (`img-src 'self'`) and rendered via `<img>` (scripts can't run); the UI only accepts `/logos/<slug>.svg` paths; `PROVIDER_LOGOS` kill switch | TC-LOGO-01..05, E2E-SEC-04 |
 | T15 | **Abuse of the browser error endpoint** (log flooding, log injection, PII in logs) | Same-origin only, JSON only, 2 KB cap, per-visitor API rate limit, fixed `kind` allow-list, every field validated or dropped, control characters stripped, PII redacted, logs only (no storage), kill switch `CLIENT_ERROR_REPORTING` | TC-ERR-03..06 |
 | T12 | **Probe traffic seen as abuse by providers** | Few requests per run, an identifying User-Agent, and an unregistered client_id, so nothing is ever authorised | |
+| T17 | **Markup injection in exported Markdown** (agent text that breaks tables, injects links, HTML or code fences in the downloaded guide; CodeQL `js/incomplete-sanitization`) | Context-aware escaping in `src/lib/markdown.js`: backslash escaped first, then table and inline markup and `< >`; code fenced with a longer backtick run than the content; link destinations https only and percent-encoded. Fixed v1.4.0 (OA-28) | TC-MD-03, TC-MD-04 |
+| T18 | **Poisoned re-check signals** (spamming "wrong" to put a notice on a correct guide) | Only flags a guide for human review; never changes content. Counted per distinct daily visitor pseudonym against `FEEDBACK_RECHECK_THRESHOLD`; one open item per guide and reason; feedback is rate-limited like every API call; the owner can dismiss | TC-FB-01..03 |
 
 ## What agents never do
 
@@ -51,6 +53,7 @@ Every push and pull request runs, and a release is only tagged when all pass:
 |---|---|---|
 | Secret scan | gitleaks (pre-commit on staged files; CI on full history) | Whole repository |
 | Static analysis | Semgrep `p/javascript`, `p/secrets`, `p/security-audit` (ERROR fails) | `src`, `public`, `scripts` |
+| Code scanning | GitHub CodeQL (repository code-scanning) | Whole repository; open alerts are logged in [ISSUES.md](docs/ISSUES.md) and fixed before the next release (alert #1 fixed in v1.4.0) |
 | Dependencies | `npm audit --omit=dev --audit-level=high` | Production dependencies |
 | Unit security suite | Vitest `TC-IN`, `TC-PR`, `TC-CFG`, `TC-PII`, `TC-RL`, `TC-SEC`, `TC-ERR-04` | SSRF, input, secrets, PII, limits, CSP, client error endpoint |
 | HTTP security | Playwright `E2E-SEC-01..03` | Headers, CSRF/content-type/size/method refusals, injection attempts |

@@ -7,14 +7,42 @@ import { randomHex } from "../lib/trace.js";
 export const newId = (prefix) => `${prefix}_${Date.now().toString(36)}${randomHex(6)}`;
 const nowIso = () => new Date().toISOString();
 
+/**
+ * True when a query failed only because a v1.4.0 table (migration 0002) doesn't exist yet. Reads then
+ * fall back to the pre-1.4.0 behaviour, so deploying the code before the migration can't break the
+ * library or guide pages (see docs/OPERATIONS.md → Release, OA-25).
+ */
+export const missingV2Table = (e) => /no such table: (recheck_queue|freshness_checks)/i.test(String(e?.message || e));
+
 export function makeRepo(db) {
   return {
     async listGuides({ limit = 100 } = {}) {
+      try {
+        return await this.listGuidesV2({ limit });
+      } catch (e) {
+        if (!missingV2Table(e)) throw e;
+        const { results } = await db.prepare(
+          `SELECT a.slug, a.name, a.category, a.website, g.version, g.origin, g.difficulty, g.difficulty_score,
+                  g.gate_type, g.wait_days_min, g.wait_days_max, g.hands_on_hours_min, g.hands_on_hours_max,
+                  g.claims_tested, g.claims_sourced, g.claims_uncertain, g.last_verified,
+                  json_extract(g.content_json, '$.summary') AS summary, 0 AS needs_recheck
+             FROM apps a
+             JOIN guide_versions g ON g.app_id = a.id AND g.status = 'published'
+            WHERE a.deleted_at IS NULL
+            ORDER BY g.origin = 'curated' DESC, a.name COLLATE NOCASE
+            LIMIT ?`,
+        ).bind(limit).all();
+        return results;
+      }
+    },
+
+    async listGuidesV2({ limit = 100 } = {}) {
       const { results } = await db.prepare(
         `SELECT a.slug, a.name, a.category, a.website, g.version, g.origin, g.difficulty, g.difficulty_score,
                 g.gate_type, g.wait_days_min, g.wait_days_max, g.hands_on_hours_min, g.hands_on_hours_max,
                 g.claims_tested, g.claims_sourced, g.claims_uncertain, g.last_verified,
-                json_extract(g.content_json, '$.summary') AS summary
+                json_extract(g.content_json, '$.summary') AS summary,
+                EXISTS (SELECT 1 FROM recheck_queue q WHERE q.app_id = a.id AND q.status = 'open') AS needs_recheck
            FROM apps a
            JOIN guide_versions g ON g.app_id = a.id AND g.status = 'published'
           WHERE a.deleted_at IS NULL
@@ -26,24 +54,28 @@ export function makeRepo(db) {
 
     async getGuide(slug, version = null) {
       const row = await db.prepare(
-        `SELECT a.slug, g.id AS guide_version_id, g.version, g.content_json, g.created_at, g.status
+        `SELECT a.id AS app_id, a.slug, g.id AS guide_version_id, g.version, g.content_json, g.created_at, g.status
            FROM apps a JOIN guide_versions g ON g.app_id = a.id
           WHERE a.slug = ? AND a.deleted_at IS NULL
-            AND (${version == null ? "g.status = 'published'" : "g.version = ?"})
+            AND (${version == null ? "g.status = 'published'" : "g.version = ? AND g.status <> 'withdrawn'"})
           ORDER BY g.version DESC LIMIT 1`,
       ).bind(...(version == null ? [slug] : [slug, version])).first();
       if (!row) return null;
       const versions = await db.prepare(
         `SELECT g.version, g.origin, g.status, g.created_at FROM apps a JOIN guide_versions g ON g.app_id = a.id
-          WHERE a.slug = ? ORDER BY g.version DESC LIMIT 20`,
+          WHERE a.slug = ? AND a.deleted_at IS NULL AND g.status <> 'withdrawn' ORDER BY g.version DESC LIMIT 20`,
       ).bind(slug).all();
-      return { ...row, guide: JSON.parse(row.content_json), versions: versions.results };
+      const rechecks = await db.prepare(
+        `SELECT q.reason, q.signal_count, q.opened_at FROM recheck_queue q JOIN apps a ON a.id = q.app_id
+          WHERE a.slug = ? AND q.status = 'open' ORDER BY q.opened_at`,
+      ).bind(slug).all().then((r) => r.results, (e) => { if (missingV2Table(e)) return []; throw e; });
+      return { ...row, guide: JSON.parse(row.content_json), versions: versions.results, rechecks };
     },
 
     async guideAgeDays(slug) {
       const row = await db.prepare(
         `SELECT g.created_at FROM apps a JOIN guide_versions g ON g.app_id = a.id
-          WHERE a.slug = ? AND g.status = 'published' ORDER BY g.version DESC LIMIT 1`,
+          WHERE a.slug = ? AND a.deleted_at IS NULL AND g.status = 'published' ORDER BY g.version DESC LIMIT 1`,
       ).bind(slug).first();
       return row ? (Date.now() - Date.parse(row.created_at)) / 86400000 : null;
     },
@@ -76,6 +108,11 @@ export function makeRepo(db) {
       ).bind(gvId, appId, maxV + 1, origin, guide.meta.schema_version, guide.difficulty.level, guide.difficulty.score, guide.gate.type,
         guide.time.approval_wait.min_days, guide.time.approval_wait.max_days, guide.time.hands_on.min_hours, guide.time.hands_on.max_hours,
         ev.tested, ev.sourced, ev.uncertain, JSON.stringify(guide), runId, guide.meta.last_verified, ts));
+      // Publishing must never fail because migration 0002 hasn't run yet (OA-25): resolve queue items only if the table exists.
+      const hasQueue = await db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'recheck_queue'").first();
+      if (hasQueue) stmts.push(db.prepare(
+        "UPDATE recheck_queue SET status = 'resolved', resolution = 'republished', resolved_at = ?, updated_at = ? WHERE app_id = ? AND status = 'open'",
+      ).bind(ts, ts, appId));
       for (const s of guide.sources || []) {
         stmts.push(db.prepare("INSERT INTO sources (id, guide_version_id, source_key, url, title, kind, retrieved_at) VALUES (?,?,?,?,?,?,?)")
           .bind(newId("src"), gvId, s.id, s.url, s.title || null, s.kind, s.retrieved_at || null));
@@ -146,6 +183,69 @@ export function makeRepo(db) {
       await db.prepare("UPDATE usage_counters SET count = MAX(count - 1, 0) WHERE bucket = ?").bind(bucket).run();
     },
 
+    /** Published guides whose live checks are due (never checked, or last checked before `before`), oldest first. */
+    async guidesDueForFreshness(before, limit) {
+      const { results } = await db.prepare(
+        `SELECT a.id AS app_id, a.slug, g.id AS guide_version_id, g.content_json,
+                (SELECT MAX(f.checked_at) FROM freshness_checks f WHERE f.app_id = a.id) AS last_checked
+           FROM apps a JOIN guide_versions g ON g.app_id = a.id AND g.status = 'published'
+          WHERE a.deleted_at IS NULL
+            AND COALESCE((SELECT MAX(f.checked_at) FROM freshness_checks f WHERE f.app_id = a.id), '') < ?
+          ORDER BY last_checked IS NOT NULL, last_checked, a.slug
+          LIMIT ?`,
+      ).bind(before, limit).all();
+      return results.map((r) => ({ appId: r.app_id, slug: r.slug, guideVersionId: r.guide_version_id, guide: JSON.parse(r.content_json), lastChecked: r.last_checked }));
+    },
+
+    async recordFreshness({ appId, guideVersionId, probesRun, probesChanged, outcome, result }) {
+      await db.prepare(
+        `INSERT INTO freshness_checks (id, app_id, guide_version_id, probes_run, probes_changed, outcome, result_json, checked_at)
+         VALUES (?,?,?,?,?,?,?,?)`,
+      ).bind(newId("fc"), appId, guideVersionId, probesRun, probesChanged, outcome, result ? JSON.stringify(result).slice(0, 8000) : null, nowIso()).run();
+    },
+
+    /**
+     * Opens a re-check item for a guide, or bumps the open one (one open item per guide and reason).
+     * Returns the item's signal count.
+     */
+    async openRecheck({ appId, guideVersionId, reason, detail = null }) {
+      const ts = nowIso();
+      const row = await db.prepare(
+        `INSERT INTO recheck_queue (id, app_id, guide_version_id, reason, status, signal_count, detail_json, opened_at, updated_at)
+         VALUES (?,?,?,?, 'open', 1, ?,?,?)
+         ON CONFLICT(app_id, reason) WHERE status = 'open'
+           DO UPDATE SET signal_count = signal_count + 1, detail_json = COALESCE(excluded.detail_json, detail_json), updated_at = excluded.updated_at
+         RETURNING signal_count`,
+      ).bind(newId("rq"), appId, guideVersionId, reason, detail ? JSON.stringify(detail).slice(0, 4000) : null, ts, ts).first();
+      return row.signal_count;
+    },
+
+    /** Closes open items for a guide (e.g. the live checks recovered). Returns how many were closed. */
+    async resolveRecheck(appId, reason, resolution) {
+      const ts = nowIso();
+      const r = await db.prepare(
+        "UPDATE recheck_queue SET status = 'resolved', resolution = ?, resolved_at = ?, updated_at = ? WHERE app_id = ? AND reason = ? AND status = 'open'",
+      ).bind(resolution, ts, ts, appId, reason).run();
+      return r.meta?.changes || 0;
+    },
+
+    /** Open re-check items, oldest first (operations view; no visitor data). */
+    async openRechecks(limit = 100) {
+      const { results } = await db.prepare(
+        `SELECT a.slug, q.reason, q.signal_count, q.detail_json, q.opened_at, q.updated_at
+           FROM recheck_queue q JOIN apps a ON a.id = q.app_id WHERE q.status = 'open' ORDER BY q.opened_at LIMIT ?`,
+      ).bind(limit).all();
+      return results.map((r) => ({ ...r, detail: r.detail_json ? JSON.parse(r.detail_json) : null, detail_json: undefined }));
+    },
+
+    /** Distinct visitors who said this guide version is wrong or outdated. */
+    async negativeFeedbackVisitors(guideVersionId) {
+      const row = await db.prepare(
+        "SELECT COUNT(DISTINCT COALESCE(visitor_hash, id)) AS n FROM feedback WHERE guide_version_id = ? AND kind IN ('wrong', 'outdated')",
+      ).bind(guideVersionId).first();
+      return row?.n || 0;
+    },
+
     async logRequest(r) {
       await db.prepare(
         `INSERT INTO request_log (id, trace_id, span_id, parent_span_id, method, route, path, status, duration_ms,
@@ -165,6 +265,7 @@ export function makeRepo(db) {
       await db.batch([
         db.prepare("DELETE FROM usage_counters WHERE expires_at < ?").bind(nowIso()),
         db.prepare("DELETE FROM request_log WHERE created_at < ?").bind(cutoff),
+        db.prepare("DELETE FROM freshness_checks WHERE checked_at < ?").bind(new Date(Date.now() - 400 * 86400000).toISOString()),
         db.prepare("UPDATE generation_runs SET status = 'abandoned', finished_at = ? WHERE status = 'running' AND started_at < ?")
           .bind(nowIso(), new Date(Date.now() - 3600000).toISOString()),
       ]);

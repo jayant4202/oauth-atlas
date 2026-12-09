@@ -4,6 +4,42 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
+"Trust at scale": guides now re-check themselves, readers can flag them for re-research, every run has a cost ceiling, plus a theme picker, a spacing fix and a security fix.
+
+### Security
+- **Fixed CodeQL alert #1 (`js/incomplete-sanitization`, CWE-116) in the Markdown export.** `esc()` escaped `|` but not the backslash, so agent text ending in `\` could undo the escape and break a table. Markdown is now escaped by context: text escapes the backslash first, then `| [ ] \` * _` and `< >`; inline code and fenced drafts use a fence longer than any backtick run inside; links accept only `https` URLs and percent-encode characters that could end the link. TC-MD-03/04.
+- **A link to `/new?q=…` no longer starts a paid run.** Opening the page from a pasted or cross-site link only fills in the form; the run starts when the visitor presses the button (or uses the search box / "Generate" buttons inside the app). Before, anyone could make a visitor's browser use their daily run by sending them a link. E2E-GN-01.
+- **Probe timeouts now cover the response body**, so a provider that trickles bytes can't hold a probe (and the run) open. TC-FIX-04.
+
+### Added
+- **Freshness job (N1).** The daily cron re-runs the stored live checks of guides not checked for 7 days (3 guides per run; no model calls, no cost). A check that moves between pass and fail opens a *needs re-check* item; moves to or from "inconclusive" (rate limits, bot walls) are ignored; if the checks recover, the item closes itself. Results are kept in the new `freshness_checks` table. Config `FRESHNESS_ENABLED`, `FRESHNESS_INTERVAL_DAYS`, `FRESHNESS_GUIDES_PER_RUN`, `FRESHNESS_PROBES_PER_GUIDE`. TC-FR-01..05.
+- **Feedback → re-check queue (N2).** "Something's wrong" or "Outdated" from `FEEDBACK_RECHECK_THRESHOLD` distinct visitors (default 1) queues the guide in the new `recheck_queue` table. The guide shows a **Needs re-check** notice and its library card a *needs re-check* tag until a new version is published. TC-FB-01..03, E2E-RC-01.
+- **Per-run token budget (N3, closes OA-L2).** `RUN_TOKEN_BUDGET` (default 500,000 input + output tokens, clamped 20,000–5,000,000) is checked before every model call, including `pause_turn` continuations, and no call asks for more output than the budget has left. A run that hits it stops with `budget_exceeded` and the visitor's run is refunded. Tokens used are recorded in the guide's `meta.tokens_used`. TC-BUD-01..03.
+- **Logos for promoted guides (N4).** `npm run logo:add -- <slug> <file.svg> --source "…" --licence <licence>` validates the SVG, accepts only MIT, CC0-1.0, Public domain, Apache-2.0 or CC-BY-4.0, and records it in `public/logos/SOURCES.md`. The build now fails if a logo has no SOURCES row (or an unlisted licence), or a row has no file. TC-LOGO-06/07.
+- **Colour themes: Dark (default), Light and System.** A theme button in the header opens a three-option menu (keyboard: arrows, Home/End, Esc). The choice is stored on this device only and applied before first paint by a small same-origin script (`/theme.js`), so there's no flash and the CSP stays strict. Print is always light. E2E-TH-01..04, E2E-A11Y-02 (axe in the light theme).
+- Migration `0002_freshness_and_recheck.sql` (additive: two tables, three indexes).
+- Tests: 20 unit (98 total) and 11 end-to-end tests (55 runs across 5 browser projects; 290 in total).
+
+### Changed
+- **Footer version shows the semantic version only** (`v1.4.0`); the commit moved to the tooltip and stays in `/api/health`.
+- **Spacing.** Fixed `.wrap` overriding `main`'s padding, which left content flush under the header and against the footer; spacing now follows one scale (4–64 px tokens) across the hero, stats, filters, cards and footer. E2E-LY-01.
+- `/api/guides` adds `needs_recheck`; `/api/guides/:slug` adds `recheck` (`{ reasons, since }` or `null`); feedback responses add `queued`.
+- Re-running the seed is now an upsert: it keeps feedback, freshness history and re-check items, and never unpublishes a newer (generated) version. Before, it deleted and re-inserted version 1, which cascaded and deleted its feedback. TC-FIX-02.
+- `npm run dev:e2e` starts from an empty local database every time, so end-to-end runs don't depend on leftovers.
+- The default theme is now dark for everyone (it followed the OS before).
+
+### Fixed
+- `HEAD` on `/api/guides`, `/api/guides/:slug`, `/api/config` and `/api/runs/:id` answered 405 although the `Allow` header listed it. TC-FIX-01.
+- A withdrawn guide version could still be served by asking for its version number. TC-FIX-03.
+- A malformed anchor (e.g. `/g/github#%E0`) threw in the router, showed the error view and was reported as a client error; the page now renders normally.
+- The library's "Longest approval wait" showed "≤ 1 day" when the library was empty (`Math.max()` of nothing).
+- Labels with several underscores (`third_party`, phases) only had the first one replaced.
+- A Checker reply without an `issues` list could crash the revision loop.
+- After feedback queues a re-check, the guide reloads fresh instead of showing a copy from the 60-second HTTP cache.
+- Opening the theme menu while a page was still loading lost keyboard focus when the load finished (the router moved focus to the content). Focus now stays in the menu or an open dialog (OA-42).
+
 ## [1.3.1] - 2026-12-09
 
 Listed on jayantgoswami.com, with post-deploy testing and a rollback plan for every release.

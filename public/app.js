@@ -12,7 +12,7 @@
 const $view = document.getElementById("view");
 /** Replaces the main view; nested arrays from conditional sections are flattened and empties skipped. */
 const showNow = (...kids) => $view.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
-const state = { config: null, library: null, guides: new Map() };
+const state = { config: null, library: null, guides: new Map(), fresh: new Set() };
 
 // ---------- tiny DOM helpers ----------
 function h(tag, attrs = {}, ...kids) {
@@ -72,6 +72,9 @@ const ICONS = {
   alert: ["M12 3l10 18H2z", "M12 10v4", "M12 17v.5"],
   offline: ["M3 3l18 18", "M8.5 16.5a5 5 0 0 1 7 0", "M5 12.9a10 10 0 0 1 4.2-2.6", "M2 8.8a15 15 0 0 1 4.2-2.9", "M17.5 10.4A10 10 0 0 1 19 12.9", "M12 20h.01"],
   close: ["M6 6l12 12", "M18 6L6 18"],
+  sun: ["M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2", "M4.9 19.1l1.4-1.4", "M17.7 6.3l1.4-1.4"],
+  moon: ["M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"],
+  monitor: ["M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M8 20h8", "M12 16v4"],
   spark: ["M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M6 6l2.5 2.5", "M15.5 15.5L18 18", "M6 18l2.5-2.5", "M15.5 8.5L18 6"],
 };
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -154,6 +157,70 @@ function report(kind, info = {}) {
 window.addEventListener("error", (e) => { if (e.error || e.message) report("error", { message: e.message || String(e.error) }); });
 window.addEventListener("unhandledrejection", (e) => report("unhandledrejection", { message: e.reason?.message || String(e.reason) }));
 
+// ---------- colour theme (dark default · light · system) ----------
+// /theme.js applies the saved choice before first paint; this is the picker. The choice is stored on
+// this device only (localStorage "oa-theme"); nothing is sent to the server.
+const THEMES = [["dark", "Dark", "moon"], ["light", "Light", "sun"], ["system", "System", "monitor"]];
+const themeNow = () => { const t = document.documentElement.getAttribute("data-theme"); return THEMES.some(([k]) => k === t) ? t : "dark"; };
+const osLight = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const dark = t === "dark" || (t === "system" && !osLight?.matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0d1017" : "#ffffff"));
+}
+function themePicker() {
+  const btn = document.getElementById("theme-btn");
+  const menu = document.getElementById("theme-menu");
+  if (!btn || !menu) return;
+  const items = THEMES.map(([key, label, ic]) => h("button", { type: "button", role: "menuitemradio", class: "theme-item", "data-theme-choice": key, tabindex: "-1" }, icon(ic, "i-sm"), label, icon("check", "i-xs tick")));
+  menu.replaceChildren(...items);
+  const sync = () => {
+    const t = themeNow();
+    const [, label, ic] = THEMES.find(([k]) => k === t);
+    btn.replaceChildren(icon(ic));
+    btn.setAttribute("aria-label", `Colour theme: ${label}`);
+    btn.setAttribute("title", `Colour theme: ${label}`);
+    items.forEach((it) => it.setAttribute("aria-checked", String(it.dataset.themeChoice === t)));
+  };
+  const open = (focusIdx) => {
+    menu.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    (items[focusIdx ?? THEMES.findIndex(([k]) => k === themeNow())] || items[0]).focus();
+  };
+  const close = (refocus = true) => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    if (refocus) btn.focus();
+  };
+  const choose = (t) => {
+    applyTheme(t);
+    try { localStorage.setItem("oa-theme", t); } catch { /* private mode: applies to this page only */ }
+    sync();
+    close();
+  };
+  btn.addEventListener("click", () => (menu.hidden ? open() : close()));
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? items.length - 1 : 0); }
+  });
+  menu.addEventListener("click", (e) => { const it = e.target.closest("[data-theme-choice]"); if (it) choose(it.dataset.themeChoice); });
+  menu.addEventListener("keydown", (e) => {
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (e.key === "Tab") close(false);
+  });
+  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !e.target.closest(".theme")) close(false); });
+  osLight?.addEventListener?.("change", () => { if (themeNow() === "system") applyTheme("system"); });
+  // Another tab changed the theme: follow it.
+  window.addEventListener("storage", (e) => { if (e.key === "oa-theme" && THEMES.some(([k]) => k === e.newValue)) { applyTheme(e.newValue); sync(); } });
+  sync();
+}
+themePicker();
+
 // ---------- API (timeouts, retries, classification, offline) ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RETRYABLE = new Set([408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
@@ -185,7 +252,7 @@ async function api(path, opts = {}) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(path, { method, body: opts.body, signal: ctrl.signal, headers: { accept: "application/json", ...(opts.body ? { "content-type": "application/json" } : {}) } });
+      const res = await fetch(path, { method, body: opts.body, signal: ctrl.signal, cache: opts.fresh ? "no-cache" : "default", headers: { accept: "application/json", ...(opts.body ? { "content-type": "application/json" } : {}) } });
       const trace = res.headers.get("x-trace-id") || undefined;
       const isJson = (res.headers.get("content-type") || "").includes("json");
       const data = isJson ? await res.json().catch(() => ({})) : {};
@@ -226,7 +293,9 @@ function fetchGuide(slug, version) {
   const key = `${slug}@${version || ""}`;
   const hit = state.guides.get(key);
   if (hit && Date.now() - hit.at < 60000) return hit.promise;
-  const promise = api(`/api/guides/${encodeURIComponent(slug)}${version ? `?version=${encodeURIComponent(version)}` : ""}`);
+  // After this visitor changed the guide (feedback queued a re-check), skip the 60 s HTTP cache once.
+  const fresh = state.fresh.delete(slug);
+  const promise = api(`/api/guides/${encodeURIComponent(slug)}${version ? `?version=${encodeURIComponent(version)}` : ""}`, { fresh });
   state.guides.set(key, { at: Date.now(), promise });
   promise.catch(() => state.guides.delete(key));
   return promise;
@@ -264,10 +333,13 @@ const skeleton = (n = 6) => h("div", { class: "grid", "aria-busy": "true", "aria
 
 // ---------- router ----------
 let renderSeq = 0;
-function navigate(path, replace = false) {
-  if (replace) history.replaceState({}, "", path); else history.pushState({}, "", path);
+/** `state.autostart` marks an in-app request to start generating (see viewNew); a pasted or cross-site link never carries it. */
+function navigate(path, replace = false, navState = {}) {
+  if (replace) history.replaceState(navState, "", path); else history.pushState(navState, "", path);
   render();
 }
+/** decodeURIComponent that returns null instead of throwing on a malformed address (e.g. /g/%E0). */
+const decode = (s) => { try { return decodeURIComponent(s); } catch { return null; } };
 document.addEventListener("click", (e) => {
   const a = e.target.closest("a[data-nav], a[href^='/']");
   if (!a || a.target === "_blank" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.getAttribute("href").endsWith(".md")) return;
@@ -275,7 +347,7 @@ document.addEventListener("click", (e) => {
   if (href.startsWith("#")) return;
   e.preventDefault();
   if (href === location.pathname + location.search) return;
-  navigate(href);
+  navigate(href, false, a.hasAttribute("data-autostart") ? { autostart: true } : {});
 });
 window.addEventListener("popstate", () => render());
 document.addEventListener("keydown", (e) => {
@@ -304,7 +376,7 @@ async function render(opts = {}) {
   }
   try {
     if (path === "/") await viewHome(show);
-    else if (path.startsWith("/g/")) await viewGuide(decodeURIComponent(path.slice(3)), show);
+    else if (path.startsWith("/g/") && decode(path.slice(3)) != null) await viewGuide(decode(path.slice(3)), show);
     else if (path === "/new") await viewNew(show);
     else if (path.startsWith("/runs/")) await viewRun(path.slice(6), show);
     else if (path === "/about") viewAbout(show);
@@ -315,7 +387,9 @@ async function render(opts = {}) {
     show(errorView(e, () => render()));
   }
   if (quiet || !current()) return;
-  $view.focus({ preventScroll: true });
+  // Move focus to the new page for screen readers, unless the visitor is using the theme menu or a
+  // dialog while the page loaded (taking focus from them would close what they were working in).
+  if (!document.activeElement?.closest?.(".theme, dialog")) $view.focus({ preventScroll: true });
   if (!location.hash) window.scrollTo(0, 0);
 }
 
@@ -368,7 +442,7 @@ async function viewHome(show) {
         needle
           ? h("p", { class: "muted" }, cfg.generation?.enabled ? "Agents can research it now. It takes about 2–4 minutes and every claim is labelled with its evidence." : "Live generation is off on this deployment, so only the library is available.")
           : h("p", { class: "muted" }, "Try another difficulty level."),
-        needle && cfg.generation?.enabled ? h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(q.trim())}` }, icon("spark", "i-sm"), `Generate a guide for “${q.trim()}”`) : h("button", { class: "btn", type: "button", onclick: () => { q = ""; input.value = ""; filter = "all"; setChip(); syncUrl(); draw(); } }, "Clear search and filters")));
+        needle && cfg.generation?.enabled ? h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(q.trim())}`, "data-autostart": true }, icon("spark", "i-sm"), `Generate a guide for “${q.trim()}”`) : h("button", { class: "btn", type: "button", onclick: () => { q = ""; input.value = ""; filter = "all"; setChip(); syncUrl(); draw(); } }, "Clear search and filters")));
     } else status.textContent = list.length === guides.length ? `${guides.length} guides` : `Showing ${list.length} of ${guides.length} guides`;
   };
   input.addEventListener("input", () => { q = input.value; syncUrl(); draw(); });
@@ -380,7 +454,7 @@ async function viewHome(show) {
     const lc = val.toLowerCase();
     const exact = guides.find((g) => g.name.toLowerCase() === lc || g.slug === lc || hostOf(g.website || "") === hostOf(/^https?:/.test(lc) ? lc : `https://${lc}`));
     if (exact) return navigate(`/g/${exact.slug}`);
-    navigate(`/new?q=${encodeURIComponent(val)}`);
+    navigate(`/new?q=${encodeURIComponent(val)}`, false, { autostart: true });
   } }, h("span", { class: "search-icon" }, icon("search")), input, genBtn);
 
   const setChip = () => chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.level === filter)));
@@ -394,7 +468,7 @@ async function viewHome(show) {
 
   const gates = new Set(guides.map((g) => g.gate_type)).size;
   const claims = guides.reduce((n, g) => n + g.claims_tested + g.claims_sourced + g.claims_uncertain, 0);
-  const longest = Math.max(...guides.map((g) => g.wait_days_max || 0));
+  const longest = Math.max(0, ...guides.map((g) => g.wait_days_max || 0));
 
   show(
     lib.offline ? h("div", { class: "callout warn" }, icon("offline", "i-sm"), " You’re seeing the library saved on this device. It may be out of date.") : null,
@@ -440,7 +514,9 @@ function evidenceBar(g) {
   return h("div", { class: "evbar", role: "img", "aria-label": `${g.claims_tested} tested, ${g.claims_sourced} sourced, ${g.claims_uncertain} uncertain claims` },
     seg("tested", g.claims_tested), seg("sourced", g.claims_sourced), seg("uncertain", g.claims_uncertain));
 }
-const cardMeta = (g) => h("span", { class: "small muted" }, `${claimTotal(g) || 0} claims · verified ${dateLabel(g.last_verified)}`, g.origin === "generated" ? h("span", { class: "tag" }, "agent-generated") : null);
+const cardMeta = (g) => h("span", { class: "small muted" }, `${claimTotal(g) || 0} claims · verified ${dateLabel(g.last_verified)}`,
+  g.origin === "generated" ? h("span", { class: "tag" }, "agent-generated") : null,
+  g.needs_recheck ? h("span", { class: "tag tag-warn", title: "Live checks changed or readers reported a problem; queued for a re-check" }, "needs re-check") : null);
 
 function card(g) {
   const prefetch = () => { if (canPrefetch()) fetchGuide(g.slug).catch(() => {}); };
@@ -495,7 +571,7 @@ async function viewGuide(slug, show) {
     document.title = "No guide yet — OAuth Atlas";
     show(h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("search")), h("h1", {}, "No guide for this app yet"),
       h("p", { class: "muted" }, "Agents can research it now. It takes about 2–4 minutes."),
-      h("div", { class: "row center" }, h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(slug.replace(/-/g, " "))}` }, icon("spark", "i-sm"), "Generate this guide"), h("a", { class: "btn", href: "/" }, "Back to the library"))));
+      h("div", { class: "row center" }, h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(slug.replace(/-/g, " "))}`, "data-autostart": true }, icon("spark", "i-sm"), "Generate this guide"), h("a", { class: "btn", href: "/" }, "Back to the library"))));
     return;
   }
   const g = data.guide;
@@ -582,6 +658,7 @@ async function viewGuide(slug, show) {
   show(
     h("nav", { class: "crumbs small", "aria-label": "Breadcrumb" }, h("a", { href: "/" }, icon("back", "i-xs"), "Library"), h("span", { "aria-hidden": "true" }, " / "), h("span", { "aria-current": "page" }, g.app.name)),
     data.__offline ? h("div", { class: "callout warn" }, icon("offline", "i-sm"), " You’re viewing a copy saved on this device because the network is unavailable or slow. It may be out of date.") : null,
+    recheckNotice(data.recheck),
     h("header", { class: "guide-head" },
       brandMark(g.app.name, data.logo),
       h("div", { class: "guide-title" }, h("h1", {}, `${g.app.name}: OAuth app setup and approval`),
@@ -650,7 +727,7 @@ async function viewGuide(slug, show) {
     g.oauth_metadata ? h("details", {}, h("summary", {}, "OAuth metadata the Prober found"), h("pre", { class: "draft" }, JSON.stringify(g.oauth_metadata, null, 2))) : null,
 
     h("h3", {}, "Sources"),
-    h("ul", { class: "plain small sources" }, ...g.sources.filter((s) => s.kind !== "probe").map((s) => h("li", {}, h("code", {}, s.id), " ", ext(s.url, s.title), h("span", { class: "muted" }, ` · ${s.kind.replace("_", " ")}${s.retrieved_at ? ` · retrieved ${s.retrieved_at}` : ""}`)))),
+    h("ul", { class: "plain small sources" }, ...g.sources.filter((s) => s.kind !== "probe").map((s) => h("li", {}, h("code", {}, s.id), " ", ext(s.url, s.title), h("span", { class: "muted" }, ` · ${s.kind.replace(/_/g, " ")}${s.retrieved_at ? ` · retrieved ${s.retrieved_at}` : ""}`)))),
 
     (g.review?.open_issues?.length || g.open_questions?.length) ? h("div", { class: "callout warn" },
       h("strong", {}, "Open questions and Checker notes"),
@@ -661,7 +738,20 @@ async function viewGuide(slug, show) {
 
     data.versions?.length > 1 ? h("p", { class: "small muted" }, "Versions: ", ...data.versions.map((v, i) => [i ? " · " : "", h("a", { href: `/g/${slug}?version=${v.version}` }, `v${v.version} (${v.origin}, ${dateLabel(v.created_at)})`)])) : null,
   );
-  if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  if (location.hash && decode(location.hash.slice(1))) document.getElementById(decode(location.hash.slice(1)))?.scrollIntoView();
+}
+
+/** "Needs re-check" (N1/N2): shown while the guide has an open re-check item. */
+const RECHECK_REASON = {
+  probe_changed: "our weekly live checks found that an endpoint or link behaves differently than when this guide was verified",
+  feedback: "readers reported that something in it is wrong or out of date",
+};
+function recheckNotice(r) {
+  const reasons = (r?.reasons || []).map((k) => RECHECK_REASON[k]).filter(Boolean);
+  if (!reasons.length) return null;
+  return h("div", { class: "callout warn recheck", role: "note" },
+    icon("alert", "i-sm"), " ", h("strong", {}, "Needs re-check. "),
+    `Since ${dateLabel(r.since)}, ${reasons.join(", and ")}. It’s queued for re-research; until then, confirm the affected steps with the provider.`);
 }
 
 function feedbackBox(slug) {
@@ -676,10 +766,14 @@ function feedbackBox(slug) {
       if (navigator.onLine === false) return toast("You’re offline. Send feedback when you reconnect.", "warn");
       row.querySelectorAll("button").forEach((b) => { b.disabled = true; });
       try {
-        await api(`/api/guides/${slug}/feedback`, { method: "POST", body: JSON.stringify({ kind }), retries: 2 });
+        const res = await api(`/api/guides/${encodeURIComponent(slug)}/feedback`, { method: "POST", body: JSON.stringify({ kind }), retries: 2 });
         store.set(sentKey, kind);
         btn.setAttribute("aria-pressed", "true");
-        toast("Thanks: feedback recorded", "ok");
+        toast(res?.queued ? "Thanks: this guide is now queued for a re-check" : "Thanks: feedback recorded", "ok");
+        if (res?.queued) {
+          state.guides.clear(); state.library = null; state.fresh.add(slug);
+          render({ quiet: true }); // shows the "Needs re-check" notice without moving the page
+        }
       } catch (err) {
         row.querySelectorAll("button").forEach((b) => { b.disabled = false; });
         toast(err.message, "warn");
@@ -724,7 +818,12 @@ async function viewNew(show) {
     tsWidget = await mountTurnstile(form, cfg.generation.turnstileSiteKey);
     if (!tsWidget) out.replaceChildren(h("div", { class: "callout warn" }, "The human check couldn’t load. A content blocker or a network filter may be stopping challenges.cloudflare.com. Allow it and reload to generate a guide."));
   }
-  if (enabled && params.get("q") && !cfg.generation.turnstileSiteKey) start();
+  // Start straight away only when this visitor asked for it inside the app (search box, "Generate"
+  // buttons). A pasted or cross-site link to /new?q=… just fills in the form, so nobody can make a
+  // visitor's browser spend their daily run (and our model budget) by sending them a link.
+  const autostart = history.state?.autostart === true;
+  if (autostart) history.replaceState({}, "", location.pathname + location.search); // a reload doesn't start again
+  if (enabled && autostart && params.get("q") && !cfg.generation.turnstileSiteKey) start();
 
   async function start() {
     const query = input.value.trim();
@@ -838,7 +937,7 @@ function upsertStep(timeline, rows, s) {
   const detail = s.detail?.issues?.length ? h("ul", { class: "plain small" }, ...s.detail.issues.slice(0, 5).map((i) => h("li", {}, `(${i.severity}) ${i.problem}`))) : null;
   const changes = s.detail?.changes?.length ? h("ul", { class: "plain small muted" }, ...s.detail.changes.slice(0, 5).map((c) => h("li", {}, c))) : null;
   row.replaceChildren(dot,
-    h("div", {}, h("div", { class: "who" }, `${s.agent} · ${s.phase.replace("_", " ")}`), h("div", {}, s.message), detail, changes),
+    h("div", {}, h("div", { class: "who" }, `${s.agent} · ${s.phase.replace(/_/g, " ")}`), h("div", {}, s.message), detail, changes),
     h("span", { class: "dur" }, s.duration_ms != null ? `${(s.duration_ms / 1000).toFixed(1)}s` : ""));
 }
 
@@ -939,14 +1038,16 @@ function viewAbout(show) {
   );
 }
 
-// Footer: version and commit (helps match a report to a release), linking to the release notes.
+// Footer: the semantic version only (v1.4.0), linking to the release notes. The commit stays out of
+// sight but in the tooltip and /api/health, so a report can still be matched to an exact build.
 config().then((cfg) => {
   const el = document.getElementById("build");
-  if (el && cfg.build?.version) el.textContent = `v${cfg.build.version}${cfg.build.commit && cfg.build.commit !== "dev" ? ` · ${cfg.build.commit}` : ""}`;
+  const version = /^\d+\.\d+\.\d+$/.test(cfg.build?.version || "") ? `v${cfg.build.version}` : null;
+  if (el && version) el.textContent = version;
   const notes = safeHref(cfg.links?.releaseNotes || "");
   if (el && notes) {
     el.setAttribute("href", notes);
-    el.setAttribute("title", "Release notes for this version");
+    el.setAttribute("title", `Release notes for ${version || "this version"}${cfg.build?.commit && cfg.build.commit !== "dev" ? ` (build ${cfg.build.commit})` : ""}`);
     if (/^https:/.test(notes)) { el.removeAttribute("data-nav"); el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
   }
 });

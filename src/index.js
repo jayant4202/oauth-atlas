@@ -8,6 +8,7 @@ import { parseAppQuery } from "./lib/input.js";
 import { visitorHash, checkApiRate, reserveRun, releaseRun, verifyTurnstile } from "./lib/guard.js";
 import { toMarkdown } from "./lib/markdown.js";
 import { runPipeline } from "./agents/orchestrator.js";
+import { runFreshness } from "./agents/freshness.js";
 import { AgentError, classifyLlmError } from "./agents/llm.js";
 import { ASSETS } from "./generated/assets.js";
 import { LOGOS } from "./generated/logos.js";
@@ -47,12 +48,22 @@ export default {
     return response;
   },
 
+  // Daily cron (wrangler.jsonc → triggers): retention purge, then the freshness job (N1). Each job
+  // logs its own outcome; one failing never stops the other.
   async scheduled(_event, env, ctx) {
     const cfg = loadConfig(env);
-    ctx.waitUntil(makeRepo(env.DB).purge(cfg.requestLogRetentionDays).then(
-      () => log("info", "purge_done", {}),
-      (e) => log("error", "purge_failed", { message: e?.message }),
-    ));
+    const repo = makeRepo(env.DB);
+    ctx.waitUntil((async () => {
+      await repo.purge(cfg.requestLogRetentionDays).then(
+        () => log("info", "purge_done", {}),
+        (e) => log("error", "purge_failed", { message: e?.message }),
+      );
+      if (!cfg.freshnessEnabled) return log("info", "freshness_skipped", { reason: "disabled" });
+      await runFreshness(repo, cfg).then(
+        (r) => log("info", "freshness_done", r),
+        (e) => log("error", "freshness_failed", { message: e?.message }),
+      );
+    })());
   },
 };
 
@@ -82,21 +93,26 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     return problem(429, "rate_limited", "Too many requests. Slow down a little.", {}, { "retry-after": "60" });
   }
 
-  if ((method === "GET" || method === "HEAD") && pathname === "/api/health") { state.route = "health"; return json({ ok: true, version: BUILD.version, commit: BUILD.commit, trace_id: trace.traceId }); }
-  if (method === "GET" && pathname === "/api/config") { state.route = "config"; return json({ ...publicConfig(cfg), build: { version: BUILD.version, commit: BUILD.commit.slice(0, 7) } }); }
-  if (method === "GET" && pathname === "/api/guides") {
+  const read = method === "GET" || method === "HEAD"; // HEAD is answered like GET (the runtime drops the body)
+  if (read && pathname === "/api/health") { state.route = "health"; return json({ ok: true, version: BUILD.version, commit: BUILD.commit, trace_id: trace.traceId }); }
+  if (read && pathname === "/api/config") { state.route = "config"; return json({ ...publicConfig(cfg), build: { version: BUILD.version, commit: BUILD.commit.slice(0, 7) } }); }
+  if (read && pathname === "/api/guides") {
     state.route = "guides_list";
     const guides = await repo.listGuides({ limit: cfg.libraryPageSize });
-    return json({ guides: guides.map((g) => ({ ...g, logo: logoFor(cfg, g.slug) })) }, 200, { "cache-control": "public, max-age=60" });
+    return json({ guides: guides.map((g) => ({ ...g, needs_recheck: Boolean(g.needs_recheck), logo: logoFor(cfg, g.slug) })) }, 200, { "cache-control": "public, max-age=60" });
   }
   let m = /^\/api\/guides\/([a-z0-9-]{1,60})$/.exec(pathname);
-  if (method === "GET" && m) {
+  if (read && m) {
     state.route = "guide_get";
     const v = url.searchParams.get("version");
     const version = v && /^\d{1,4}$/.test(v) ? Number(v) : null;
     const row = await repo.getGuide(m[1], version);
     if (!row) return problem(404, "not_found", "No guide for that app yet.");
-    return json({ slug: row.slug, version: row.version, versions: row.versions, logo: logoFor(cfg, row.slug), guide: row.guide }, 200, { "cache-control": "public, max-age=60" });
+    return json({
+      slug: row.slug, version: row.version, versions: row.versions, logo: logoFor(cfg, row.slug), guide: row.guide,
+      // Open re-check items (N1/N2): the page shows a "needs re-check" notice while any is open.
+      recheck: row.rechecks.length ? { reasons: row.rechecks.map((r) => r.reason), since: row.rechecks[0].opened_at } : null,
+    }, 200, { "cache-control": "public, max-age=60" });
   }
   m = /^\/api\/guides\/([a-z0-9-]{1,60})\/feedback$/.exec(pathname);
   if (method === "POST" && m) {
@@ -110,10 +126,21 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
     const row = await repo.getGuide(m[1]);
     if (!row) return problem(404, "not_found", "No guide for that app yet.");
     await repo.addFeedback(row.guide_version_id, kind, claim, state.visitor);
-    return json({ ok: true }, 201);
+    // N2: "wrong"/"outdated" from enough distinct visitors queues the guide for re-research.
+    let queued = false;
+    if (kind === "wrong" || kind === "outdated") {
+      try {
+        if ((await repo.negativeFeedbackVisitors(row.guide_version_id)) >= cfg.feedbackRecheckThreshold) {
+          await repo.openRecheck({ appId: row.app_id, guideVersionId: row.guide_version_id, reason: "feedback", detail: { kind, claim } });
+          queued = true;
+          log("info", "recheck_queued", { trace_id: trace.traceId, slug: m[1], reason: "feedback", kind });
+        }
+      } catch (e) { log("warn", "recheck_queue_failed", { trace_id: trace.traceId, message: e?.message }); }
+    }
+    return json({ ok: true, queued }, 201);
   }
   m = /^\/api\/runs\/(run_[a-z0-9]{1,40})$/.exec(pathname);
-  if (method === "GET" && m) {
+  if (read && m) {
     state.route = "run_get";
     const run = await repo.getRun(m[1]);
     return run ? json(run) : problem(404, "not_found", "Run not found.");

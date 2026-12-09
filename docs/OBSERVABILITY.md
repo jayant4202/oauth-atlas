@@ -18,12 +18,16 @@ One JSON line per event. Every field passes through `redactDeep` (emails, phones
 | `request` | info / error (5xx) | trace_id, span_id, method, route, path, status, duration_ms, client_class, country, colo, error_code |
 | `run_started` | info | trace_id, run_id, kind, slug |
 | `agent_step` | info / warn | trace_id, span_id, parent_span_id, run_id, agent, phase, status, duration_ms |
-| `run_succeeded` | info | run_id, slug, tokens_in, tokens_out |
-| `run_failed` | error | run_id, code, message |
+| `run_succeeded` | info | run_id, slug, tokens_in, tokens_out (the guide also stores `meta.tokens_used`) |
+| `run_failed` | error | run_id, code (`budget_exceeded` when `RUN_TOKEN_BUDGET` is reached; refunded), message |
 | `step_persist_failed`, `request_log_failed` | warn | message |
 | `unhandled` | error | code (`storage_unavailable` → 503 with Retry-After, else `internal` → 500), message; the response carries the trace id |
 | `client_error` | warn | kind (`error`, `unhandledrejection`, `api`, `render`, `stream`), message (redacted, ≤300 chars), code, status, path, client_trace (the failed request's trace id), build |
 | `purge_done` / `purge_failed` | info / error | |
+| `freshness_done` | info | checked, changed, recovered, errors, slugs (v1.4.0) |
+| `freshness_changed` | warn | slug, changed, checks (`<check>:<before>-><after>`) |
+| `freshness_guide_failed` / `freshness_failed` / `freshness_skipped` | error / error / info | slug, message / message / reason |
+| `recheck_queued` / `recheck_queue_failed` | info / warn | trace_id, slug, reason, kind / message |
 
 Live tail: `npx wrangler tail oauth-atlas --format pretty`.
 
@@ -73,4 +77,7 @@ JOIN apps a ON a.id=g.app_id GROUP BY a.slug, f.kind ORDER BY 3 DESC;
 | `generation_runs` failed share > 20% | SQL above | Check `error_code`: `bad_output` / `truncated` usually means the token cap is too low; `no_findings` usually means bad input |
 | `daily_limit` 429s | `request_log.error_code` | Raise `RUNS_PER_DAY_GLOBAL`, or leave it if the cap is doing its job |
 | `limiter_unavailable` | logs | D1 problem. Generation fails closed until it recovers |
-| Feedback `outdated` / `wrong` | `feedback` | Re-research the guide (`force`) or update the seed and VERIFICATION.md |
+| Open re-check items | `recheck_queue` ([OPERATIONS → Re-check queue](OPERATIONS.md#re-check-queue)) | Re-research or dismiss within a week |
+| `freshness_changed` | logs | A provider changed behaviour: review the guide, re-research if the change matters |
+| `budget_exceeded` share of runs | `generation_runs.error_code` | Raise `RUN_TOKEN_BUDGET` if real runs hit it; if one query does, it may be abusive |
+| Feedback `outdated` / `wrong` | `feedback` | Already queued for re-check; read comments for detail |

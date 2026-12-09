@@ -96,4 +96,27 @@ describe("TC-MD: markdown export", () => {
     const md = toMarkdown(g);
     expect(md).toContain("> a \\| b c");
   });
+  it("TC-MD-03 escapes backslashes before other characters, so an escape can't be undone (CodeQL #1)", () => {
+    const g = clone(seeds[0][1]);
+    g.summary = "a \\| b \\\\| c";
+    const md = toMarkdown(g);
+    expect(md).toContain("> a \\\\\\| b \\\\\\\\\\| c");
+    // every | in the summary line is preceded by an odd number of backslashes (escaped), never an even number
+    const line = md.split("\n").find((l) => l.startsWith("> "));
+    for (const m of line.matchAll(/(\\*)\|/g)) expect(m[1].length % 2, line).toBe(1);
+  });
+  it("TC-MD-04 agent text can't inject links, HTML, code-fence breakouts or non-https URLs", () => {
+    const g = clone(seeds[0][1]);
+    g.summary = "<img src=x onerror=alert(1)> [click](javascript:alert(1))";
+    g.agent_assist.drafts = [{ title: "x", content: "line\n```\n# injected heading\n```" }];
+    g.sources[0].url = "https://example.com/a)b<c> d";
+    g.phases[0].steps[0].url = "javascript:alert(1)";
+    const md = toMarkdown(g);
+    expect(md).not.toMatch(/<img/);
+    expect(md).toContain("&lt;img");
+    expect(md).toContain("\\[click\\](javascript:alert(1))");
+    expect(md).not.toMatch(/(?<!\\)\]\(javascript:/); // only the escaped, inert form remains
+    expect(md).toMatch(/^````text$/m); // fence longer than the ``` inside the draft
+    expect(md).toContain("(<https://example.com/a%29b%3Cc%3E%20d>)");
+  });
 });

@@ -96,7 +96,7 @@ test.describe("guide", () => {
 });
 
 test.describe("generation (mocked API: no model calls)", () => {
-  const enabledConfig = { appName: "OAuth Atlas", generation: { enabled: true, reason: null, perVisitorPerDay: 3, turnstileSiteKey: "" }, maxQueryLength: 120, client: { errorReporting: false, timeoutMs: 15000 }, build: { version: "test", commit: "dev" } };
+  const enabledConfig = { appName: "OAuth Atlas", generation: { enabled: true, reason: null, perVisitorPerDay: 3, turnstileSiteKey: "" }, maxQueryLength: 120, client: { errorReporting: false, timeoutMs: 15000 }, build: { version: "1.4.0", commit: "dev" } };
 
   test("E2E-FT-09 live progress streams, then the published guide opens", async ({ page }) => {
     await page.route("**/api/config", (r) => r.fulfill(jsonBody(enabledConfig)));
@@ -120,7 +120,8 @@ test.describe("generation (mocked API: no model calls)", () => {
     const sse = `event: run\ndata: ${JSON.stringify({ run_id: "run_x1", trace_id: "1".repeat(32) })}\n\n` +
       `event: error\ndata: ${JSON.stringify({ code: "llm_overloaded", message: "The model provider is overloaded right now.", retryable: true, refunded: true, run_id: "run_x1" })}\n\n`;
     await page.route("**/api/generate", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: sse }));
-    await page.goto("/new?q=Acme");
+    await page.goto("/new?q=Acme"); // a link only fills in the form (v1.4.0); the visitor starts the run
+    await page.getByRole("button", { name: "Research and write the guide" }).click();
     await expect(page.locator(".run-status")).toContainText("overloaded");
     await expect(page.locator(".run-status")).toContainText("didn’t count toward your daily limit");
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

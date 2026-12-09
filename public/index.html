@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OAuth Atlas</title>
   <meta name="description" content="Agent-researched guides for creating a provider OAuth app and getting it approved: difficulty, time, gates, and evidence for every claim.">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0d1017" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1017" media="(prefers-color-scheme: dark)">
+  <script src="/theme.js"></script>
   <meta property="og:title" content="OAuth Atlas — how hard is it to ship an OAuth app?">
   <meta property="og:description" content="Difficulty, time, approval gates and evidence for setting up and getting approval for provider OAuth apps.">
   <meta property="og:type" content="website">
@@ -32,6 +33,10 @@
         <a href="/new" data-nav>Generate<span class="hide-sm"> a guide</span></a>
         <a href="/about" data-nav><span class="hide-sm">How it works</span><span class="show-sm">About</span></a>
       </nav>
+      <div class="theme">
+        <button id="theme-btn" class="theme-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" aria-label="Colour theme: Dark" title="Colour theme"></button>
+        <div id="theme-menu" class="theme-menu" role="menu" aria-label="Colour theme" hidden></div>
+      </div>
     </div>
   </header>
   <main id="view" class="wrap" tabindex="-1">
@@ -47,7 +52,7 @@
       <ul class="disclosures" aria-label="Disclosures">
         <li><strong>AI-generated content.</strong> Guides are researched and checked by AI agents, and every claim is labelled with its evidence. Confirm with the provider before you submit an app for review.</li>
         <li><strong>No affiliation.</strong> OAuth Atlas isn’t affiliated with or endorsed by any provider listed. Product names and logos are trademarks of their owners.</li>
-        <li><strong>Privacy.</strong> No accounts, cookies or ads. Requests are logged with a hashed visitor ID (never your IP address) to run and protect the service, and Cloudflare Web Analytics counts visits without cookies; your step progress stays in your browser.</li>
+        <li><strong>Privacy.</strong> No accounts, cookies or ads. Requests are logged with a hashed visitor ID (never your IP address) to run and protect the service, and Cloudflare Web Analytics counts visits without cookies; your step progress and theme choice stay in your browser.</li>
       </ul>
       <p class="footer-meta"><span>© <span id="year">2026</span> Jayant Goswami</span><a id="build" class="build" href="/about" data-nav>version</a></p>
     </div>

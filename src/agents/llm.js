@@ -46,6 +46,15 @@ export function makeClient(env, cfg) {
   return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: cfg.llmTimeoutMs, maxRetries: 2 });
 }
 
+/** Tokens a run has used so far (input incl. cache reads/writes, plus output). */
+export const usedTokens = (u) => (u?.input_tokens || 0) + (u?.output_tokens || 0);
+
+/** Stops a run that has reached its token budget (ROADMAP N3). The visitor is refunded (ourFault). */
+export function assertBudget(cfg, usage) {
+  if (!cfg.runTokenBudget || usedTokens(usage) < cfg.runTokenBudget) return;
+  throw new AgentError("budget_exceeded", "This run reached its cost limit before it finished, so we stopped it. It didn’t count toward your daily limit; try again later or try the provider’s website address.", { ourFault: true });
+}
+
 export function newUsage() {
   return { input_tokens: 0, output_tokens: 0, web_search_requests: 0, web_fetch_requests: 0, calls: 0, fallbacks: 0 };
 }
@@ -64,6 +73,7 @@ function addUsage(acc, u) {
  * `schema` → structured JSON output; `tools` → server tools. Resumes pause_turn up to the limit.
  */
 export async function runAgent(client, cfg, usage, { model, effort, system, user, tools, schema, maxTokens }) {
+  assertBudget(cfg, usage);
   const base = {
     model,
     max_tokens: maxTokens || cfg.maxOutputTokens,
@@ -79,7 +89,10 @@ export async function runAgent(client, cfg, usage, { model, effort, system, user
   let messages = [{ role: "user", content: user }];
   let response;
   for (let i = 0; i <= cfg.maxPauseContinuations; i++) {
-    const params = { ...base, messages };
+    if (i) assertBudget(cfg, usage); // between pause_turn continuations too
+    // Never ask for more output than the budget has left (floor 1024 so a call can still finish).
+    const left = cfg.runTokenBudget ? cfg.runTokenBudget - usedTokens(usage) : Infinity;
+    const params = { ...base, max_tokens: Math.max(1024, Math.min(base.max_tokens, left)), messages };
     // Long outputs: stream and collect the final message (avoids HTTP timeouts on big turns).
     try {
       const stream = cfg.useServerFallbacks ? client.beta.messages.stream(params) : client.messages.stream(params);

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, extname } from "node:path";
-import { checkLogo } from "./logo-check.mjs";
+import { checkLogo, parseLogoSources, checkLogoSources } from "./logo-check.mjs";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 const dir = fileURLToPath(new URL("../public/", import.meta.url));
@@ -29,6 +29,10 @@ for (const name of (existsSync(logoDir) ? readdirSync(logoDir) : []).sort()) {
   assets[`/logos/${name}`] = { type: TYPES[".svg"], etag, body };
   logos[name.slice(0, -4)] = `/logos/${name}?v=${etag.slice(1, 11)}`;
 }
+// Provenance (N4): every logo must be recorded in SOURCES.md with a source and an allowed licence.
+const sourcesPath = join(logoDir, "SOURCES.md");
+const provenance = checkLogoSources(Object.keys(logos), parseLogoSources(existsSync(sourcesPath) ? readFileSync(sourcesPath, "utf8") : ""));
+if (provenance.length) { console.error(provenance.map((p) => `public/logos: ${p}`).join("\n")); process.exit(1); }
 
 // Cache-busting: index.html references each asset as /name?v=<hash>, so a deploy is picked up
 // immediately even though assets are cached for an hour. (Query strings are ignored when routing.)

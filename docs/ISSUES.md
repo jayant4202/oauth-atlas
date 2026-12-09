@@ -1,41 +1,102 @@
 # Issues log
 
-| ID | Found | Severity | Status | Summary | Resolution |
-|---|---|---|---|---|---|
-| OA-1 | 2026-12-08 | High (integrity) | Fixed | The authorize probe marked Slack's OIDC endpoint "live" although it returned 404 | `classifyAuthorize`: 404/410/5xx fail, 429 inconclusive; claims reworded. TC-PR-04 |
-| OA-2 | 2026-12-08 | Medium (integrity) | Fixed | "Invalid client" detection was triggered by our own echoed `client_id` | Strip `client_id=` before matching. TC-PR-04 |
-| OA-3 | 2026-12-08 | Medium (security) | Fixed | `parseAppQuery` accepted `http://localhost:8787` and `169.254.169.254` as names | IP-literal and non-public-scheme rejection. TC-IN-02 |
-| OA-4 | 2026-12-08 | Low | Fixed | `problem()` dropped the `retry-after` header | Added a headers parameter |
-| OA-5 | 2026-12-08 | High (availability) | Fixed | Blank UI: syntax error in `app.js`, then the broken file was cached for 1 h | Fixed the paren; hashed asset URLs; TC-UI-01/02 |
-| OA-6 | 2026-12-08 | High (content) | Fixed | Requirements, scopes, nuances and blockers sections silently missing from guide pages | `show()` flattens nested arrays; `h()` flattens fully |
-| OA-7 | 2026-12-08 | Medium (content) | Fixed | Two timeline claims were wrong against their sources (Google, Zoom); one claim about a date now past (Salesforce) | Seeds corrected. See VERIFICATION §2 |
-| OA-8 | 2026-12-08 | Low (UX) | Fixed | Wait label rendered as "<1–13 weeks" | Shows "3 days – 13 weeks" |
-| OA-9 | 2026-12-08 | Medium (UX) | Fixed | Nav label rendered "Generatea guide" (leading space dropped inside a flex item) | `inline-block` nav links |
-| OA-10 | 2026-12-08 | Medium (UX) | Fixed | Run error line printed "null" and a raw URL (`replaceChildren` doesn't skip nulls or flatten arrays) | Built through `h()` |
-| OA-11 | 2026-12-08 | Low (copy) | Fixed | "0 days – 9 weeks", "No wait wait" | "Up to 9 weeks", "No approval wait" |
-| OA-12 | 2026-12-08 | High (errors / fairness) | Fixed | Provider errors (bad key, overload) surfaced as a generic "internal" error and still used up the visitor's daily run | `classifyLlmError` + `releaseRun`. TC-ERR-01/02, TC-RL-02 |
-| OA-13 | 2026-12-08 | Medium (ops) | Open | An `ANTHROPIC_API_KEY` secret exists in production that the owner did not intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded) | Owner to delete or replace the secret |
-| OA-15 | 2026-12-08 | Medium (UX, found by E2E) | Fixed | In-page links ("See every claim", evidence badges) had no `href`: `safeHref` rejected `#fragment` links, so they weren't clickable or focusable | `safeHref` allows `#[A-Za-z0-9_-]`. TC-UI-07, E2E-FT-06 |
-| OA-16 | 2026-12-08 | Low (a11y, found by axe) | Fixed | Evidence links inside `<summary>` (nested interactive controls) | Links moved into the expanded body. E2E-A11Y-01 |
-| OA-17 | 2026-12-08 | Medium (correctness) | Fixed | A slow page load could overwrite the page the visitor had since moved to | Render tokens: each view gets a scoped `show()`. TC-UI-05, E2E-RS-07 |
-| OA-18 | 2026-12-08 | Low (offline) | Fixed | Opening a never-visited page offline returned raw JSON from the service worker | Offline HTML fallback for navigations. TC-SEC-03 |
-| OA-19 | 2026-12-08 | Medium (UX) | Fixed | A hung API request took ~47 s (3 × 15 s timeouts) to show an error | A timeout retries once; "connection seems slow" hint after 6 s; timeout configurable. E2E-RS-04 |
-| OA-20 | 2026-12-08 | Medium (errors) | Fixed | A database outage surfaced as a generic 500 | 503 `storage_unavailable` + `Retry-After: 5`; the shell still loads. TC-ERR-07/08 |
-| OA-21 | 2026-12-08 | Low (CI) | Fixed | GitHub Desktop commits are unsigned; the repo ruleset required signed commits, which blocked merging PR #4 | Owner turned off *Require signed commits* (portfolio parity) before merging v1.2.0 |
-| OA-22 | 2026-12-08 | Low (ops) | Open | Cloudflare Workers Builds preview for non-production branches runs `npx wrangler preview`, which needs preview-only config, so the PR check fails | Owner to set the non-production deploy command to `npx wrangler versions upload` (ROADMAP N5) |
-| OA-23 | 2026-12-08 | Low (repo hygiene) | Fixed in v1.3.0 | Generated Lighthouse and Playwright reports (`.lighthouseci/`, `test-results/`, ~71k lines) were committed in the first v1.2.0 commit | Untracked in v1.3.0 (the v1.2.0 untracking was lost in the squash merge); both folders are in `.gitignore` |
-| OA-24 | 2026-12-08 | Medium (UX, user report) | Fixed in v1.3.0 | Long provider names wrapped to 4 lines and pushed the card facts out of line; a summary cut off after 3 lines could not be read from the card | Fixed-height card regions (title ≤ 2 lines) and a *See more* dialog with the full card. TC-UI-08, E2E-FT-12/13 |
-| OA-26 | 2026-12-09 | Low (console noise) | Accepted | On the custom domain, Cloudflare's Bot Fight Mode injects an inline bot-detection script whose content changes per request; the strict CSP blocks it and the browser logs a CSP error. No visible effect | Can't be allowed by hash; allowing `unsafe-inline` would weaken the CSP for everyone. The live suite tolerates exactly this message (with an annotation). Same on the portfolio (OPS-008) |
-| OA-27 | 2026-12-09 | Low (analytics, console) | Fixed in v1.3.1 | Cloudflare Web Analytics beacon, injected at the edge, was blocked by the CSP on every page (console error; no visits counted) | `WEB_ANALYTICS` allows exactly the beacon's script and connect hosts. TC-SEC-06, LIVE-PG-01 |
-| OA-25 | 2026-12-08 | Low (ops) | Open | The production Workers Builds deploy command is `npx wrangler deploy`, so D1 migrations aren't applied on deploy (none pending in v1.2/v1.3) | Owner to switch to `npm run deploy:ci` and give the build token D1 Edit before the next schema change (ROADMAP N6) |
-| OA-14 | 2026-12-08 | Low (CI) | Fixed | First automated deploy succeeded, but the smoke test failed with 403: the zone's bot protection blocks GitHub runner IPs on the custom domain | Smoke test runs against workers.dev (configurable `SMOKE_BASE_URL`); custom-domain check downgraded to a warning |
+_Last updated: 2026-12-10 (v1.4.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
-## Known limitations (open)
-
-| ID | Summary | Plan |
+| Section | What's in it | Count |
 |---|---|---|
-| OA-L1 | A run is tied to the open connection; closing the tab may stop it (it is marked `abandoned` by cron) | Queue- or Workflow-based runner (ROADMAP) |
-| OA-L2 | No per-run dollar ceiling, only run-count caps | Token-budget guard using `usage` between stages |
-| OA-L3 | Slack OIDC authorize can't be verified with an unauthenticated probe | Accept, or add a browser-based probe |
-| DEP-001 | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors | Accepted (same as portfolio DEP-002); revisit when `@lhci/cli` updates |
-| OA-L4 | Policy claims can only be `sourced`, never `tested` | By design; human spot-checks each release |
+| [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 4 |
+| [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](ROADMAP.md) or watched | 5 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 40 |
+
+Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
+
+---
+
+## 1. Open
+
+| ID | Found | Severity | Summary | Owner | Next step |
+|---|---|---|---|---|---|
+| OA-25 | 2026-12-08 | **Medium (ops), release-relevant for v1.4.0** | The production Workers Builds deploy command is `npx wrangler deploy`, so D1 migrations aren't applied on deploy. v1.4.0 adds migration `0002`. The code is safe without it (TC-MIG-01: library, guides, feedback and publishing work; the freshness job and re-check queue stay off until it runs), but N1/N2 do nothing until it's applied | Owner | Before or right after pushing v1.4.0: run `npm run db:migrate:remote` once. For future releases, set the deploy command to `npm run deploy:ci` and give the build token *D1 Edit* (ROADMAP N6) |
+| OA-13 | 2026-12-08 | Medium (ops) | An `ANTHROPIC_API_KEY` secret exists in production that the owner didn't intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded; no spend) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
+| OA-22 | 2026-12-08 | Low (ops) | Cloudflare Workers Builds preview for non-production branches runs `npx wrangler preview`, which needs preview-only config, so the PR check fails | Owner | Set the non-production deploy command to `npx wrangler versions upload` (ROADMAP N5) |
+| OA-40 | 2026-12-10 | Low (CI) | The CodeQL alert for OA-28 stays "open" on GitHub until code scanning re-runs on the default branch with the fix | Owner (push) | Closes automatically after the v1.4.0 push; confirm at Security → Code scanning |
+
+## 2. Planned fixes
+
+Known limitations and accepted risks. They are not bugs in the shipped behaviour, but each has a plan.
+
+| ID | Kind | Summary | Plan | Target |
+|---|---|---|---|---|
+| OA-L1 | Limitation | A run is tied to the open connection; closing the tab may stop it (marked `abandoned` by the cron after an hour) | Durable runs on Cloudflare Workflows or Queues (ROADMAP X1) | v1.5 |
+| OA-26 | Accepted risk (console noise) | On the custom domain, Cloudflare's Bot Fight Mode injects an inline script whose content changes per request; the strict CSP blocks it and the browser logs a CSP error. No visible effect. Can't be allowed by hash; `unsafe-inline` would weaken the CSP for everyone. The live suite tolerates exactly this message | Revisit when Bot Fight Mode is replaced by Turnstile + rate limits (ROADMAP X5). Same as portfolio OPS-008 | Watch |
+| OA-L3 | Limitation | Slack's OIDC authorize endpoint can't be verified with an unauthenticated probe | Accept; revisit with a browser-based probe | Later |
+| OA-L4 | By design | Policy claims can only be `sourced`, never `tested` (a probe proves endpoints, not policy) | Human spot-check each release ([VERIFICATION.md](VERIFICATION.md)) | Ongoing |
+| DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
+
+## 3. Fixed
+
+### Fixed in v1.4.0 (2026-12-10)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-28 | 2026-12-09 | Medium (security) | **CodeQL alert #1, `js/incomplete-sanitization` (CWE-116)**: the Markdown export escaped `\|` but not the backslash, so agent text ending in `\` could undo the escape and break the table; links and code fences weren't escaped at all | Context-aware escaping: backslash first, then `\| [ ] \` * _ < >`; backtick fences longer than any run inside; https-only, percent-encoded link destinations | TC-MD-03, TC-MD-04 |
+| OA-29 | 2026-12-10 | Medium (security / cost) | Opening `/new?q=…` started a paid run straight away, so a pasted or cross-site link could use a visitor's daily run and the site's model budget | A link only fills in the form; runs start from a click, or from the search box / Generate buttons inside the app (history state, cleared on reload) | E2E-GN-01 |
+| OA-L2 | 2026-12-08 | Medium (cost) | No per-run cost ceiling, only run-count caps | `RUN_TOKEN_BUDGET` (ROADMAP N3): checked before every model call; output capped at what's left; refund on `budget_exceeded` | TC-BUD-01..03 |
+| OA-30 | 2026-12-10 | Medium (UX, user report) | Content sat flush under the header and against the footer: `.wrap` (a class) overrode `main`'s top and bottom padding | `main.wrap` padding on a single spacing scale | E2E-LY-01 |
+| OA-31 | 2026-12-10 | Low (API) | `HEAD` on API reads answered 405 although `Allow` listed it | HEAD handled like GET on every read | TC-FIX-01 |
+| OA-32 | 2026-12-10 | **High (data loss)** | Re-running the seed deleted and re-inserted each curated version 1, which cascaded and deleted its feedback; it also re-published v1 over a newer generated version | Seed is an upsert; v1 stays superseded when a newer version is published | TC-FIX-02 |
+| OA-33 | 2026-12-10 | Medium (content) | A withdrawn guide version could still be served by asking for its version number | Withdrawn versions are never served or listed | TC-FIX-03 |
+| OA-34 | 2026-12-10 | Medium (availability) | A probe's timeout stopped before the body was read, so a server that trickles bytes could hold the run open | Timeout covers headers and body; redirect bodies are cancelled | TC-FIX-04 |
+| OA-35 | 2026-12-10 | Low (UX) | A malformed anchor (e.g. `/g/github#%E0`) or in-app path threw in the router, showed the error view and was reported as a client error | Safe decoding; the page renders normally | — (code review, checked by hand) |
+| OA-36 | 2026-12-10 | Low (UX) | "Longest approval wait" showed "≤ 1 day" for an empty library | `Math.max(0, …)` | — (code review) |
+| OA-37 | 2026-12-10 | Low (hygiene) | `replace("_", " ")` replaced only the first underscore in labels. No current label has two, so nothing was visible; same bug class as OA-28 | Global replace everywhere | — (code review) |
+| OA-38 | 2026-12-10 | Low (robustness) | A Checker reply without `issues` could crash the revision loop | Defaults to an empty list | — (code review) |
+| OA-39 | 2026-12-10 | Low (UX) | After feedback queued a re-check, the guide could show a copy from the 60-second HTTP cache without the notice | The guide re-renders with a fresh request | E2E-RC-01 (manual check recorded in TESTING) |
+| OA-42 | 2026-12-10 | Low (a11y) | Opening the theme menu (or a dialog) while a page was loading lost keyboard focus when the load finished: the router always moved focus to the content. Found by E2E-TH-04 under parallel load | The router leaves focus alone when it is inside the theme menu or a dialog | E2E-TH-04 (loads slowly on purpose; fails without the fix) |
+| OA-41 | 2026-12-10 | Low (test) | End-to-end runs reused the local database from earlier runs, so leftovers could change results | `npm run dev:e2e` starts from an empty database | full E2E run |
+
+### Fixed in v1.3.1 (2026-12-09)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-27 | 2026-12-09 | Low (analytics, console) | Cloudflare Web Analytics beacon, injected at the edge, was blocked by the CSP on every page | `WEB_ANALYTICS` allows exactly the beacon's script and connect hosts | TC-SEC-06, LIVE-PG-01 |
+
+### Fixed in v1.3.0 (2026-12-08)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-23 | 2026-12-08 | Low (repo hygiene) | Generated Lighthouse and Playwright reports (~71k lines) were committed in the first v1.2.0 commit | Untracked; both folders in `.gitignore` | release check |
+| OA-24 | 2026-12-08 | Medium (UX, user report) | Long provider names wrapped to 4 lines and pushed card facts out of line; a cut-off summary couldn't be read | Fixed-height card regions and a *See more* dialog | TC-UI-08, E2E-FT-12/13 |
+
+### Fixed in v1.2.0 and earlier (2026-12-08)
+
+| ID | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|
+| OA-1 | High (integrity) | The authorize probe marked Slack's OIDC endpoint "live" although it returned 404 | `classifyAuthorize`: 404/410/5xx fail, 429 inconclusive | TC-PR-04 |
+| OA-2 | Medium (integrity) | "Invalid client" detection was triggered by our own echoed `client_id` | Strip `client_id=` before matching | TC-PR-04 |
+| OA-3 | Medium (security) | `parseAppQuery` accepted `http://localhost:8787` and `169.254.169.254` as names | IP-literal and non-public-scheme rejection | TC-IN-02 |
+| OA-4 | Low | `problem()` dropped the `retry-after` header | Headers parameter | TC-ERR-07 |
+| OA-5 | High (availability) | Blank UI: syntax error in `app.js`, then the broken file was cached for 1 h | Fixed; hashed asset URLs | TC-UI-01/02 |
+| OA-6 | High (content) | Requirements, scopes, nuances and blockers sections silently missing from guide pages | `show()` and `h()` flatten nested arrays | E2E-FT-05 |
+| OA-7 | Medium (content) | Two timeline claims wrong against their sources (Google, Zoom); one about a date now past (Salesforce) | Seeds corrected ([VERIFICATION §2](VERIFICATION.md)) | spot-check |
+| OA-8 | Low (UX) | Wait label rendered as "<1–13 weeks" | "3 days – 13 weeks" | — |
+| OA-9 | Medium (UX) | Nav label rendered "Generatea guide" | `inline-block` nav links | — |
+| OA-10 | Medium (UX) | Run error line printed "null" and a raw URL | Built through `h()` | E2E-FT-10 |
+| OA-11 | Low (copy) | "0 days – 9 weeks", "No wait wait" | "Up to 9 weeks", "No approval wait" | — |
+| OA-12 | High (errors / fairness) | Provider errors surfaced as "internal" and still used up the visitor's daily run | `classifyLlmError` + `releaseRun` | TC-ERR-01/02, TC-RL-02 |
+| OA-14 | Low (CI) | Smoke test failed with 403: the zone's bot protection blocks GitHub runner IPs on the custom domain | Smoke runs against workers.dev (`SMOKE_BASE_URL`) | smoke |
+| OA-15 | Medium (UX) | In-page links had no `href` (`safeHref` rejected `#fragment`) | `safeHref` allows `#[A-Za-z0-9_-]` | TC-UI-07, E2E-FT-06 |
+| OA-16 | Low (a11y) | Evidence links inside `<summary>` (nested interactive controls) | Links moved into the expanded body | E2E-A11Y-01 |
+| OA-17 | Medium (correctness) | A slow page load could overwrite the page the visitor had since moved to | Render tokens; scoped `show()` | TC-UI-05, E2E-RS-07 |
+| OA-18 | Low (offline) | Opening a never-visited page offline returned raw JSON from the service worker | Offline HTML fallback | TC-SEC-03 |
+| OA-19 | Medium (UX) | A hung API request took ~47 s to show an error | One retry on timeout; slow-connection hint after 6 s | E2E-RS-04 |
+| OA-20 | Medium (errors) | A database outage surfaced as a generic 500 | 503 `storage_unavailable` + `Retry-After: 5` | TC-ERR-07/08 |
+| OA-21 | Low (CI) | The ruleset required signed commits, which GitHub Desktop doesn't make | Owner turned off *Require signed commits* | — |
+
+---
+
+## How to log an issue
+
+1. Take the next free ID (`OA-<n>`; limitations `OA-L<n>`; dependency advisories `DEP-<n>`). The next free IDs are **OA-43** and **OA-L5**.
+2. Add it to **Open** with severity, owner and next step. If it's a limitation or an accepted risk, put it in **Planned fixes** with a target instead.
+3. When it's fixed, move the row to the release's **Fixed** table with the test that guards it, and mention the ID in CHANGELOG and VERSION-HISTORY.

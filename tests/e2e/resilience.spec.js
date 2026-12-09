@@ -3,7 +3,7 @@
 import { test, expect } from "@playwright/test";
 import { watch, jsonBody } from "./helpers.js";
 
-const FAST_CONFIG = { appName: "OAuth Atlas", generation: { enabled: true, reason: null, perVisitorPerDay: 3, turnstileSiteKey: "" }, maxQueryLength: 120, client: { errorReporting: true, timeoutMs: 3000 }, build: { version: "test", commit: "dev" } };
+const FAST_CONFIG = { appName: "OAuth Atlas", generation: { enabled: true, reason: null, perVisitorPerDay: 3, turnstileSiteKey: "" }, maxQueryLength: 120, client: { errorReporting: true, timeoutMs: 3000 }, build: { version: "1.4.0", commit: "dev" } };
 // Errors these tests provoke on purpose show up as "Failed to load resource" console lines.
 const EXPECTED = [/Failed to load resource/, /net::ERR_FAILED|NetworkError|Load failed|ERR_INTERNET_DISCONNECTED/, /api\/(guides|generate|config|client-error)/];
 
@@ -100,6 +100,7 @@ test("E2E-RS-10 generation: a 429 daily limit is explained without a retry loop"
   await page.route("**/api/config", (r) => r.fulfill(jsonBody(FAST_CONFIG)));
   await page.route("**/api/generate", (r) => r.fulfill(jsonBody({ error: { code: "visitor_daily_limit", message: "You’ve used today’s 3 guides." } }, 429)));
   await page.goto("/new?q=Acme");
+  await page.getByRole("button", { name: "Research and write the guide" }).click();
   await expect(page.locator(".run-status")).toContainText("today’s 3 guides");
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });

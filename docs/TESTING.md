@@ -94,6 +94,8 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-SCH-08 | Schema | Evidence summary counts add up | schema |
 | TC-MD-01 | Export | Markdown export has the decision table, checklist, evidence and status key for every seed | schema |
 | TC-MD-02 | Export / security | Pipes and newlines from agent text are escaped in Markdown tables | schema |
+| TC-MD-03 | Export / security | Backslashes are escaped before other characters, so an escape can't be undone (CodeQL alert #1, OA-28) | schema |
+| TC-MD-04 | Export / security | Agent text can't inject links, HTML, code-fence breakouts or non-https URLs | schema |
 | TC-IN-01 | Input | Names and URLs are accepted and slugified | security |
 | TC-IN-02 | Input / security | Empty, oversized, markup, localhost, IP-literal and non-string input is rejected | security |
 | TC-IN-03 | SSRF | The outbound guard blocks http, private IPs, internal TLDs, credentials, odd ports and non-https schemes | security |
@@ -161,6 +163,24 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-DB-02 | DB / privacy | Runs and steps persist; stored query and error text is redacted | worker |
 | TC-DB-03 | DB | CHECK and FK constraints reject invalid rows | worker |
 | TC-DB-04 | DB / retention | Purge removes expired counters and old logs | worker |
+| TC-FR-01 | Freshness (N1) | A live check moving pass → fail flags the guide; the guide API and library show it | v140 |
+| TC-FR-02 | Freshness | Moves to or from inconclusive are not changes; a recovered guide's item closes | v140 |
+| TC-FR-03 | Freshness | Only due guides are checked, a few per run, oldest first | v140 |
+| TC-FR-04 | Freshness / SSRF | Probes per guide are capped; unsafe stored targets are never fetched | v140 |
+| TC-FR-05 | Freshness / cron | The cron runs the purge then the job; `FRESHNESS_ENABLED=false` skips it | v140 |
+| TC-FB-01 | Feedback queue (N2) | "wrong"/"outdated" queue the guide (threshold 1); "helpful" doesn't | v140 |
+| TC-FB-02 | Feedback queue | A higher threshold needs that many distinct visitors | v140 |
+| TC-FB-03 | Feedback queue | Publishing a new version resolves open items and clears the notice | v140 |
+| TC-BUD-01 | Cost (N3) | The run stops before the next model call once the budget is used; refunded | v140 |
+| TC-BUD-02 | Cost | Never requests more output than the budget has left (floor 1024) | v140 |
+| TC-BUD-03 | Cost / config | The budget is clamped and can't be switched off by a bad value | v140 |
+| TC-FIX-01 | API | HEAD works on every read that advertises it (OA-31) | v140 |
+| TC-FIX-02 | Data | Re-seeding keeps feedback and queue items and never unpublishes a newer version (OA-32) | v140 |
+| TC-FIX-03 | Content | A withdrawn version is never served (OA-33) | v140 |
+| TC-FIX-04 | Prober | The timeout covers a trickling body (OA-34) | v140 |
+| TC-LOGO-06 | Logos (N4) | Every logo has a SOURCES row with an allowed licence; every row has a file | v140 |
+| TC-LOGO-07 | Logos | `logo:add` refuses unsafe files and unclear licences without writing anything | v140 |
+| TC-MIG-01 | Deploy order | Pages, feedback and publishing work if migration 0002 hasn't run (OA-25) | v140 |
 | TC-SEC-06 | Security / CSP | The CSP allows Cloudflare's Web Analytics beacon (one script host, one connect host) only when `WEB_ANALYTICS` is on, never with `unsafe-inline`/`unsafe-eval` | release |
 
 ### End-to-end (Playwright, `tests/e2e/`, 5 browser projects)
@@ -181,6 +201,15 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-FT-13 | *See more* opens the whole card (nothing cut off, axe-clean); Esc, Close and the backdrop close it with focus restored; *View guide* inside it navigates |
 | E2E-FT-14 | A logo that fails to load falls back to the monogram |
 | E2E-FT-15 | The footer shows only the disclosures and the version, which opens the release notes in a new tab safely |
+| E2E-TH-01 | Dark is the default whatever the OS prefers, with no console errors |
+| E2E-TH-02 | Choosing Light applies at once, persists across reload, and is applied before the app script runs (no flash) |
+| E2E-TH-03 | System follows the OS, including a live change; `theme-color` follows |
+| E2E-TH-04 | Theme menu by keyboard: arrows move, Esc closes without changing and returns focus, End + Enter picks System (Chromium, Firefox) |
+| E2E-A11Y-02 | No serious/critical axe violations on `/`, a guide and `/new` in the light theme |
+| E2E-GN-01 | A pasted `/new?q=` link fills the form but never starts a run (also after reload); the search box does (OA-29) |
+| E2E-RC-01 | A guide with an open re-check shows the notice with both reasons; only its library card is tagged |
+| E2E-LY-01 | Main content has ≥ 24 px under the header and ≥ 48 px above the footer (OA-30) |
+| E2E-FT-16 | Footer version is semver only; the build is in the tooltip |
 | E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, background); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
 
 ### Post-deploy live suite (Playwright, `tests/live/`, 6 profiles + slow network)
@@ -216,6 +245,23 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v1.4.0 (2026-12-10)
+
+**Scope:** freshness job (N1), feedback → re-check queue (N2), per-run token budget (N3), logo promotion and licence check (N4), Dark / Light / System themes, spacing fix, semver-only footer, CodeQL alert #1 (OA-28), `/new?q=` links no longer start runs (OA-29), and the code-review fixes OA-30…OA-42. Migration `0002`.
+**Environment:** macOS (darwin arm64), Node 26.14.0, vitest 5.1.2, Playwright 1.65.2, wrangler 4.171.1, Lighthouse CI 0.16.1. The end-to-end server now starts from an empty local database every run (OA-41).
+
+| Layer | Result |
+|---|---|
+| Unit + regression (Vitest) | **98 / 98 passed**: the 78 v1.3.1 tests + TC-MD-03/04, TC-FR-01..05, TC-FB-01..03, TC-BUD-01..03, TC-FIX-01..04, TC-LOGO-06/07, TC-MIG-01 |
+| End-to-end (Playwright, 5 projects) | **246 passed, 44 skipped, 0 failed** (290 runs). New: E2E-TH-01..04, E2E-A11Y-02 (×3 pages), E2E-GN-01, E2E-RC-01, E2E-LY-01, E2E-FT-16. Updated: E2E-FT-10 and E2E-RS-10 now click *Research and write the guide*, because links no longer auto-start. New skips: TH-04 on WebKit and mobile (keyboard flow), A11Y-02 on mobile (desktop engines cover axe) |
+| Accessibility | 0 serious/critical axe violations in the dark theme (E2E-A11Y-01, all pages) and the light theme (E2E-A11Y-02) |
+| Security | CodeQL alert #1 fixed (TC-MD-03/04); link auto-start removed (E2E-GN-01); probe body timeout (TC-FIX-04); feedback-spam bound (TC-FB-02); security unit and E2E suites pass; `npm audit --omit=dev`: 0. gitleaks, Semgrep and CodeQL run in CI and GitHub |
+| Lighthouse (desktop) | `/`, `/g/google-gmail`, `/new`, `/about`: **100** in every category; LCP 0.4 s, CLS 0 (with the extra `/theme.js` request) |
+| Manual (browser preview) | Dark by default; theme menu, persistence across reload and `theme-color` update; footer `v1.4.0`; feedback "wrong" → toast "queued for a re-check" → notice on the guide (TC-M-01); `/g/github#%E0` renders without an error (OA-35) |
+| Not run | TC-M-05 live generation (needs spend approval), so N3 is proven only with a scripted model; the freshness job against real providers runs first in production's cron; post-deploy smoke and live suite (after your push) |
+
+Defects found this cycle: OA-28 (CodeQL), OA-29…OA-39 (code review), OA-41 (test hermeticity), OA-42 (focus lost from the theme menu, found by the full parallel E2E run and fixed with a regression test that fails without the fix). Details in [ISSUES.md](ISSUES.md#fixed-in-v140-2026-12-10).
 
 ### v1.3.1 (2026-12-09)
 

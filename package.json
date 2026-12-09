@@ -1,6 +1,6 @@
 {
   "name": "oauth-atlas",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "description": "Agent-researched, evidence-labelled guides for creating and getting approval for provider OAuth apps.",
   "type": "module",
@@ -11,7 +11,7 @@
   "scripts": {
     "build": "node scripts/build-assets.mjs && node scripts/build-seed.mjs",
     "dev": "npm run build && wrangler dev",
-    "dev:e2e": "npm run build && wrangler d1 migrations apply oauth-atlas --local --persist-to .wrangler/e2e && wrangler d1 execute oauth-atlas --local --persist-to .wrangler/e2e --file seed/seed.sql && wrangler dev --port 8799 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var GENERATION_ENABLED:false --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000",
+    "dev:e2e": "node -e \"require('fs').rmSync('.wrangler/e2e',{recursive:true,force:true})\" && npm run build && wrangler d1 migrations apply oauth-atlas --local --persist-to .wrangler/e2e && wrangler d1 execute oauth-atlas --local --persist-to .wrangler/e2e --file seed/seed.sql && wrangler dev --port 8799 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var GENERATION_ENABLED:false --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000",
     "test": "npm run test:unit",
     "test:unit": "npm run build && vitest run",
     "test:e2e": "playwright test",
@@ -22,6 +22,7 @@
     "check": "npm run audit:prod && npm run test:all",
     "smoke": "bash scripts/smoke.sh https://oauth-atlas.jayantg341.workers.dev",
     "probe:seed": "node scripts/probe-seed.mjs",
+    "logo:add": "node scripts/add-logo.mjs",
     "db:migrate:local": "wrangler d1 migrations apply oauth-atlas --local",
     "db:migrate:remote": "wrangler d1 migrations apply oauth-atlas --remote",
     "db:seed:local": "wrangler d1 execute oauth-atlas --local --file seed/seed.sql",

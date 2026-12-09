@@ -12,7 +12,7 @@
 // The orchestrator owns control flow, budgets and persistence; agents never call each other.
 // `emit(event)` streams progress to the browser; `steps` persists the same events (run_steps table).
 
-import { runAgent, makeClient, newUsage, retrievedUrls, AgentError, classifyLlmError } from "./llm.js";
+import { runAgent, makeClient, newUsage, retrievedUrls, AgentError, classifyLlmError, usedTokens } from "./llm.js";
 import { runProbes } from "./prober.js";
 import {
   PROMPT_VERSION, RESEARCHER_SYSTEM, WRITER_SYSTEM, CHECKER_SYSTEM, researcherUser, writerUser, checkerUser,
@@ -227,7 +227,7 @@ export async function runPipeline(input, deps) {
       return { value: { ...v, applied }, summary: `Verdict: ${v.verdict}. ${majors.length} blocking/major and ${(v.issues || []).length - majors.length} minor issues; ${applied.length} claims downgraded`, detail: { verdict: v.verdict, issues: v.issues } };
     });
     if (review.verdict === "pass") break;
-    checkerIssues = review.issues.filter((i) => i.severity !== "minor");
+    checkerIssues = (review.issues || []).filter((i) => i.severity !== "minor");
     if (round === cfg.checkerMaxRevisions) {
       await emit({ agent: "orchestrator", phase: "check", status: "done", message: "Revision budget used; publishing with the Checker's open issues shown on the guide." });
     }
@@ -256,6 +256,7 @@ export async function runPipeline(input, deps) {
       prompt_version: PROMPT_VERSION,
       models: cfg.models,
       tested_by: "agents",
+      tokens_used: usedTokens(usage),
     },
   };
   return { guide: finalGuide, slug, usage };

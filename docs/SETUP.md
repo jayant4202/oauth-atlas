@@ -88,6 +88,12 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 | `CLIENT_TIMEOUT_MS` | 15000 | 3000–60000 | Browser request timeout (GETs retry; a hung request retries once) |
 | `PROVIDER_LOGOS` | true | | Show bundled provider logos (`public/logos/<slug>.svg`); off → monograms |
 | `WEB_ANALYTICS` | false (production: true) | | Allow Cloudflare's cookieless Web Analytics beacon in the CSP (`static.cloudflareinsights.com` script, `cloudflareinsights.com` connect). Turn on only if the zone injects the beacon |
+| `RUN_TOKEN_BUDGET` | 500000 | 20000–5000000 | Input + output tokens one run may use across all agents. Checked before every model call; a run that reaches it stops with `budget_exceeded` and is refunded |
+| `FRESHNESS_ENABLED` | true | | Daily freshness job (re-runs stored live checks; no model calls) |
+| `FRESHNESS_INTERVAL_DAYS` | 7 | 1–90 | Re-check a guide when its last check is older than this |
+| `FRESHNESS_GUIDES_PER_RUN` | 3 | 1–25 | Guides checked per daily cron run |
+| `FRESHNESS_PROBES_PER_GUIDE` | 8 | 1–20 | Live checks re-run per guide |
+| `FEEDBACK_RECHECK_THRESHOLD` | 1 | 1–100 | Distinct visitors reporting "wrong"/"outdated" on one version before it is queued for re-check |
 | `RELEASE_NOTES_URL` | GitHub `docs/VERSION-HISTORY.md` | https only | Where the footer version links |
 
 **Secrets** (never vars): `ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`, `TURNSTILE_SECRET`.
@@ -97,5 +103,5 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 1. Edit or add `seed/guides/<slug>.json`. The format matches what the Writer produces, plus `_probe` targets and `meta`.
 2. `npm run probe:seed` runs live probes and sets `tested` only where a probe passed.
 3. `npm test`: TC-SCH-01 validates every seed with the production validator.
-4. `npm run db:seed:remote`. The seed is idempotent: it rewrites curated version 1 of each app and makes it the published version (any generated version for that app becomes `superseded`).
+4. `npm run db:seed:remote`. The seed is an idempotent upsert: it updates curated version 1 of each app, keeps its feedback, freshness history and re-check items, and leaves a newer published (generated) version in place.
 5. Record what changed in `CHANGELOG.md` and `docs/VERIFICATION.md`.

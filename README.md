@@ -9,6 +9,7 @@ Before your users can connect an app to your product or agent, you need an OAuth
 - **A step-by-step path**, with each step marked as something **an agent can do** or something **you** must do (accounts, legal, payment, video, submitting).
 - **Requirements, scope tiers, nuances and blockers**, plus ready-to-use drafts such as scope justifications.
 - **Evidence on every claim**: `tested` (a live probe passed), `sourced` (a retrieved page says so) or `uncertain`.
+- **Kept fresh**: a daily job re-runs each guide's live checks every 7 days, and reader reports of "wrong" or "outdated" put a **Needs re-check** notice on the guide until it is re-researched.
 
 Type any app name or website and a multi-agent pipeline researches the provider, probes its OAuth endpoints, writes the guide, checks it, and publishes a shareable page. You watch each step as it happens.
 
@@ -75,7 +76,8 @@ More in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Generated guides are only as good as public docs.** Partner programmes such as LinkedIn's are discretionary and barely documented, so those guides will be mostly `uncertain`, which is correct.
 - **No authenticated setup.** The agents never create apps or submit reviews, so steps behind a login aren't verified end to end.
 - **A run takes about 2–4 minutes and is tied to the open connection.** Brief network drops are handled: the page polls the run's status. But if the tab is closed for more than about 30 seconds, the run may stop and is marked `abandoned`; the run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/ROADMAP.md).
-- **Cost and abuse caps are coarse.** There are daily per-visitor and global run caps, not a per-run dollar ceiling. This deployment allows 1 run per visitor per day and 10 for the whole site, to keep API spend low (roughly $1–3 per run).
+- **Costs are capped, not yet measured live.** Daily per-visitor and global run caps (this deployment: 1 per visitor, 10 for the whole site) plus a per-run token ceiling (`RUN_TOKEN_BUDGET`, 500k tokens). A run is expected to cost roughly $1–3, but no live run has been measured in production yet.
+- **Freshness covers endpoints, not policy.** The re-check job notices when an endpoint or link starts behaving differently; a changed review policy is only caught by reader reports and the release spot-check.
 - **English only.** Provider-specific edge cases (regional clouds, government tenants) are out of scope.
 
 ## Devices, browsers and slow connections
@@ -86,7 +88,7 @@ More in [docs/DECISIONS.md](docs/DECISIONS.md).
 - **Errors:** timeouts, no response, dropped connections, rate limits, Cloudflare error pages and database outages each get a clear message, a *Try again* button and a reference id; failures are reported (PII-redacted) to the Worker's logs.
 - **Cards:** every provider card has the same layout and the provider's logo; anything cut off opens in full with *See more*.
 - **Speed:** Lighthouse 100 for performance, accessibility, best practices and SEO on every page; about 40 KB per page; guides prefetch on hover.
-- **Accessibility:** WCAG 2.1 AA checked with axe on every release; skip link, landmarks, visible focus, `prefers-reduced-motion`, `forced-colors` (Windows high contrast), and light and dark themes.
+- **Accessibility:** WCAG 2.1 AA checked with axe on every release; skip link, landmarks, visible focus, `prefers-reduced-motion`, `forced-colors` (Windows high contrast). **Themes:** Dark (default), Light or System, chosen from the header and remembered on the device; axe runs in both.
 
 ## Deployment
 
@@ -100,9 +102,9 @@ public/            UI (vanilla JS, no framework); inlined at build time
 public/logos/      provider logos (SVG, validated at build; provenance in SOURCES.md)
 migrations/        D1 schema (numbered, additive)
 seed/guides/       curated guides (JSON) → seed/seed.sql
-scripts/           build-assets, build-seed (validates), probe-seed (live probes), smoke.sh (production checks)
+scripts/           build-assets, build-seed (validates), probe-seed (live probes), add-logo (logo:add), smoke.sh (production checks)
 tests/             vitest suites (TC-* ids map to docs/TESTING.md → Part 2)
-tests/e2e/         Playwright: pages, features, resilience, security (E2E-* ids)
+tests/e2e/         Playwright: pages, features, resilience, security, v1.4.0 themes/re-check (E2E-* ids)
 .githooks/         pre-commit hook (secrets + tests), enabled with git config core.hooksPath .githooks
 .github/workflows/ ci.yml (gates), smoke.yml (post-deploy + daily), deploy-manual.yml (fallback)
 docs/              architecture, setup, operations, observability, security model, data dictionary, verification…
