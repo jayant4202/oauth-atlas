@@ -18,7 +18,12 @@ export const esc = (s) => String(s ?? "")
   .replace(/</g, "&lt;")
   .replace(/>/g, "&gt;");
 
-const longestRun = (s, ch) => Math.max(0, ...(String(s).match(new RegExp(`${ch}+`, "g")) || []).map((m) => m.length));
+/** Longest run of character `ch` in `s`. A plain loop: no dynamic regex, no argument-count limit on huge text. */
+const longestRun = (s, ch) => {
+  let best = 0, run = 0;
+  for (const c of String(s)) { run = c === ch ? run + 1 : 0; if (run > best) best = run; }
+  return best;
+};
 /** Inline code that can't be broken out of, whatever backticks the value contains. */
 export function code(s) {
   const v = String(s ?? "").replace(/\r\n?|\n/g, " ");

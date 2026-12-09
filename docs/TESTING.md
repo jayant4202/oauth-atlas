@@ -180,6 +180,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-FIX-04 | Prober | The timeout covers a trickling body (OA-34) | v140 |
 | TC-LOGO-06 | Logos (N4) | Every logo has a SOURCES row with an allowed licence; every row has a file | v140 |
 | TC-LOGO-07 | Logos | `logo:add` refuses unsafe files and unclear licences without writing anything | v140 |
+| TC-LOGO-08 | Logos / security | `logo:add --force` replaces exactly one SOURCES row and leaves look-alike slugs alone, without a regex built from input (CodeQL #2, OA-43) | v140 |
 | TC-MIG-01 | Deploy order | Pages, feedback and publishing work if migration 0002 hasn't run (OA-25) | v140 |
 | TC-SEC-06 | Security / CSP | The CSP allows Cloudflare's Web Analytics beacon (one script host, one connect host) only when `WEB_ANALYTICS` is on, never with `unsafe-inline`/`unsafe-eval` | release |
 
@@ -246,6 +247,16 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 
 ## Part 3: Test results by release
 
+### v1.4.1 (2026-12-10)
+
+**Scope:** CodeQL alert #2 (OA-43) in the maintainer-only logo script; loop-based backtick counter in the Markdown export. **Environment:** as v1.4.0.
+
+| Layer | Result |
+|---|---|
+| Unit + regression (Vitest) | **99 / 99 passed** (TC-LOGO-08 new; TC-MD-03/04 cover the export change) |
+| End-to-end, Lighthouse | Not re-run: no UI, Worker route or asset change other than the export helper, whose output is covered by unit tests. CI runs the full suite on push |
+| Post-deploy | To be recorded after your push |
+
 ### v1.4.0 (2026-12-10)
 
 **Scope:** freshness job (N1), feedback → re-check queue (N2), per-run token budget (N3), logo promotion and licence check (N4), Dark / Light / System themes, spacing fix, semver-only footer, CodeQL alert #1 (OA-28), `/new?q=` links no longer start runs (OA-29), and the code-review fixes OA-30…OA-42. Migration `0002`.
@@ -259,6 +270,7 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | Security | CodeQL alert #1 fixed (TC-MD-03/04); link auto-start removed (E2E-GN-01); probe body timeout (TC-FIX-04); feedback-spam bound (TC-FB-02); security unit and E2E suites pass; `npm audit --omit=dev`: 0. gitleaks, Semgrep and CodeQL run in CI and GitHub |
 | Lighthouse (desktop) | `/`, `/g/google-gmail`, `/new`, `/about`: **100** in every category; LCP 0.4 s, CLS 0 (with the extra `/theme.js` request) |
 | Manual (browser preview) | Dark by default; theme menu, persistence across reload and `theme-color` update; footer `v1.4.0`; feedback "wrong" → toast "queued for a re-check" → notice on the guide (TC-M-01); `/g/github#%E0` renders without an error (OA-35) |
+| Post-deploy (production, `af22dc1`) | `/api/health` 1.4.0 at `af22dc1` (matches tag `v1.4.0`); CI green on the commit (all gates incl. CodeQL); smoke **34/34**; live browser suite **65 passed**; read-only spot checks: `needs_recheck` on all 9 guides (none flagged), `recheck: null` on a guide, `/theme.js` 200, `HEAD /api/guides` 200, page served with `data-theme="dark"`; migration 0002 present remotely. CodeQL closed #1 and raised #2 (fixed in v1.4.1) |
 | Not run | TC-M-05 live generation (needs spend approval), so N3 is proven only with a scripted model; the freshness job against real providers runs first in production's cron; post-deploy smoke and live suite (after your push) |
 
 Defects found this cycle: OA-28 (CodeQL), OA-29…OA-39 (code review), OA-41 (test hermeticity), OA-42 (focus lost from the theme menu, found by the full parallel E2E run and fixed with a regression test that fails without the fix). Details in [ISSUES.md](ISSUES.md#fixed-in-v140-2026-12-10).

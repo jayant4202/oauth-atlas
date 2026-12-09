@@ -31,7 +31,7 @@ UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 
 **Apply a schema change:** add `migrations/000N_<name>.sql` (additive only), then run `npm run db:migrate:local`, `npm test` and `npm run db:migrate:remote` before deploying code that uses it. Reads of new tables must fall back gracefully when the table is missing (see `missingV2Table` in `src/db/repo.js`, TC-MIG-01), so a late migration degrades a feature instead of breaking pages.
 
-> **v1.4.0 adds migration `0002_freshness_and_recheck.sql`.** Production's deploy command is still `npx wrangler deploy` (OA-25), which does not apply migrations. Run `npm run db:migrate:remote` once, before or right after pushing v1.4.0, then confirm with `npx wrangler d1 migrations list oauth-atlas --remote` (nothing pending).
+> **Migrations run on deploy** (since v1.4.1, OA-25): the production deploy command is `npm run deploy:ci`, which applies pending migrations and then deploys, so a failed migration stops the deploy. The build token needs *Account → D1 → Edit*. Migration `0002` was applied by hand before v1.4.0.
 
 ### Re-check queue
 
@@ -75,7 +75,7 @@ The same pipeline as the portfolio site: **you commit in GitHub Desktop, Cloudfl
 |---|---|---|
 | Commit | GitHub Desktop | `.githooks/pre-commit` blocks `.dev.vars`/`.env` files, staged secrets (gitleaks) and failing unit/regression tests |
 | Push / pull request | GitHub Actions `ci.yml` | Build gate + gitleaks (full history) + `npm audit` + bundle check · Semgrep · unit · Playwright (5 browser projects, accessibility, resilience, security) · Lighthouse budgets |
-| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then the deploy command. Intended: `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`); **production is currently set to `npx wrangler deploy`, which skips migrations (OA-25)**. Other branches upload a preview version without deploying |
+| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then the deploy command. `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Non-production branches: `npx wrangler versions upload` (a preview version, no deploy). Other branches upload a preview version without deploying |
 | Verify | GitHub Actions `smoke.yml` | Waits until `/api/health` reports the pushed commit, then runs `scripts/smoke.sh` (34 checks). Also daily at 08:47 IST |
 
 ### Making a release

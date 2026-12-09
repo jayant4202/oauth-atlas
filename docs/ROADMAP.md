@@ -35,10 +35,8 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 
 | # | Item | Type | Problem → outcome | Priority | Effort | Status |
 |---|---|---|---|---|---|---|
-| N6 | Run migrations on deploy (OA-25) | Bug / ops | The production deploy command skips D1 migrations; v1.4.0 needs migration 0002 applied by hand → `npm run deploy:ci` + D1 Edit on the build token | **P0** | XS | Needs owner (dashboard) |
 | N9 | One verified live generation (TC-M-05) | Quality | Generation (and now the token budget) has only been tested with a scripted model → run one guide end to end in production, record cost and result in VERIFICATION.md, and set `RUN_TOKEN_BUDGET` from it | **P0** | XS | Needs owner (spend approval, ~$1–3) |
 | N7 | Remove or replace the unintended API key (OA-13) | Bug / ops | Generation looks enabled but fails → delete the secret, or set a real key with a provider spend limit | P1 | XS | Needs owner |
-| N5 | Fix Cloudflare branch-preview builds (OA-22) | Bug / ops | Preview builds fail on PRs → non-production deploy command `npx wrangler versions upload` | P1 | XS | Needs owner (dashboard) |
 | N8 | Required status checks on the ruleset | Process | CI can't block a direct push to main → require the `ci.yml` jobs | P1 | XS | Needs owner |
 | X1 | **Durable runs** on Cloudflare Workflows or Queues | Feature | Closing the tab can stop a run (OA-L1) → runs survive disconnects, retry failed stages and resume | P0 | L | Design; N3 shipped |
 | N10 | **Re-check queue view for the owner** | Enhancement | Queue review is SQL today → a read-only, access-protected page listing open items with one-click dismiss | P2 | S | Idea |
@@ -82,17 +80,14 @@ Full detail, including everything fixed, is in [ISSUES.md](ISSUES.md).
 
 | ID | Item | Severity | Plan | Target |
 |---|---|---|---|---|
-| OA-25 | Production deploy command skips migrations; v1.4.0 needs 0002 applied by hand | Medium (ops) | Owner runs `npm run db:migrate:remote` now; N6 for the future | v1.4.0 release / v1.5 |
 | OA-13 | Unintended `ANTHROPIC_API_KEY` in production | Medium | Owner action (N7) | v1.5 |
-| OA-22 | Branch-preview builds fail | Low | Owner action (N5) | v1.5 |
-| OA-40 | CodeQL alert stays open until the fix is scanned on main | Low | Closes after the v1.4.0 push | v1.4.0 |
 | OA-26 | Cloudflare bot-detection snippet blocked by CSP (console only) | Low | Accepted; revisit with X5 | Watch |
 | OA-L1 | Runs tied to the open connection | Limitation | Durable runs (X1) | v1.5 |
 | OA-L3 | Slack OIDC authorize can't be verified unauthenticated | Limitation | Accept; revisit with a browser-based probe | Later |
 | OA-L4 | Policy claims can only be `sourced` | By design | Human spot-check each release | Ongoing |
 | DEP-001 | Dev-only Lighthouse CI advisories | Accepted | Upgrade when `@lhci/cli` updates | Watch |
 
-**Fixed in v1.4.0:** OA-28 (CodeQL), OA-29, OA-L2, OA-30…OA-39, OA-41, OA-42.
+**Fixed in v1.4.0:** OA-28 (CodeQL #1), OA-29, OA-L2, OA-30…OA-39, OA-41, OA-42. **v1.4.1:** OA-43 (CodeQL #2), OA-40; owner settings N5/N6 done (OA-22, OA-25).
 
 ## 8. Risks and dependencies
 
@@ -101,7 +96,7 @@ Full detail, including everything fixed, is in [ISSUES.md](ISSUES.md).
 | Provider policies change between checks | High | High: wrong guidance | Freshness job (shipped) catches endpoint changes within 7 days; policy changes still rely on reader feedback (shipped) and the release spot-check |
 | False "needs re-check" flags (flaky providers, feedback spam) | Medium | Low: a notice on a correct guide | Inconclusive results ignored; one item per reason; owner dismisses; threshold configurable |
 | Model or API cost spikes from abuse | Medium | Medium | Daily caps, per-run token budget (shipped), links can't start runs (shipped); Turnstile (X5) |
-| Migration not applied in production (OA-25) | Medium | Low: freshness and queue stay off; pages unaffected | Code tolerates a missing table (TC-MIG-01); N6 |
+| Migration not applied in production | Low (deploy runs `deploy:ci` since v1.4.1) | Low: freshness and queue stay off; pages unaffected | `deploy:ci` applies migrations before deploying; code tolerates a missing table (TC-MIG-01) |
 | A brand asks for its logo to be removed | Low | Low | `PROVIDER_LOGOS` switch and per-file removal; the monogram fallback is automatic |
 | Cloudflare platform changes (Workers Builds, previews) | Medium | Low | Manual deploy workflow as a fallback; smoke test on every deploy |
 

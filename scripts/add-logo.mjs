@@ -38,7 +38,9 @@ if ((existsSync(target) || parseLogoSources(md).has(slug)) && !force) fail(`${sl
 
 writeFileSync(target, body + "\n");
 const row = `| ${slug} | ${source} | ${licence} |`;
-const lines = md.trimEnd().split("\n").filter((l) => !new RegExp(`^\\|\\s*${slug}\\s*\\|`).test(l));
+// Drop any existing row for this slug. Compare the first cell as text; no regex is built from input
+// (CodeQL js/regex-injection, alert #2).
+const lines = md.trimEnd().split("\n").filter((l) => !(l.startsWith("|") && l.split("|")[1]?.trim() === slug));
 // keep the table sorted by slug
 const start = lines.findIndex((l) => /^\|---/.test(l)) + 1;
 const table = [...lines.slice(start).filter((l) => l.startsWith("|")), row].sort();

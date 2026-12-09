@@ -261,3 +261,24 @@ describe("TC-MIG: deploying before migration 0002 is safe (OA-25)", () => {
     await expect(repo.publishGuide({ ...guide, meta: { ...guide.meta, origin: "generated" } }, { origin: "generated" })).resolves.toMatchObject({ version: 2 });
   });
 });
+
+describe("TC-LOGO-08: logo:add --force replaces exactly one SOURCES row (CodeQL #2)", () => {
+  it("TC-LOGO-08 replacing a logo keeps one row for that slug and leaves look-alike slugs alone", async () => {
+    const { spawnSync } = await import("node:child_process");
+    const { mkdtempSync, cpSync, readFileSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { tmpdir } = await import("node:os");
+    const root = mkdtempSync(join(tmpdir(), "logo-"));
+    mkdirSync(join(root, "scripts")); mkdirSync(join(root, "public"));
+    cpSync(fileURLToPath(new URL("../scripts", import.meta.url)), join(root, "scripts"), { recursive: true });
+    cpSync(fileURLToPath(new URL("../public/logos", import.meta.url)), join(root, "public/logos"), { recursive: true });
+    const svg = join(root, "x.svg");
+    writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>');
+    const run = (...a) => spawnSync(process.execPath, [join(root, "scripts/add-logo.mjs"), ...a], { encoding: "utf8" });
+    expect(run("acme", svg, "--source", "Test A", "--licence", "MIT").status).toBe(0);
+    expect(run("acme-crm", svg, "--source", "Test B", "--licence", "MIT").status).toBe(0);
+    expect(run("acme", svg, "--source", "Test C", "--licence", "CC0-1.0", "--force").status).toBe(0);
+    const rows = readFileSync(join(root, "public/logos/SOURCES.md"), "utf8").split("\n").filter((l) => /^\|\s*acme/.test(l));
+    expect(rows).toEqual(["| acme | Test C | CC0-1.0 |", "| acme-crm | Test B | MIT |"]);
+  });
+});

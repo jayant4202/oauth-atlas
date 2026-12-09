@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-10
+
+Security patch: fixes the code-scanning alert raised on the v1.4.0 commit. No change for visitors.
+
+### Security
+- **Fixed CodeQL alert #2 (`js/regex-injection`, high) in `scripts/add-logo.mjs` (OA-43).** `logo:add --force` built a regular expression from the slug given on the command line. The slug was already restricted to `a-z`, `0-9` and `-`, and the script runs only on a maintainer's machine (it is not part of the deployed Worker), so it was not exploitable; the row is now matched by comparing the table cell as text. TC-LOGO-08.
+
+### Operations
+- Production deploy command is now `npm run deploy:ci`: migrations are applied on every deploy, and a failed migration stops it (OA-25). Branch previews use `npx wrangler versions upload` (OA-22). Dashboard settings, set by the owner.
+
+### Changed
+- The Markdown export finds the longest backtick run with a plain loop instead of a dynamic regular expression spread into `Math.max`, which could exceed the argument limit on very large text. Same output (TC-MD-03/04).
+
 ## [1.4.0] - 2026-12-10
 
 "Trust at scale": guides now re-check themselves, readers can flag them for re-research, every run has a cost ceiling, plus a theme picker, a spacing fix and a security fix.

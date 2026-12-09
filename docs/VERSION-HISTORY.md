@@ -10,13 +10,34 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [1.4.0](#140--trust-at-scale) | 2026-12-10 | Trust at scale: freshness, feedback queue, cost ceiling, themes | Minor | pending your commit | [Part 3 → v1.4.0](TESTING.md#v140-2026-12-10) |
+| [1.4.1](#141--security-patch-for-the-logo-script) | 2026-12-10 | Security patch for the logo script (CodeQL #2) | Patch | pending your commit | [Part 3 → v1.4.1](TESTING.md#v141-2026-12-10) |
+| [1.4.0](#140--trust-at-scale) | 2026-12-10 | Trust at scale: freshness, feedback queue, cost ceiling, themes | Minor | `af22dc1` | [Part 3 → v1.4.0](TESTING.md#v140-2026-12-10) |
 | [1.3.1](#131--on-the-portfolio-tested-after-every-deploy) | 2026-12-09 | On the portfolio, tested after every deploy | Patch | `f9b1fb5` | [Part 3 → v1.3.1](TESTING.md#v131-2026-12-09) |
 | [1.3.0](#130--brand-clarity-and-readability) | 2026-12-08 | Brand clarity and readability | Minor | `eb7b7a0` | [Part 3 → v1.3.0](TESTING.md#v130-2026-12-08) |
 | [1.2.0](#120--polished-ui-resilience-and-a-real-release-pipeline) | 2026-12-08 | Polished UI, resilience, release pipeline | Minor | PR #4 (`3d14663`) | [v1.2.0](TESTING.md#v120-2026-12-08) |
 | [1.1.1](#111--fix-the-post-deploy-smoke-test) | 2026-12-08 | Fix post-deploy smoke test | Patch | PR #3 (`e0ce306`) | covered by v1.2.0 run |
 | [1.1.0](#110--works-on-bad-networks-and-phones) | 2026-12-08 | Works on bad networks and phones | Minor | `74a1dd6` | [v1.1.0](TESTING.md#v110-2026-12-08) |
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
+
+---
+
+## 1.4.1 — Security patch for the logo script
+
+**Why this release.** GitHub code scanning re-ran on the v1.4.0 commit, closed alert #1 (fixed in 1.4.0) and raised a new one, #2 (`js/regex-injection`, high), in the new `npm run logo:add` script. Every release ships with no open code-scanning alerts, so it gets a patch.
+
+**What changed for users.** Nothing visible. The Markdown export produces exactly the same output.
+
+**What changed for operators.** `logo:add --force` now matches the existing SOURCES row by comparing the slug cell as text instead of building a regular expression from the command-line slug (OA-43). No config, migration or secret changes.
+
+**Security and privacy.** The alert was not exploitable in practice: the slug is validated to `[a-z0-9-]` before use, and the script runs only on a maintainer's machine, never in the deployed Worker. Fixed anyway so the scanner stays clean and the code doesn't rely on a check several lines away. The one other dynamic regex (Markdown backtick runs, fixed input) was replaced by a loop as a precaution.
+
+**Quality.** Unit 99/99 (TC-LOGO-08 new). See [TESTING.md → v1.4.1](TESTING.md#v141-2026-12-10).
+
+**Operations.** The owner set the production deploy command to `npm run deploy:ci` (migrations run on every deploy, with D1 Edit on the build token) and branch previews to `npx wrangler versions upload`, closing OA-25 and OA-22. This push is the first deploy through `deploy:ci`.
+
+**Known issues at release.** OA-13 open; OA-26, DEP-001 accepted. TC-M-05 (live generation) still not run.
+
+**Rollback.** Return to **1.4.0** (Deployments → the 1.4.0 version, commit `af22dc1` → Rollback), then revert the 1.4.1 commit. Effects: none for visitors; CodeQL alert #2 reopens. No data, migration, secret or setting changes.
 
 ---
 
@@ -44,6 +65,8 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 **Security and privacy.** CodeQL alert #1 (`js/incomplete-sanitization`) is fixed by context-aware Markdown escaping (OA-28). Links to `/new?q=…` can no longer start a paid run (OA-29). Probe timeouts now cover slow response bodies (OA-34). The theme is applied by a same-origin script, so the CSP still has no `unsafe-inline`. The re-check queue stores no visitor data: feedback is counted by the existing daily-rotating visitor pseudonym, and the queue keeps only the guide, reason and counts. Re-seeding no longer deletes feedback (OA-32).
 
 **Quality.** Unit 98/98 (20 new); end-to-end 246 passed, 44 skipped, 0 failed across 5 browser projects (11 new tests, including axe in the light theme); Lighthouse 100 in every category on all 4 audited pages, LCP 0.4 s, CLS 0; `npm audit --omit=dev` 0. The full end-to-end run found one more bug, keyboard focus lost from the theme menu when a page finished loading (OA-42), fixed before release. Details: [TESTING.md → v1.4.0](TESTING.md#v140-2026-12-10).
+
+**Deploy verified (2026-12-10).** Migration 0002 applied by the owner before the deploy (`wrangler d1 migrations list --remote`: nothing pending; both tables and three indexes present). Production `/api/health` reports 1.4.0 at `af22dc1`, matching tag `v1.4.0`. CI green on the commit (build gate, secret scan, audit, Semgrep, CodeQL, unit, Playwright, Lighthouse); post-deploy smoke 34/34 and live browser suite 65 passed. `/api/guides` returns `needs_recheck` on all 9 guides (none flagged), guide pages return `recheck: null`, `/theme.js` is served, `HEAD /api/guides` → 200. CodeQL alert #1 closed; the scan raised #2 in the logo script, fixed in 1.4.1.
 
 **Known issues at release.** OA-25 (apply migration 0002 by hand this time), OA-13, OA-22, OA-40 (CodeQL closes after the push) open; OA-26 and DEP-001 accepted. Live generation still hasn't been run end to end in production (TC-M-05), so N3's budget has only been tested with a scripted model.
 

@@ -1,12 +1,12 @@
 # Issues log
 
-_Last updated: 2026-12-10 (v1.4.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
+_Last updated: 2026-12-10 (v1.4.1). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
 | Section | What's in it | Count |
 |---|---|---|
-| [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 4 |
+| [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 1 |
 | [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](ROADMAP.md) or watched | 5 |
-| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 40 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 44 |
 
 Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
 
@@ -16,10 +16,7 @@ Severity: **High** = wrong guidance, data loss, outage or a security hole · **M
 
 | ID | Found | Severity | Summary | Owner | Next step |
 |---|---|---|---|---|---|
-| OA-25 | 2026-12-08 | **Medium (ops), release-relevant for v1.4.0** | The production Workers Builds deploy command is `npx wrangler deploy`, so D1 migrations aren't applied on deploy. v1.4.0 adds migration `0002`. The code is safe without it (TC-MIG-01: library, guides, feedback and publishing work; the freshness job and re-check queue stay off until it runs), but N1/N2 do nothing until it's applied | Owner | Before or right after pushing v1.4.0: run `npm run db:migrate:remote` once. For future releases, set the deploy command to `npm run deploy:ci` and give the build token *D1 Edit* (ROADMAP N6) |
 | OA-13 | 2026-12-08 | Medium (ops) | An `ANTHROPIC_API_KEY` secret exists in production that the owner didn't intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded; no spend) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
-| OA-22 | 2026-12-08 | Low (ops) | Cloudflare Workers Builds preview for non-production branches runs `npx wrangler preview`, which needs preview-only config, so the PR check fails | Owner | Set the non-production deploy command to `npx wrangler versions upload` (ROADMAP N5) |
-| OA-40 | 2026-12-10 | Low (CI) | The CodeQL alert for OA-28 stays "open" on GitHub until code scanning re-runs on the default branch with the fix | Owner (push) | Closes automatically after the v1.4.0 push; confirm at Security → Code scanning |
 
 ## 2. Planned fixes
 
@@ -34,6 +31,15 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
 
 ## 3. Fixed
+
+### Fixed in v1.4.1 (2026-12-10)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-43 | 2026-12-10 | Low in practice (CodeQL rates the rule high) | **CodeQL alert #2, `js/regex-injection`**: `scripts/add-logo.mjs` built a regex from the command-line slug when replacing a SOURCES row. Not exploitable (slug validated to `[a-z0-9-]`; maintainer-only script, not deployed) | Compare the slug cell as text; the Markdown export's backtick counter is a loop too | TC-LOGO-08 |
+| OA-25 | 2026-12-08 | Medium (ops) | The production deploy command was `npx wrangler deploy`, which doesn't apply D1 migrations (migration 0002 had to be applied by hand for v1.4.0) | Owner set the production deploy command to `npm run deploy:ci` (migrations, then deploy) and gave the build token *Account → D1 → Edit* (confirmed by the owner 2026-12-10). Proven when the v1.4.1 push deploys: with `deploy:ci`, a missing D1 permission would fail the deploy | v1.4.1 deploy |
+| OA-22 | 2026-12-08 | Low (ops) | Branch previews ran `npx wrangler preview`, so the PR check failed | Owner set the non-production deploy command to `npx wrangler versions upload` (confirmed 2026-12-10) | next pull request |
+| OA-40 | 2026-12-10 | Low (CI) | CodeQL alert #1 (OA-28) stayed open until scanning re-ran on main | Closed by the v1.4.0 scan of `af22dc1` | code scanning |
 
 ### Fixed in v1.4.0 (2026-12-10)
 
@@ -97,6 +103,6 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 
 ## How to log an issue
 
-1. Take the next free ID (`OA-<n>`; limitations `OA-L<n>`; dependency advisories `DEP-<n>`). The next free IDs are **OA-43** and **OA-L5**.
+1. Take the next free ID (`OA-<n>`; limitations `OA-L<n>`; dependency advisories `DEP-<n>`). The next free IDs are **OA-44** and **OA-L5**.
 2. Add it to **Open** with severity, owner and next step. If it's a limitation or an accepted risk, put it in **Planned fixes** with a target instead.
 3. When it's fixed, move the row to the release's **Fixed** table with the test that guards it, and mention the ID in CHANGELOG and VERSION-HISTORY.
