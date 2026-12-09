@@ -15,6 +15,7 @@ Type any app name or website and a multi-agent pipeline researches the provider,
 - **Live:** https://oauth-atlas.apps.jayantgoswami.com (part of [jayantgoswami.com](https://jayantgoswami.com) prototypes)
 - **Library:** 9 curated guides covering every difficulty level and five gate types: GitHub, Google Workspace (Gmail), HubSpot, LinkedIn, Microsoft 365, Notion, Salesforce, Slack and Zoom.
 - **What was checked and corrected:** [docs/VERIFICATION.md](docs/VERIFICATION.md)
+- **Reviewer guide and demo script:** [docs/SUBMISSION.md](docs/SUBMISSION.md)
 
 ---
 
@@ -24,7 +25,7 @@ Requirements: Node 20+ (tested on 26) and npm. No Cloudflare account is needed t
 
 ```bash
 npm ci
-npm test                    # 47 tests: schema, evidence rules, pipeline, API, DB, UI
+npm test                    # 77 tests: schema, evidence rules, pipeline, API, DB, UI
 npm run db:migrate:local    # create the local D1 (SQLite) database
 npm run db:seed:local       # load the curated library
 npm run dev                 # http://localhost:8787
@@ -109,7 +110,7 @@ docs/              architecture, setup, operations, observability, security mode
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Testing: strategy, cases and results](docs/TESTING.md) · [Version history](docs/VERSION-HISTORY.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Submission & demo](docs/SUBMISSION.md) · [Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Testing: strategy, cases and results](docs/TESTING.md) · [Version history](docs/VERSION-HISTORY.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## Credentials
 
