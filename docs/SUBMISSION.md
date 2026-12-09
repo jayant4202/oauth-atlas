@@ -51,7 +51,6 @@ Full report: [VERIFICATION.md](VERIFICATION.md). In short:
 
 ## 5. Checks before submitting
 
-- [ ] One live generation succeeded in production (manual test TC-M-05 in [TESTING.md](TESTING.md))
 - [ ] Repository is public, and the README renders on GitHub
 - [ ] Bot Fight Mode doesn't block the site from a VPN or cloud browser (issue OA-14)
 - [ ] Optional: Turnstile turned on for generation
