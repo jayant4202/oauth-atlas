@@ -1,6 +1,6 @@
 // Runtime configuration. Every tunable lives here, read from Worker vars (wrangler.jsonc → "vars")
 // or secrets, with safe defaults. Nothing else in the codebase reads `env.*` for settings directly,
-// so the full list of knobs is in one place and documented in docs/SETUP.md → "Configuration".
+// so the full list of knobs is in one place and documented in docs/engineering/SETUP.md → "Configuration".
 
 const int = (v, d, min, max) => {
   const n = Number.parseInt(v ?? "", 10);
@@ -75,7 +75,7 @@ export function loadConfig(env = {}) {
     corsOrigins: list(env.CORS_ORIGINS, []),
     providerLogos: bool(env.PROVIDER_LOGOS, true),
     webAnalytics: bool(env.WEB_ANALYTICS, false),
-    releaseNotesUrl: httpsUrl(env.RELEASE_NOTES_URL, "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/VERSION-HISTORY.md"),
+    releaseNotesUrl: httpsUrl(env.RELEASE_NOTES_URL, "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/engineering/VERSION-HISTORY.md"),
     clientErrorReporting: bool(env.CLIENT_ERROR_REPORTING, true),
     clientTimeoutMs: int(env.CLIENT_TIMEOUT_MS, 15000, 3000, 60000),
 

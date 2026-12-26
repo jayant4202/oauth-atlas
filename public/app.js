@@ -1,7 +1,7 @@
 // OAuth Atlas front end. Vanilla JS, no dependencies, no innerHTML: every piece of text (including
 // everything agents wrote) is inserted with textContent, and links are limited to https URLs.
 //
-// Resilience model (docs/ARCHITECTURE.md → "Front-end resilience"):
+// Resilience model (docs/engineering/ARCHITECTURE.md → "Front-end resilience"):
 //  - every request has a timeout; GETs retry with backoff and honour Retry-After;
 //  - errors are classified (offline, timeout, network, rate limited, server, not found) with a clear
 //    message, a retry button and the request's trace reference;
@@ -1034,7 +1034,7 @@ function viewAbout(show) {
     h("h2", {}, "Reading the evidence labels"),
     h("ul", { class: "prose-list" }, h("li", {}, evBadge("tested"), " a live check showed it."), h("li", {}, evBadge("sourced"), " a retrieved page states it. Official sources are preferred, and community sources are labelled."), h("li", {}, evBadge("uncertain"), " inferred, community-only, conflicting or an estimate. Review timelines are often in this group because providers rarely publish SLAs.")),
     h("h2", {}, "Limits"),
-    h("ul", { class: "prose-list" }, h("li", {}, "Provider policies change. Check the “verified” date and re-research when it matters."), h("li", {}, "Time estimates are ranges drawn from official statements and developer reports, not guarantees."), h("li", {}, "Agent-generated guides haven’t been reviewed by a person. Curated guides were spot-checked against sources. See the repository’s docs/VERIFICATION.md.")),
+    h("ul", { class: "prose-list" }, h("li", {}, "Provider policies change. Check the “verified” date and re-research when it matters."), h("li", {}, "Time estimates are ranges drawn from official statements and developer reports, not guarantees."), h("li", {}, "Agent-generated guides haven’t been reviewed by a person. Curated guides were spot-checked against sources. See the repository’s docs/engineering/VERIFICATION.md.")),
   );
 }
 

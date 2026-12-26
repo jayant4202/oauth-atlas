@@ -6,7 +6,7 @@
 |---|---|
 | Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention (freshness history after 400 days), marks `running` runs older than 1 h as `abandoned`. Then the **freshness job** (v1.4.0) re-runs the live checks of up to 3 guides not checked for 7 days |
 | Weekly | Review the [re-check queue](#re-check-queue): re-research or dismiss each open item |
-| Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/VERSION-HISTORY.md`, `docs/ROADMAP.md`, `docs/TESTING.md` (Part 3) and `docs/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
+| Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/engineering/VERSION-HISTORY.md`, `docs/product/ROADMAP.md`, `docs/engineering/TESTING.md` (Part 3) and `docs/engineering/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
 | Daily 08:47 IST (GitHub Actions) | `smoke.yml` checks production (headers, API, caching, TLS expiry) |
 | Monthly | `npm run probe:seed` to re-probe the curated library; review `feedback` comments (the queue only counts them) |
 
@@ -65,7 +65,7 @@ When a generated guide is worth keeping, add its logo so it stops showing a mono
 npm run logo:add -- <slug> /path/to/logo.svg --source "https://… (where you got it)" --licence MIT
 ```
 
-Accepted licences: MIT, CC0-1.0, Public domain, Apache-2.0, CC-BY-4.0 (see [DECISIONS D14](DECISIONS.md)). The script checks the SVG (no scripts, no external references, size), copies it to `public/logos/<slug>.svg` and adds a row to `public/logos/SOURCES.md`. `--force` replaces an existing logo. The build fails if any logo lacks a SOURCES row with an accepted licence, so a hand-copied file can't slip through. Brand trademarks remain their owners'; the footer disclaimer covers nominative use.
+Accepted licences: MIT, CC0-1.0, Public domain, Apache-2.0, CC-BY-4.0 (see [DECISIONS D14](../product/DECISIONS.md)). The script checks the SVG (no scripts, no external references, size), copies it to `public/logos/<slug>.svg` and adds a row to `public/logos/SOURCES.md`. `--force` replaces an existing logo. The build fails if any logo lacks a SOURCES row with an accepted licence, so a hand-copied file can't slip through. Brand trademarks remain their owners'; the footer disclaimer covers nominative use.
 
 ## Releases (GitHub Desktop → Cloudflare)
 

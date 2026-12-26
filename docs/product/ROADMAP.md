@@ -1,8 +1,8 @@
 # Product roadmap
 
-_Owner: product · Last reviewed: 2026-12-10 (v1.4.0) · Review cadence: every release and at least monthly_
+_Owner: product · Last reviewed: 2026-12-26 (v1.4.2, documentation only) · Review cadence: every release and at least monthly_
 
-This roadmap says **what we're building next, why, and how we'll know it worked**. Shipped work lives in [VERSION-HISTORY.md](VERSION-HISTORY.md); defects and limitations are tracked in [ISSUES.md](ISSUES.md); design choices in [DECISIONS.md](DECISIONS.md). Items move between horizons as evidence comes in; dates are targets, not promises.
+This roadmap says **what we're building next, why, and how we'll know it worked**. Shipped work lives in [VERSION-HISTORY.md](../engineering/VERSION-HISTORY.md); defects and limitations are tracked in [ISSUES.md](../engineering/ISSUES.md); design choices in [DECISIONS.md](DECISIONS.md). Items move between horizons as evidence comes in; dates are targets, not promises.
 
 ## 1. Vision and who it's for
 
@@ -21,7 +21,7 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 |---|---|---|---|
 | **Guides a visitor trusts enough to act on** (share of guides verified ≤ 90 days ago with no open "wrong/outdated" feedback) | 9/9 curated, verified 2026-12-08; now checked automatically every 7 days | ≥ 90% of library, always | `last_verified` + open items in `recheck_queue` |
 | Library coverage | 9 providers | 25 by v1.6, 100 long-term | `/api/guides` count |
-| Claim accuracy (spot-check error rate) | 3 corrections in v1.0 spot-check, 0 since | < 2% of sampled claims | [VERIFICATION.md](VERIFICATION.md) each release |
+| Claim accuracy (spot-check error rate) | 3 corrections in v1.0 spot-check, 0 since | < 2% of sampled claims | [VERIFICATION.md](../engineering/VERIFICATION.md) each release |
 | Generation success rate (live runs that publish) | not yet measured in production (OA-13) | ≥ 85% | `runs` table status |
 | Cost per generated guide | capped by `RUN_TOKEN_BUDGET` (500k tokens) | ≤ budget on 100% of runs; median measured after N9 | `meta.tokens_used`, `budget_exceeded` count |
 | Time from a provider change to a flag | unknown before v1.4 | ≤ 7 days (freshness interval) | `freshness_changed` logs |
@@ -41,7 +41,7 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 | X1 | **Durable runs** on Cloudflare Workflows or Queues | Feature | Closing the tab can stop a run (OA-L1) → runs survive disconnects, retry failed stages and resume | P0 | L | Design; N3 shipped |
 | N10 | **Re-check queue view for the owner** | Enhancement | Queue review is SQL today → a read-only, access-protected page listing open items with one-click dismiss | P2 | S | Idea |
 
-**Shipped in v1.4.0 (2026-12-10), "Trust at scale":** N1 freshness job (daily cron re-runs stored live checks; pass↔fail flips flag the guide), N2 feedback → re-check queue with a *Needs re-check* notice and card tag, N3 per-run token budget with refund (closes OA-L2), N4 logo promotion script and build-enforced licence allowlist; Dark / Light / System themes (dark default); spacing fix; semver-only footer; CodeQL alert #1 fixed (OA-28); `/new?q=` links no longer start paid runs (OA-29); seed no longer deletes feedback (OA-32). See [VERSION-HISTORY](VERSION-HISTORY.md#140--trust-at-scale).
+**Shipped in v1.4.0 (2026-12-10), "Trust at scale":** N1 freshness job (daily cron re-runs stored live checks; pass↔fail flips flag the guide), N2 feedback → re-check queue with a *Needs re-check* notice and card tag, N3 per-run token budget with refund (closes OA-L2), N4 logo promotion script and build-enforced licence allowlist; Dark / Light / System themes (dark default); spacing fix; semver-only footer; CodeQL alert #1 fixed (OA-28); `/new?q=` links no longer start paid runs (OA-29); seed no longer deletes feedback (OA-32). See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#140--trust-at-scale).
 
 **Shipped in v1.3.1 (2026-12-09):** listed on jayantgoswami.com; post-deploy live browser suite; rollback plan for every release; review-period run caps; Web Analytics CSP fix (OA-27).
 
@@ -76,7 +76,7 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 
 ## 7. Bug fixes and technical debt
 
-Full detail, including everything fixed, is in [ISSUES.md](ISSUES.md).
+Full detail, including everything fixed, is in [ISSUES.md](../engineering/ISSUES.md).
 
 | ID | Item | Severity | Plan | Target |
 |---|---|---|---|---|

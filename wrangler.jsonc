@@ -8,7 +8,7 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  // Workers Logs + traces: every request sampled and kept (see docs/OBSERVABILITY.md). Query strings are kept
+  // Workers Logs + traces: every request sampled and kept (see docs/engineering/OBSERVABILITY.md). Query strings are kept
   // because they hold only search terms and filters; application logs redact PII before writing.
   "observability": {
     "enabled": true,
@@ -23,7 +23,7 @@
   ],
   "triggers": { "crons": ["17 3 * * *"] },
   "routes": [{ "pattern": "oauth-atlas.apps.jayantgoswami.com", "custom_domain": true }],
-  // Every tunable is listed in src/config.js and docs/SETUP.md. Values here are the production defaults.
+  // Every tunable is listed in src/config.js and docs/engineering/SETUP.md. Values here are the production defaults.
   "vars": {
     "API_REQUESTS_PER_VISITOR_PER_MINUTE": "60",
     "APP_NAME": "OAuth Atlas",
@@ -49,7 +49,7 @@
     "FRESHNESS_GUIDES_PER_RUN": "3",
     "FRESHNESS_PROBES_PER_GUIDE": "8",
     "FEEDBACK_RECHECK_THRESHOLD": "1",
-    "RELEASE_NOTES_URL": "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/VERSION-HISTORY.md",
+    "RELEASE_NOTES_URL": "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/engineering/VERSION-HISTORY.md",
     "REQUEST_LOG_ENABLED": "true",
     "REQUEST_LOG_RETENTION_DAYS": "30",
     "REQUIRE_TURNSTILE": "false",

@@ -74,4 +74,4 @@ change `wrangler.jsonc` as well.
 
 - [ISSUES.md](ISSUES.md): add the incident (what failed, impact, rollback time, root cause when known).
 - [VERSION-HISTORY.md](VERSION-HISTORY.md): mark the version **Rolled back** in the release index with the date.
-- [CHANGELOG.md](../CHANGELOG.md): note the rollback under *Unreleased*; the fix ships as the next patch.
+- [CHANGELOG.md](../../CHANGELOG.md): note the rollback under *Unreleased*; the fix ships as the next patch.

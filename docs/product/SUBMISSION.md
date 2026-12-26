@@ -29,7 +29,7 @@ Limits during review: 1 generated guide per visitor per day and 10 for the whole
 
 ## 2. Guidance checked against real sources and setup attempts
 
-Full report: [VERIFICATION.md](VERIFICATION.md). In short:
+Full report: [VERIFICATION.md](../engineering/VERIFICATION.md). In short:
 
 - **Setup attempts (automated, unauthenticated):** every provider's discovery document, authorize endpoint and doc links were probed live. One endpoint (Slack's OIDC authorize URL) returned 404, so the guide doesn't claim it works.
 - **Source spot-check:** 8 claims were re-read against the live page. 2 were wrong (both timelines: Google's verification time and Zoom's review time) and were corrected. 2 more were missing nuance, which was added.
@@ -39,8 +39,8 @@ Full report: [VERIFICATION.md](VERIFICATION.md). In short:
 
 ## 3. Link, repository and README
 
-- **README** ([../README.md](../README.md)): [setup](../README.md#quick-start-local), [key decisions](../README.md#key-decisions) and [limitations](../README.md#limitations).
-- Deeper docs: [ARCHITECTURE](ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [SECURITY](../SECURITY.md), [TESTING](TESTING.md), [VERSION-HISTORY](VERSION-HISTORY.md).
+- **README** ([../README.md](../../README.md)): [setup](../../README.md#quick-start-local), [key decisions](../../README.md#key-decisions) and [limitations](../../README.md#limitations).
+- Deeper docs: [ARCHITECTURE](../engineering/ARCHITECTURE.md), [DECISIONS](DECISIONS.md), [SECURITY](../../SECURITY.md), [TESTING](../engineering/TESTING.md), [VERSION-HISTORY](../engineering/VERSION-HISTORY.md).
 
 ## 4. Demo script (about 5 minutes)
 

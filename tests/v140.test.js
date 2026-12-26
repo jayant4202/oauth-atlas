@@ -64,7 +64,7 @@ describe("TC-FR: freshness job (N1)", () => {
     const cfg = loadConfig({ FRESHNESS_GUIDES_PER_RUN: "25" });
     const { guide } = await repo.getGuide("github");
     const link = guide.probes.find((p) => p.check === "link" && p.outcome === "pass").target;
-    let t = Date.parse("2026-12-10T00:00:00Z");
+    let t = Date.now(); // the database stamps the real time, so a fixed date fails once it has passed (OA-44)
     await runFreshness(repo, cfg, { fetchImpl: fetchAll([link]), now: () => t });
     expect((await repo.getGuide("github")).rechecks).toHaveLength(1);
     t += 8 * 86400000; // next interval: the link works again

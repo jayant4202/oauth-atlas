@@ -3,7 +3,7 @@
 //   * guide.probes / guide.oauth_metadata  ← raw live-check results
 //   * claims with a `test` hint become "tested" (with a probe source) only if that probe passed;
 //     otherwise they keep their status and the note says what the check saw.
-//   * cited official links that fail are reported (and listed in docs/VERIFICATION.md).
+//   * cited official links that fail are reported (and listed in docs/engineering/VERIFICATION.md).
 // Usage: node scripts/probe-seed.mjs [slug ...]
 import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";

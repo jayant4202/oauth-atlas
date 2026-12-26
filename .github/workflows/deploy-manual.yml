@@ -1,7 +1,7 @@
 # Emergency/manual deploy from GitHub Actions. Normal releases deploy through Cloudflare Workers
 # Builds when a commit lands on the default branch; use this only if Workers Builds is unavailable
 # or to redeploy a specific commit. Needs the CLOUDFLARE_API_TOKEN secret and CLOUDFLARE_ACCOUNT_ID
-# variable (docs/OPERATIONS.md → "Manual deploy").
+# variable (docs/engineering/OPERATIONS.md → "Manual deploy").
 name: Manual deploy
 
 on:

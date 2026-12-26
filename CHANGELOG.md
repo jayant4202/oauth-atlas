@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-26
+
+Documentation release. Nothing visible changes except where the footer's version link points.
+
+### Added
+- `docs/README.md` and an index for each section, `PRIVACY.md` and `SOURCES.md`.
+- `npm run check:docs`, also in CI: links, indexes, record order and rollback plans.
+- Rollback plans for 1.0.0 to 1.2.0, which had none.
+
+### Fixed
+- TC-FR-02 failed on every CI run after 10 December 2026, because it used a fixed date while the database stamps the real one. This is why every dependency update failed CI (OA-44).
+
+### Changed
+- Documents moved to `docs/product/` and `docs/engineering/`, the layout every project now shares. All links, code comments and the footer's version link follow.
+
 ## [1.4.1] - 2026-12-10
 
 Security patch: fixes the code-scanning alert raised on the v1.4.0 commit. No change for visitors.
@@ -59,7 +74,7 @@ Listed on jayantgoswami.com, with post-deploy testing and a rollback plan for ev
 
 ### Added
 - **Post-deploy live browser suite** (`tests/live/`, `npm run test:live`, `playwright.live.config.js`): every page on the deployed Worker in Chromium, Firefox, WebKit, iPad, Pixel 7 and iPhone 14, plus a throttled slow-mobile network. Checks rendering, console and CSP errors, overflow, consistent header/footer, logos and card alignment, *See more*, Markdown export, security headers and trace IDs, API health, refusals, and axe. Read-only (never starts a paid run) and paced under the per-visitor API rate limit. Runs in `smoke.yml` after the smoke test on every deploy and daily (LIVE-PG/FT/SEC/A11Y/NET).
-- **Rollback plan** ([docs/ROLLBACK.md](docs/ROLLBACK.md)): when to roll back, Worker rollback, kill switches, what a rollback doesn't undo (D1, secrets, dashboard settings), verification and record-keeping. Every release's notes in VERSION-HISTORY now carry a *Rollback* section.
+- **Rollback plan** ([docs/engineering/ROLLBACK.md](docs/engineering/ROLLBACK.md)): when to roll back, Worker rollback, kill switches, what a rollback doesn't undo (D1, secrets, dashboard settings), verification and record-keeping. Every release's notes in VERSION-HISTORY now carry a *Rollback* section.
 - `docs/SUBMISSION.md`: reviewer guide, mapping of the brief to evidence, and a demo script.
 - Config `WEB_ANALYTICS` (default `false`, production `true`).
 - Test TC-SEC-06.
@@ -78,14 +93,14 @@ Listed on jayantgoswami.com, with post-deploy testing and a rollback plan for ev
 - **Provider logos** on library cards and guide headers, on a uniform white tile; monogram fallback for guides without a logo or when a logo fails to load. Logos are bundled SVGs (`public/logos/`, provenance and licences in `SOURCES.md`), validated at build time and served same-origin with immutable caching. `logo` field on `/api/guides` and `/api/guides/:slug`. Config `PROVIDER_LOGOS`.
 - **See more** on cards whose title, category or summary is cut off: opens the whole card in an accessible modal dialog (Esc, close button, backdrop; focus returns).
 - **Background with a developer/agentic feel** on every page (dot grid, soft glows, agent-workflow graph), hidden for print and forced colours.
-- **[Version history](docs/VERSION-HISTORY.md)**: product-style release notes per version, linked from the footer version (`RELEASE_NOTES_URL`, https only).
+- **[Version history](docs/engineering/VERSION-HISTORY.md)**: product-style release notes per version, linked from the footer version (`RELEASE_NOTES_URL`, https only).
 - Smoke test checks a provider logo is served (33 checks; 34 with TLS).
 - Tests: TC-LOGO-01..05, TC-UI-08..10, TC-CFG-05 (77 unit), E2E-FT-12..15 (200 end-to-end runs).
 
 ### Changed
 - **Consistent cards:** same anatomy and fixed-height regions (title ≤ 2 lines, summary ≤ 3 lines) so cards in a row match and their facts line up; the card is an `<article>` whose title link covers it, so clicking anywhere still opens the guide.
 - **Footer** shows only the mandatory disclosures (AI-generated content, no affiliation/trademarks, privacy) and the version.
-- **Documentation:** `TESTING.md`, `TESTCASES.md` and `TEST-RESULTS.md` merged into one [TESTING.md](docs/TESTING.md) (strategy, catalogue, results). The [roadmap](docs/ROADMAP.md) is rewritten as a product roadmap (vision, metrics, Now/Next/Later, enhancements, bug fixes, risks).
+- **Documentation:** `TESTING.md`, `TESTCASES.md` and `TEST-RESULTS.md` merged into one [TESTING.md](docs/engineering/TESTING.md) (strategy, catalogue, results). The [roadmap](docs/product/ROADMAP.md) is rewritten as a product roadmap (vision, metrics, Now/Next/Later, enhancements, bug fixes, risks).
 
 ### Fixed
 - Generated Lighthouse and Playwright reports were still tracked in git; removed from the repository (OA-23).
@@ -99,7 +114,7 @@ Listed on jayantgoswami.com, with post-deploy testing and a rollback plan for ev
 - **Browser error reporting** (`POST /api/client-error`, `CLIENT_ERROR_REPORTING`): validated, PII-redacted, logs only.
 - **Build identity:** `/api/health` and `/api/config` report version and commit.
 - **Release pipeline like the portfolio:** commits from GitHub Desktop with a pre-commit hook (secrets + tests); Cloudflare Workers Builds deploys; `ci.yml` runs gitleaks, `npm audit`, Semgrep, unit, Playwright (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) with axe, and Lighthouse budgets; `smoke.yml` checks the deployed commit and runs daily; a manual deploy fallback.
-- Tests: 16 unit (68 total), 43 end-to-end scenarios (180 runs across browsers), `scripts/smoke.sh` (32 checks), [TESTING.md](docs/TESTING.md) with the release testing policy.
+- Tests: 16 unit (68 total), 43 end-to-end scenarios (180 runs across browsers), `scripts/smoke.sh` (32 checks), [TESTING.md](docs/engineering/TESTING.md) with the release testing policy.
 
 ### Changed
 - **Cloudflare observability:** Workers Logs and traces enabled for 100% of requests and persisted, invocation logs and Workers Issues on, query strings kept.

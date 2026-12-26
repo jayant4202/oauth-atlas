@@ -4,7 +4,7 @@ This is the single testing document for OAuth Atlas. Since v1.3.0 it replaces th
 
 | Part | What it answers | Was |
 |---|---|---|
-| [1. Strategy and release gates](#part-1-strategy-and-release-gates) | Which layers of testing exist, what each proves, the rules every release follows, how to run everything | `docs/TESTING.md` |
+| [1. Strategy and release gates](#part-1-strategy-and-release-gates) | Which layers of testing exist, what each proves, the rules every release follows, how to run everything | `docs/engineering/TESTING.md` |
 | [2. Test case catalogue](#part-2-test-case-catalogue) | Every test ID, what it proves and which suite runs it, plus the manual checks | `docs/TESTCASES.md` |
 | [3. Test results by release](#part-3-test-results-by-release) | What ran for each release, the counts, scores and defects found (newest first) | `docs/TEST-RESULTS.md` |
 
@@ -238,7 +238,7 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-01 | Library, guide, generate-disabled and about pages render with no console errors | Browser preview (desktop and 375 px mobile) |
 | TC-M-02 | No horizontal scroll on mobile | `document.documentElement.scrollWidth === innerWidth` |
 | TC-M-03 | Live probes re-run | `npm run probe:seed` |
-| TC-M-04 | Source spot-check of ≥10% of claims, timelines first | Record in `docs/VERIFICATION.md` |
+| TC-M-04 | Source spot-check of ≥10% of claims, timelines first | Record in `docs/engineering/VERIFICATION.md` |
 | TC-M-05 | One live generation end to end (needs the API key) | `/new` → a provider not in the library → check the run log and the published guide |
 | TC-M-06 | Production headers | `curl -sI https://oauth-atlas.apps.jayantgoswami.com/` |
 | TC-M-07 | Offline | Open a guide, stop the server or go offline, reload: the saved copy shows with a notice; an unopened guide shows "Connection problem" with *Try again* |
@@ -246,6 +246,18 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v1.4.2 (2026-12-26)
+
+**Scope:** documents moved, footer version link, document check. **Environment:** macOS, Node 24.22.2.
+
+| Layer | Result |
+|---|---|
+| Unit + regression | **99 / 99 passed**, run with Node's test runner through an adapter because Vitest can't start on this Mac. Before the fix, 98: TC-FR-02 failed as in CI |
+| End-to-end (Playwright, 5 projects) | **246 passed, 44 skipped, 0 failed** |
+| Documents | Links, indexes, order and rollback plans pass |
+| Live site, 1.4.1 at `1d0553b` | Healthy. Hidden files, unknown paths, other methods, old TLS and other origins are all refused |
+| Not run | Live generation (TC-M-05). Lighthouse: no visible change |
 
 ### v1.4.1 (2026-12-10)
 

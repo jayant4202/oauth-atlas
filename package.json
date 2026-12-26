@@ -1,6 +1,6 @@
 {
   "name": "oauth-atlas",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "private": true,
   "description": "Agent-researched, evidence-labelled guides for creating and getting approval for provider OAuth apps.",
   "type": "module",
@@ -9,6 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "check:docs": "node scripts/check-docs.mjs",
     "build": "node scripts/build-assets.mjs && node scripts/build-seed.mjs",
     "dev": "npm run build && wrangler dev",
     "dev:e2e": "node -e \"require('fs').rmSync('.wrangler/e2e',{recursive:true,force:true})\" && npm run build && wrangler d1 migrations apply oauth-atlas --local --persist-to .wrangler/e2e && wrangler d1 execute oauth-atlas --local --persist-to .wrangler/e2e --file seed/seed.sql && wrangler dev --port 8799 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var GENERATION_ENABLED:false --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000",

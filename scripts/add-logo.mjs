@@ -6,7 +6,7 @@
 // references; a viewBox; ≤ 12 KB), refuses licences outside LOGO_LICENCES, then copies the file to
 // public/logos/<slug>.svg and adds a row to public/logos/SOURCES.md. The build then fails if the file
 // and its SOURCES row ever drift apart. The licence check itself is a human step: see
-// docs/OPERATIONS.md → "Promote a generated guide's logo".
+// docs/engineering/OPERATIONS.md → "Promote a generated guide's logo".
 import { fileURLToPath } from "node:url";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";

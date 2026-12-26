@@ -75,7 +75,7 @@ The authoritative definitions are `src/lib/guide-schema.js` (`WRITER_SCHEMA`, `v
 * **Reads are cheap and cacheable.** Library and guide responses send `cache-control: public, max-age=60`, and assets are content-hashed (`?v=`) with a 1 h cache.
 * **Writes are bounded.** Generation is capped per visitor and globally per day. A cache hit avoids spending a run.
 * **The D1 schema is additive and versioned.** Guides are JSON blobs with indexed summary columns, so new guide fields need no migration. New query needs are met with additive columns or indexes ([DATA-DICTIONARY.md](DATA-DICTIONARY.md)).
-* **Next step at scale.** Move the pipeline to Cloudflare Queues or Workflows so runs survive disconnects and can be retried. See the [ROADMAP](ROADMAP.md).
+* **Next step at scale.** Move the pipeline to Cloudflare Queues or Workflows so runs survive disconnects and can be retried. See the [ROADMAP](../product/ROADMAP.md).
 
 ## 7. Failure modes
 

@@ -65,7 +65,7 @@
 
 ## D13. One testing document; separate version history
 
-**Decision:** Testing strategy, the test case catalogue and results live in one [TESTING.md](TESTING.md). Release narratives live in [VERSION-HISTORY.md](VERSION-HISTORY.md), next to the terse CHANGELOG.
+**Decision:** Testing strategy, the test case catalogue and results live in one [TESTING.md](../engineering/TESTING.md). Release narratives live in [VERSION-HISTORY.md](../engineering/VERSION-HISTORY.md), next to the terse CHANGELOG.
 **Why:** Three testing files drifted apart (counts in one, IDs in another). One document keeps a test ID, what it proves and its latest result in one place. Product-facing release notes answer "why and what changed for users", which the CHANGELOG format isn't meant to.
 
 ## D14. Logo licence allowlist enforced by the build

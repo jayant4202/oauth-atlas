@@ -2,7 +2,7 @@
 
 Release notes written for people who use, run or decide on OAuth Atlas. Each version explains **why** it shipped, **what changed for users**, what changed for operators, the quality evidence behind it and what was still open at release.
 
-[CHANGELOG.md](../CHANGELOG.md) is the terse, line-per-change record (Keep a Changelog format) that engineers scan. This document is the narrative companion and the target of the version link in the site footer. Both are updated in the same commit as every release.
+[CHANGELOG.md](../../CHANGELOG.md) is the terse, line-per-change record (Keep a Changelog format) that engineers scan. This document is the narrative companion and the target of the version link in the site footer. Both are updated in the same commit as every release.
 
 **Versioning:** [Semantic Versioning](https://semver.org/). MAJOR for breaking API or data changes, MINOR for new user-visible capabilities, PATCH for fixes only. Each release is tagged `vX.Y.Z` on `oauth-atlas-main`; production reports its version and commit at `/api/health` and in the site footer.
 
@@ -10,7 +10,8 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [1.4.1](#141--security-patch-for-the-logo-script) | 2026-12-10 | Security patch for the logo script (CodeQL #2) | Patch | pending your commit | [Part 3 → v1.4.1](TESTING.md#v141-2026-12-10) |
+| [1.4.2](#142--documents-in-one-shared-layout) | 2026-12-26 | Documents in one shared layout | Patch | pending your commit | [Part 3 → v1.4.2](TESTING.md#v142-2026-12-26) |
+| [1.4.1](#141--security-patch-for-the-logo-script) | 2026-12-10 | Security patch for the logo script (CodeQL #2) | Patch | `1d0553b` | [Part 3 → v1.4.1](TESTING.md#v141-2026-12-10) |
 | [1.4.0](#140--trust-at-scale) | 2026-12-10 | Trust at scale: freshness, feedback queue, cost ceiling, themes | Minor | `af22dc1` | [Part 3 → v1.4.0](TESTING.md#v140-2026-12-10) |
 | [1.3.1](#131--on-the-portfolio-tested-after-every-deploy) | 2026-12-09 | On the portfolio, tested after every deploy | Patch | `f9b1fb5` | [Part 3 → v1.3.1](TESTING.md#v131-2026-12-09) |
 | [1.3.0](#130--brand-clarity-and-readability) | 2026-12-08 | Brand clarity and readability | Minor | `eb7b7a0` | [Part 3 → v1.3.0](TESTING.md#v130-2026-12-08) |
@@ -20,6 +21,22 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
 
 ---
+
+## 1.4.2 — Documents in one shared layout
+
+**Why this release.** Two of the six repositories kept product and engineering documents apart and four did not, so finding the same document meant learning each repository.
+
+**What changed for users.** The footer's version link opens the release notes at their new address.
+
+**What changed for operators.** Documents are in `docs/product/` and `docs/engineering/`, with an index in each. `npm run check:docs` fails on a broken link, a document missing from its index, a record out of order or a release without a rollback plan. Two pages are new: PRIVACY and SOURCES.
+
+**Also fixed.** One unit test used a fixed date and failed every CI run after 10 December 2026, including all dependency updates (OA-44). The app was never affected.
+
+**Optimised.** One checker replaces checking links by hand; it reads every document in under a second.
+
+**Quality.** See [TESTING.md → v1.4.2](TESTING.md#v142-2026-12-26).
+
+**Rollback.** Return to **1.4.1** (Deployments → the 1.4.1 version → Rollback), then revert the 1.4.2 commit. The footer link in 1.4.1 points to the old address, so it shows GitHub's "not found" page until the commit is reverted too. No data, migration, secret or setting changes.
 
 ## 1.4.1 — Security patch for the logo script
 
@@ -144,7 +161,7 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 **Known issues at release.** Signed-commit rule blocked Desktop commits (OA-21, resolved by the owner before merge); preview builds failed on a Cloudflare default command (OA-22).
 
----
+**Rollback** (added in 1.4.2). Return to **1.1.1** (Deployments → that version → Rollback) and revert the commit. The interface goes back to its earlier look. No data, migration or secret changes.
 
 ## 1.1.1 — Fix the post-deploy smoke test
 
@@ -152,7 +169,7 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 **What changed.** The smoke test targets the workers.dev address of the same Worker (configurable `SMOKE_BASE_URL`); the custom-domain check became a warning. No user-visible change. Fixes OA-14.
 
----
+**Rollback** (added in 1.4.2). Return to **1.1.0**. Only the smoke test changes, so visitors notice nothing.
 
 ## 1.1.0 — Works on bad networks and phones
 
@@ -166,7 +183,7 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 **What changed for operators.** First CI/CD (test → migrate → deploy → smoke), Dependabot, 405 with `Allow` for wrong methods, immutable caching for hashed assets. 52 tests.
 
----
+**Rollback** (added in 1.4.2). Return to **1.0.0**. Offline copies and the slow-network handling are lost. No data, migration or secret changes.
 
 ## 1.0.0 — First public release
 
@@ -179,3 +196,5 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 - Security and privacy by default (strict CSP, same-origin writes, rate limits and daily caps, PII redaction, rotating visitor pseudonyms); W3C tracing and request logs; versioned D1 schema with a data dictionary.
 
 **Quality.** 47/47 automated tests; a source spot-check corrected three claims before launch (see [VERIFICATION.md](VERIFICATION.md)).
+
+**Rollback** (added in 1.4.2). Nothing earlier to return to. Remove the custom domain to take the site offline; the database stays.

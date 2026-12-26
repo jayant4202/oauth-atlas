@@ -13,7 +13,7 @@ export function checkLogo(name, body) {
 }
 
 // Licences that allow us to bundle and serve a logo file (N4). Anything else needs a human decision
-// first and a change here, recorded in docs/DECISIONS.md.
+// first and a change here, recorded in docs/product/DECISIONS.md.
 export const LOGO_LICENCES = ["MIT", "CC0-1.0", "Public domain", "Apache-2.0", "CC-BY-4.0"];
 
 /** Parses public/logos/SOURCES.md → Map(slug → { source, licence }). */

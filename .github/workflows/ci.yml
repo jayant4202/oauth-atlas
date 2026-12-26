@@ -3,7 +3,7 @@
 #
 # Cloudflare Workers Builds deploys the default branch on its own (Git integration, like the
 # portfolio's Cloudflare Pages). For these gates to *block* a bad release, protect the branch with a
-# ruleset that requires these checks, and merge through pull requests (docs/OPERATIONS.md → Releases).
+# ruleset that requires these checks, and merge through pull requests (docs/engineering/OPERATIONS.md → Releases).
 name: CI
 
 on:
@@ -35,6 +35,8 @@ jobs:
       - run: npm ci
       - name: Build (assets, seed, build identity)
         run: npm run build
+      - name: Documents (links, indexes, order, rollback plans)
+        run: npm run check:docs
       - name: Secret scan (gitleaks, full history)
         run: |
           curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.0/gitleaks_8.24.0_linux_x64.tar.gz \

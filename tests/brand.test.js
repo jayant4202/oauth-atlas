@@ -1,6 +1,6 @@
 // v1.3.0: provider logos (bundled, validated, served from this origin), consistent cards with a
 // "See more" dialog, the developer/agentic background and the disclosures-only footer.
-// Each test maps to an ID in docs/TESTING.md → Test case catalogue.
+// Each test maps to an ID in docs/engineering/TESTING.md → Test case catalogue.
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import worker from "../src/index.js";

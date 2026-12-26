@@ -4,7 +4,7 @@
 //   2. validateGuide() enforces what JSON schema can't express for structured outputs (ranges,
 //      lengths, https URLs, and that every claim/source reference resolves). It runs on agent output
 //      before publishing AND on the curated seed guides in tests, so both pass the same gate.
-//   3. docs/DATA-DICTIONARY.md documents each field for humans.
+//   3. docs/engineering/DATA-DICTIONARY.md documents each field for humans.
 
 export const SCHEMA_VERSION = 1;
 

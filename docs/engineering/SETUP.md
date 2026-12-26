@@ -94,7 +94,7 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 | `FRESHNESS_GUIDES_PER_RUN` | 3 | 1–25 | Guides checked per daily cron run |
 | `FRESHNESS_PROBES_PER_GUIDE` | 8 | 1–20 | Live checks re-run per guide |
 | `FEEDBACK_RECHECK_THRESHOLD` | 1 | 1–100 | Distinct visitors reporting "wrong"/"outdated" on one version before it is queued for re-check |
-| `RELEASE_NOTES_URL` | GitHub `docs/VERSION-HISTORY.md` | https only | Where the footer version links |
+| `RELEASE_NOTES_URL` | GitHub `docs/engineering/VERSION-HISTORY.md` | https only | Where the footer version links |
 
 **Secrets** (never vars): `ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`, `TURNSTILE_SECRET`.
 
@@ -104,4 +104,4 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 2. `npm run probe:seed` runs live probes and sets `tested` only where a probe passed.
 3. `npm test`: TC-SCH-01 validates every seed with the production validator.
 4. `npm run db:seed:remote`. The seed is an idempotent upsert: it updates curated version 1 of each app, keeps its feedback, freshness history and re-check items, and leaves a newer published (generated) version in place.
-5. Record what changed in `CHANGELOG.md` and `docs/VERIFICATION.md`.
+5. Record what changed in `CHANGELOG.md` and `docs/engineering/VERIFICATION.md`.

@@ -1,12 +1,12 @@
 # Issues log
 
-_Last updated: 2026-12-10 (v1.4.1). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
+_Last updated: 2026-12-26 (v1.4.2). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
 | Section | What's in it | Count |
 |---|---|---|
 | [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 1 |
-| [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](ROADMAP.md) or watched | 5 |
-| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 44 |
+| [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](../product/ROADMAP.md) or watched | 5 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 45 |
 
 Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
 
@@ -31,6 +31,12 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
 
 ## 3. Fixed
+
+### Fixed in v1.4.2 (2026-12-26)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-44 | 2026-12-26 | Low (tests) | A unit test used a fixed date, so CI failed on every run after 10 December 2026, including all dependency updates. The app was never affected | The test starts from the current time | TC-FR-02 |
 
 ### Fixed in v1.4.1 (2026-12-10)
 

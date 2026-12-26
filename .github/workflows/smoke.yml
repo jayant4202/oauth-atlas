@@ -4,7 +4,7 @@
 #
 # The HTTP checks target the workers.dev address: the same deployed Worker, outside the
 # jayantgoswami.com zone, whose bot protection challenges GitHub's runners (403). TLS and certificate
-# checks still target the custom domain. See docs/OPERATIONS.md → "Smoke test and bot protection".
+# checks still target the custom domain. See docs/engineering/OPERATIONS.md → "Smoke test and bot protection".
 name: Production smoke test
 
 on:

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 // Post-deploy live suite (playwright.live.config.js): the deployed Worker in six browser/device
 // profiles and on a slow network. Read-only on purpose: nothing here starts a generation run, so the
-// suite never spends API credit. IDs LIVE-* are catalogued in docs/TESTING.md.
+// suite never spends API credit. IDs LIVE-* are catalogued in docs/engineering/TESTING.md.
 
 // Pause before each test so the suite stays under the per-visitor API rate limit (about 3 API calls per
 // page load; 4 s apart keeps it near 45 a minute). Override with LIVE_PACE_MS.
@@ -16,7 +16,7 @@ const HEADERS = ["strict-transport-security", "content-security-policy", "x-cont
 
 // On the custom domain, Cloudflare's edge injects a bot-detection snippet (Bot Fight Mode "JavaScript
 // detections") as an inline script whose content changes on every request, so no CSP hash can allow
-// it and the strict CSP blocks it. That block is expected and harmless (docs/ISSUES.md OA-26). Only
+// it and the strict CSP blocks it. That block is expected and harmless (docs/engineering/ISSUES.md OA-26). Only
 // that one violation is tolerated, and only when the snippet is actually in the page; it is reported
 // as an annotation so it stays visible.
 const isEdgeInjectionBlock = (t) => /Executing inline script violates|Refused to execute a script because its hash|Content-Security-Policy: The page.s settings blocked an inline script/.test(t);

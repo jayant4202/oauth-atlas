@@ -26,7 +26,7 @@ Please report privately through GitHub's **Security → Report a vulnerability**
 | T6 | **CSRF / cross-site POST** | Origin check on every POST (same-origin plus `CORS_ORIGINS` allow-list); JSON content type required; no cookies or ambient auth | TC-API-07 |
 | T7 | **Injection into SQL** | Every query is parameterised through `repo.js`. CHECK constraints and foreign keys. Slugs are validated before lookup | TC-API-04, TC-DB-03 |
 | T8 | **Privacy**: storing who searched for what | No raw IP is ever stored. Visitors are `HMAC(VISITOR_HASH_KEY, date‖ip)`, rotated daily. Query text and error messages are PII-redacted before storage. `pii.js` provides AES-GCM `encryptPII` for any future field that must keep PII. Logs are purged after 30 days | TC-API-09, TC-DB-02, TC-PII-01 |
-| T9 | **Misleading guidance** (integrity) | Three evidence labels enforced in code, sources shown per claim, `last_verified`, open issues disclosed, human spot-check per release ([VERIFICATION.md](docs/VERIFICATION.md)), user feedback | TC-SCH-03/05, TC-ORC-03/05 |
+| T9 | **Misleading guidance** (integrity) | Three evidence labels enforced in code, sources shown per claim, `last_verified`, open issues disclosed, human spot-check per release ([VERIFICATION.md](docs/engineering/VERIFICATION.md)), user feedback | TC-SCH-03/05, TC-ORC-03/05 |
 | T10 | **Oversized or malformed input** | Body byte cap (413), JSON-only (415), query length cap, character allow-list, IP and scheme rejection | TC-IN-01/02, TC-API-07 |
 | T11 | **Clickjacking, MIME sniffing, downgrade** | `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, HSTS (2 years, preload), `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, COOP | TC-API-01 |
 | T13 | **Supply chain / CI** | Lockfile and `npm ci`; Dependabot; workflows have `contents: read` only; deploys run in Cloudflare Workers Builds (no deploy credentials in GitHub for normal releases); the optional manual-deploy token is a scoped secret used only by a confirmation-gated `workflow_dispatch` job; app secrets never enter CI; gitleaks + Semgrep on every push | CI |
@@ -53,7 +53,7 @@ Every push and pull request runs, and a release is only tagged when all pass:
 |---|---|---|
 | Secret scan | gitleaks (pre-commit on staged files; CI on full history) | Whole repository |
 | Static analysis | Semgrep `p/javascript`, `p/secrets`, `p/security-audit` (ERROR fails) | `src`, `public`, `scripts` |
-| Code scanning | GitHub CodeQL (repository code-scanning) | Whole repository; open alerts are logged in [ISSUES.md](docs/ISSUES.md) and fixed before the next release (alert #1 fixed in v1.4.0) |
+| Code scanning | GitHub CodeQL (repository code-scanning) | Whole repository; open alerts are logged in [ISSUES.md](docs/engineering/ISSUES.md) and fixed before the next release (alert #1 fixed in v1.4.0) |
 | Dependencies | `npm audit --omit=dev --audit-level=high` | Production dependencies |
 | Unit security suite | Vitest `TC-IN`, `TC-PR`, `TC-CFG`, `TC-PII`, `TC-RL`, `TC-SEC`, `TC-ERR-04` | SSRF, input, secrets, PII, limits, CSP, client error endpoint |
 | HTTP security | Playwright `E2E-SEC-01..03` | Headers, CSRF/content-type/size/method refusals, injection attempts |
@@ -61,8 +61,8 @@ Every push and pull request runs, and a release is only tagged when all pass:
 | Production | `scripts/smoke.sh` after each deploy and daily | Headers, CSP, refusals, TLS expiry |
 | Production (browsers) | `tests/live/` after each deploy and daily (`smoke.yml`) | Headers, strict CSP and trace IDs on pages and API, no cookies, no secrets in config, refusals, enforced-CSP violations in six real browser profiles |
 
-New endpoints, inputs, headers or rendering paths must add tests to these suites ([TESTING.md](docs/TESTING.md#release-testing-policy)).
+New endpoints, inputs, headers or rendering paths must add tests to these suites ([TESTING.md](docs/engineering/TESTING.md#release-testing-policy)).
 
 ## Dependencies
 
-Runtime: `@anthropic-ai/sdk` only, with exact pinned versions and a lockfile committed. Dev: `wrangler`, `vitest`, `@playwright/test`, `@axe-core/playwright`, `@lhci/cli` (never shipped). CI fails on high or critical production advisories; dev-only advisories are tracked in [ISSUES.md](docs/ISSUES.md) (DEP-001).
+Runtime: `@anthropic-ai/sdk` only, with exact pinned versions and a lockfile committed. Dev: `wrangler`, `vitest`, `@playwright/test`, `@axe-core/playwright`, `@lhci/cli` (never shipped). CI fails on high or critical production advisories; dev-only advisories are tracked in [ISSUES.md](docs/engineering/ISSUES.md) (DEP-001).

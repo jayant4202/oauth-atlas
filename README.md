@@ -15,8 +15,8 @@ Type any app name or website and a multi-agent pipeline researches the provider,
 
 - **Live:** https://oauth-atlas.apps.jayantgoswami.com (part of [jayantgoswami.com](https://jayantgoswami.com) prototypes; case study at [jayantgoswami.com/case-studies/oauth-atlas](https://jayantgoswami.com/case-studies/oauth-atlas))
 - **Library:** 9 curated guides covering every difficulty level and five gate types: GitHub, Google Workspace (Gmail), HubSpot, LinkedIn, Microsoft 365, Notion, Salesforce, Slack and Zoom.
-- **What was checked and corrected:** [docs/VERIFICATION.md](docs/VERIFICATION.md)
-- **Reviewer guide and demo script:** [docs/SUBMISSION.md](docs/SUBMISSION.md)
+- **What was checked and corrected:** [docs/engineering/VERIFICATION.md](docs/engineering/VERIFICATION.md)
+- **Reviewer guide and demo script:** [docs/product/SUBMISSION.md](docs/product/SUBMISSION.md)
 
 ---
 
@@ -39,7 +39,7 @@ ANTHROPIC_API_KEY=...
 VISITOR_HASH_KEY=any-long-random-string
 ```
 
-Deploying to Cloudflare is covered in [docs/SETUP.md](docs/SETUP.md#deploy-to-cloudflare). It takes about 10 minutes.
+Deploying to Cloudflare is covered in [docs/engineering/SETUP.md](docs/engineering/SETUP.md#deploy-to-cloudflare). It takes about 10 minutes.
 
 ## How it works
 
@@ -56,7 +56,7 @@ browser ── POST /api/generate (SSE) ──► Worker orchestrator
    7 Publish versioned guide (D1) ─► /g/<slug>, /g/<slug>.md
 ```
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Details: [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md).
 
 ## Key decisions
 
@@ -64,18 +64,18 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 2. **Maker–checker with deterministic gates on either side.** Two LLM roles (Writer and Checker) review each other. Plain code sits between them, so the most important rules don't depend on a prompt being followed.
 3. **Agents research and probe; they don't sign in or submit.** "Attempting setup" here means unauthenticated, safe checks (discovery documents, an authorize request with an unregistered `client_id`, link checks). Creating developer accounts, accepting terms, paying or submitting for review stays with the developer, and every guide says so. That is the honest split between agent and human for this task today.
 4. **A curated library plus on-demand generation.** Nine guides were researched, probed and spot-checked by hand so the page is useful at once and generation cost stays bounded. Asking for an app already in the library returns the cached guide (fresh for 30 days) instead of spending a run.
-5. **One self-contained Cloudflare Worker with D1.** There is no separate front-end host, and the UI is inlined into the bundle. The live progress stream uses SSE over a single POST, so it needs no queue or websocket infrastructure. The design follows the portfolio's [prototype hosting rules](https://github.com/jayant4202/portfolio/blob/main/docs/PROTOTYPES.md): one Worker per prototype, secrets only as Worker secrets, fail-closed spend caps, pseudonymous rate limits and optional Turnstile.
-6. **Everything is configurable.** Models, effort, tool budgets, revision rounds, probe limits, rate limits, caching and logging are Worker vars with clamped defaults ([docs/SETUP.md#configuration](docs/SETUP.md#configuration)).
+5. **One self-contained Cloudflare Worker with D1.** There is no separate front-end host, and the UI is inlined into the bundle. The live progress stream uses SSE over a single POST, so it needs no queue or websocket infrastructure. The design follows the portfolio's [prototype hosting rules](https://github.com/jayant4202/portfolio/blob/portfolio-main/docs/PROTOTYPES.md): one Worker per prototype, secrets only as Worker secrets, fail-closed spend caps, pseudonymous rate limits and optional Turnstile.
+6. **Everything is configurable.** Models, effort, tool budgets, revision rounds, probe limits, rate limits, caching and logging are Worker vars with clamped defaults ([docs/engineering/SETUP.md#configuration](docs/engineering/SETUP.md#configuration)).
 7. **Versioned, structured guides.** Guides are JSON with a `schema_version`, stored as immutable versions, so re-research creates v2 and keeps v1. A Markdown export exists for pasting into tickets or agent context.
 
-More in [docs/DECISIONS.md](docs/DECISIONS.md).
+More in [docs/product/DECISIONS.md](docs/product/DECISIONS.md).
 
 ## Limitations
 
-- **Policy can't be probed.** `tested` covers endpoints and links only. Approval requirements and timelines are at best `sourced`, and provider pages change. Two timeline claims were wrong in the first spot-check ([VERIFICATION.md](docs/VERIFICATION.md)).
+- **Policy can't be probed.** `tested` covers endpoints and links only. Approval requirements and timelines are at best `sourced`, and provider pages change. Two timeline claims were wrong in the first spot-check ([VERIFICATION.md](docs/engineering/VERIFICATION.md)).
 - **Generated guides are only as good as public docs.** Partner programmes such as LinkedIn's are discretionary and barely documented, so those guides will be mostly `uncertain`, which is correct.
 - **No authenticated setup.** The agents never create apps or submit reviews, so steps behind a login aren't verified end to end.
-- **A run takes about 2–4 minutes and is tied to the open connection.** Brief network drops are handled: the page polls the run's status. But if the tab is closed for more than about 30 seconds, the run may stop and is marked `abandoned`; the run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/ROADMAP.md).
+- **A run takes about 2–4 minutes and is tied to the open connection.** Brief network drops are handled: the page polls the run's status. But if the tab is closed for more than about 30 seconds, the run may stop and is marked `abandoned`; the run log keeps the steps completed so far. A queue-based runner is on the [roadmap](docs/product/ROADMAP.md).
 - **Costs are capped, not yet measured live.** Daily per-visitor and global run caps (this deployment: 1 per visitor, 10 for the whole site) plus a per-run token ceiling (`RUN_TOKEN_BUDGET`, 500k tokens). A run is expected to cost roughly $1–3, but no live run has been measured in production yet.
 - **Freshness covers endpoints, not policy.** The re-check job notices when an endpoint or link starts behaving differently; a changed review policy is only caught by reader reports and the release spot-check.
 - **English only.** Provider-specific edge cases (regional clouds, government tenants) are out of scope.
@@ -92,7 +92,7 @@ More in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Deployment
 
-Releases are committed from GitHub Desktop (a pre-commit hook checks for secrets and runs the tests). Cloudflare Workers Builds deploys `oauth-atlas-main`; GitHub Actions runs the CI gates (secrets scan, Semgrep, audit, unit, Playwright on 5 browser projects with accessibility and security checks, Lighthouse) and a smoke test against the deployed commit. Step by step: [docs/OPERATIONS.md](docs/OPERATIONS.md#releases-github-desktop--cloudflare). Testing policy: [docs/TESTING.md](docs/TESTING.md).
+Releases are committed from GitHub Desktop (a pre-commit hook checks for secrets and runs the tests). Cloudflare Workers Builds deploys `oauth-atlas-main`; GitHub Actions runs the CI gates (secrets scan, Semgrep, audit, unit, Playwright on 5 browser projects with accessibility and security checks, Lighthouse) and a smoke test against the deployed commit. Step by step: [docs/engineering/OPERATIONS.md](docs/engineering/OPERATIONS.md#releases-github-desktop--cloudflare). Testing policy: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
 ## Repository layout
 
@@ -103,16 +103,24 @@ public/logos/      provider logos (SVG, validated at build; provenance in SOURCE
 migrations/        D1 schema (numbered, additive)
 seed/guides/       curated guides (JSON) → seed/seed.sql
 scripts/           build-assets, build-seed (validates), probe-seed (live probes), add-logo (logo:add), smoke.sh (production checks)
-tests/             vitest suites (TC-* ids map to docs/TESTING.md → Part 2)
+tests/             vitest suites (TC-* ids map to docs/engineering/TESTING.md → Part 2)
 tests/e2e/         Playwright: pages, features, resilience, security, v1.4.0 themes/re-check (E2E-* ids)
 .githooks/         pre-commit hook (secrets + tests), enabled with git config core.hooksPath .githooks
 .github/workflows/ ci.yml (gates), smoke.yml (post-deploy + daily), deploy-manual.yml (fallback)
-docs/              architecture, setup, operations, observability, security model, data dictionary, verification…
+docs/              product/ and engineering/ documentation
 ```
 
 ## Documentation
 
-[Submission & demo](docs/SUBMISSION.md) · [Architecture](docs/ARCHITECTURE.md) · [Setup & config](docs/SETUP.md) · [Operations](docs/OPERATIONS.md) · [Observability](docs/OBSERVABILITY.md) · [Data dictionary](docs/DATA-DICTIONARY.md) · [Decisions](docs/DECISIONS.md) · [Verification](docs/VERIFICATION.md) · [Testing: strategy, cases and results](docs/TESTING.md) · [Version history](docs/VERSION-HISTORY.md) · [Rollback plan](docs/ROLLBACK.md) · [Issues](docs/ISSUES.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+Start at [docs/](docs/README.md).
+
+| You want | Read |
+|---|---|
+| The product: plans, priorities and reasons | [Product](docs/product/README.md) |
+| To build, run or review it | [Engineering](docs/engineering/README.md) |
+| What changed | [CHANGELOG](CHANGELOG.md) |
+| How it is protected | [SECURITY](SECURITY.md), [PRIVACY](PRIVACY.md) |
+| Where the pictures, icons and fonts come from | [SOURCES](SOURCES.md) |
 
 ## Credentials
 

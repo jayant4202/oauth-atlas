@@ -10,7 +10,7 @@ const nowIso = () => new Date().toISOString();
 /**
  * True when a query failed only because a v1.4.0 table (migration 0002) doesn't exist yet. Reads then
  * fall back to the pre-1.4.0 behaviour, so deploying the code before the migration can't break the
- * library or guide pages (see docs/OPERATIONS.md → Release, OA-25).
+ * library or guide pages (see docs/engineering/OPERATIONS.md → Release, OA-25).
  */
 export const missingV2Table = (e) => /no such table: (recheck_queue|freshness_checks)/i.test(String(e?.message || e));
 
