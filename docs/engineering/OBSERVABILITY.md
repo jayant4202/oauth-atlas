@@ -24,6 +24,8 @@ One JSON line per event. Every field passes through `redactDeep` (emails, phones
 | `unhandled` | error | code (`storage_unavailable` → 503 with Retry-After, else `internal` → 500), message; the response carries the trace id |
 | `client_error` | warn | kind (`error`, `unhandledrejection`, `api`, `render`, `stream`), message (redacted, ≤300 chars), code, status, path, client_trace (the failed request's trace id), build |
 | `purge_done` / `purge_failed` | info / error | |
+| `key_check` | info / warn / error | status (`ok`, `inconclusive`, `failed`), code (v2.0.0) |
+| `key_check_failed`, `key_status_unreadable`, `key_status_not_saved` | warn / error | message (storage problem; generation counts as unavailable) |
 | `freshness_done` | info | checked, changed, recovered, errors, slugs (v1.4.0) |
 | `freshness_changed` | warn | slug, changed, checks (`<check>:<before>-><after>`) |
 | `freshness_guide_failed` / `freshness_failed` / `freshness_skipped` | error / error / info | slug, message / message / reason |
@@ -78,6 +80,7 @@ JOIN apps a ON a.id=g.app_id GROUP BY a.slug, f.kind ORDER BY 3 DESC;
 | `daily_limit` 429s | `request_log.error_code` | Raise `RUNS_PER_DAY_GLOBAL`, or leave it if the cap is doing its job |
 | `limiter_unavailable` | logs | D1 problem. Generation fails closed until it recovers |
 | Open re-check items | `recheck_queue` ([OPERATIONS → Re-check queue](OPERATIONS.md#re-check-queue)) | Re-research or dismiss within a week |
+| `key_check` with status `failed` | logs | The model key doesn't work and generation is off: replace or delete the key |
 | `freshness_changed` | logs | A provider changed behaviour: review the guide, re-research if the change matters |
 | `budget_exceeded` share of runs | `generation_runs.error_code` | Raise `RUN_TOKEN_BUDGET` if real runs hit it; if one query does, it may be abusive |
 | Feedback `outdated` / `wrong` | `feedback` | Already queued for re-check; read comments for detail |

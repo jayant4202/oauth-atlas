@@ -10,7 +10,8 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [1.4.2](#142--documents-in-one-shared-layout) | 2026-12-26 | Documents in one shared layout | Patch | pending your commit | [Part 3 → v1.4.2](TESTING.md#v142-2026-12-26) |
+| [2.0.0](#200--know-in-a-minute-then-follow-the-route) | 2026-12-26 | Redesigned interface; generation offered only when it works | Major | pending your commit | [Part 3 → v2.0.0](TESTING.md#v200-2026-12-26) |
+| [1.4.2](#142--documents-in-one-shared-layout) | 2026-12-26 | Documents in one shared layout | Patch | `70e13ea` | [Part 3 → v1.4.2](TESTING.md#v142-2026-12-26) |
 | [1.4.1](#141--security-patch-for-the-logo-script) | 2026-12-10 | Security patch for the logo script (CodeQL #2) | Patch | `1d0553b` | [Part 3 → v1.4.1](TESTING.md#v141-2026-12-10) |
 | [1.4.0](#140--trust-at-scale) | 2026-12-10 | Trust at scale: freshness, feedback queue, cost ceiling, themes | Minor | `af22dc1` | [Part 3 → v1.4.0](TESTING.md#v140-2026-12-10) |
 | [1.3.1](#131--on-the-portfolio-tested-after-every-deploy) | 2026-12-09 | On the portfolio, tested after every deploy | Patch | `f9b1fb5` | [Part 3 → v1.3.1](TESTING.md#v131-2026-12-09) |
@@ -21,6 +22,43 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
 
 ---
+
+## 2.0.0 — Know in a minute, then follow the route
+
+**Why this release.** The answers were there but hard to reach: on a phone the first provider came after a full screen of introduction, a guide's first step after 2,110 px, and the Google Workspace guide ran to 18 screens. The site also invited visitors to generate guides although every run failed (OA-13).
+
+**What changed for users**
+- **Library.** Nine providers on one screen, one line each: difficulty, your time, what blocks you and the provider's wait. The gate drawing and the bars are drawn from the guide's own data.
+- **Guide.** It opens with the decision, then the steps. Each step says who does it and how well it's supported. Everything else is one tap away and nothing was removed.
+- **Evidence.** The label, note and source links open where the claim is used.
+- **Honest about generation.** When it can't work, the site says the provider isn't covered yet and shows the guides that are.
+- Saved progress, theme and feedback carry over. Old links work, including links to sections and claims.
+
+**What changed for operators**
+- **Database migration `0003`** (additive): table `service_status`, one row. `npm run deploy:ci` applies it.
+- **Key check.** Runs in the daily cron, and in the background when a visitor arrives and the last answer is over a day old. Token counting is free. It can't tell whether the account has credit. A new key is noticed within about an hour.
+- **Settings:** `KEY_CHECK_ENABLED`, `KEY_CHECK_INTERVAL_HOURS`, `KEY_CHECK_RETRY_MINUTES`, `KEY_CHECK_GRACE_HOURS`, `KEY_CHECK_TIMEOUT_MS` ([SETUP](SETUP.md#configuration)).
+- API formats, agent pipeline, evidence rules, limits and budgets are unchanged. `/api/config` answers `enabled: false, reason: "not_configured"` when the key doesn't work, values it already had.
+
+**Why a major version.** No API or stored data breaks. The whole interface is replaced, so the number says so.
+
+**Optimised**
+
+| | v1.4.2 | v2.0.0 |
+|---|---|---|
+| CSS | 38,604 bytes (9,318 compressed) | 25,930 bytes (6,341 compressed) |
+| JavaScript | 72,988 bytes (23,589 compressed) | 76,849 bytes (25,873 compressed) |
+| Library on a 375 px phone | 5,347 px, 6.6 screens | 2,968 px, 3.7 screens |
+| Google Workspace guide on a 375 px phone | 14,856 px, 18.3 screens | 3,790 px, 4.7 screens |
+| Lighthouse, phone and desktop, four pages | 100 in every category, layout shift 0 | the same |
+
+JavaScript grew because it now covers nine more states; CSS shrank by a third and one background image is gone.
+
+**Quality.** See [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26). Not tested: real phones and a live run.
+
+**Known issues at release.** OA-13 stays open until the owner removes or replaces the key; visitors are no longer affected. OA-L1, OA-26 and DEP-001 as before.
+
+**Rollback.** Return to **1.4.2** (Deployments → the 1.4.2 version, commit `70e13ea` → Rollback), then revert the 2.0.0 commit. Effects: the old interface returns and invites visitors to generate again, so set `GENERATION_ENABLED` to `false` if the key still doesn't work. Leave migration `0003` in place: 1.4.2 never reads it. Progress, theme and feedback in visitors' browsers keep working in both directions. Returning visitors get the old files on their next load. The portfolio needs no rollback.
 
 ## 1.4.2 — Documents in one shared layout
 

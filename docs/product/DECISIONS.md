@@ -82,3 +82,20 @@
 
 **Decision:** Dark is the default; Light and System are opt-in and stored in `localStorage` (`oa-theme`). A tiny same-origin classic script (`/theme.js`) in `<head>` applies the choice before first paint; the HTML carries `data-theme="dark"` so the page is dark without JavaScript.
 **Why:** The brand reads as a developer tool and the owner asked for dark by default. An inline script would avoid one request but would need `unsafe-inline` or a hash in the CSP; a cached same-origin file keeps the CSP strict and still prevents a flash.
+
+## D17. The gate and the route, drawn from guide data
+
+**Decision:** The library is one aligned line per provider with range bars; the guide is one route of steps. The visual anchor is a drawing of the approval gate, one per gate type. Three directions were built and scored by someone who hadn't designed them: the route 84, the gates 78, the map 73. The owner chose the best of the route and the gates.
+**Why:** Visitors compare first and read second. The drawing answers "what blocks me" before any text does, and it can't drift from the facts because the guide's gate type picks it.
+**Trade-off:** Bars use a stretched scale so 15 minutes and 40 hours both stay visible. The page says so.
+
+## D18. Everything stays on the page; only the current step is open
+
+**Decision:** The current step is open with its evidence. Other steps show who, how long and how well supported. Later sections are closed. All of it stays in the page, opens from old links and prints in full.
+**Why:** It cuts the longest guide on a phone by about three quarters without deleting a fact. A test compares every guide file with its page (E2E-RD-18).
+
+## D19. Generation is offered only after a free check of the key
+
+**Decision:** Token counting, which Anthropic documents as free, tells us whether the key and models work. No recent success means unavailable. An outage at Anthropic doesn't count against the key for up to 48 hours. A real run that fails on the key switches generation off at once.
+**Why:** A key that exists isn't a key that works (OA-13), and a visitor shouldn't be the one to find out. No answer from the server also counts as unavailable, because a missing button costs less than a broken promise.
+**Trade-off:** One more table, and a new key takes up to an hour to be noticed. The check can't see an empty balance.

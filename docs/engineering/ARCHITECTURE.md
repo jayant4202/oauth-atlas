@@ -9,7 +9,7 @@
                 │   ├─ JSON API  /api/*                                               │
                 │   ├─ SSE run stream  POST /api/generate                             │
                 │   ├─ Orchestrator ──► Researcher · Prober · Writer · Gate · Checker │
-                │   └─ cron 03:17 UTC → retention purge                               │
+                │   └─ cron 03:17 UTC → purge, key check                              │
                 │        │                                                            │
                 │        ▼                                                            │
                 │   D1 (SQLite): apps, guide_versions, sources, runs, steps, logs …   │
@@ -24,8 +24,9 @@
 
 | Component | File | Responsibility |
 |---|---|---|
-| Router / edge | `src/index.js` | Routing, security headers, tracing, per-visitor rate limit, request log, SSE stream, cron (purge, then freshness) |
+| Router / edge | `src/index.js` | Routing, security headers, tracing, per-visitor rate limit, request log, SSE stream, cron (purge, key check, freshness) |
 | Config | `src/config.js` | Single source of every tunable; clamps values; exposes only safe fields to the browser |
+| Key check (v2.0.0) | `src/agents/keycheck.js` | Free token-counting call that decides whether generation is offered. Result in `service_status`; fails closed |
 | Orchestrator | `src/agents/orchestrator.js` | Runs the stages in order, emits step events, enforces the revision bound, assembles the final guide |
 | Researcher agent | `prompts.js` + `llm.js` | Claude with `web_search_20260209` and `web_fetch_20260209`. Returns a JSON dossier of findings, each with a URL and quote |
 | Grounding check | `orchestrator.groundDossier` | Marks a finding `grounded` only if its URL is among the URLs the web tools actually returned |
@@ -81,7 +82,7 @@ The authoritative definitions are `src/lib/guide-schema.js` (`WRITER_SCHEMA`, `v
 
 | Failure | Behaviour |
 |---|---|
-| No API key / generation disabled | Library works. `/api/config` reports `not_configured` and `/new` explains. `POST /api/generate` returns 503 |
+| No API key, a key that doesn't work, or generation disabled | Library works. `/api/config` reports `not_configured` or `disabled_by_operator`, nothing offers generation and `/new` lists the guides. `POST /api/generate` returns 503 |
 | Anthropic API failure (bad key 401/403, rate limit 429, overload 5xx/529, timeout, network) | `classifyLlmError` maps it to `llm_auth`, `llm_rate_limited`, `llm_overloaded`, `llm_timeout` or `llm_unreachable`, with a visitor-safe message (provider error bodies go only to logs). The run is marked failed, **the visitor's daily run is refunded**, and the UI offers *Try again* when the error is retryable |
 | Model refusal / truncation / no JSON | `AgentError` with code `refusal`, `truncated` or `bad_output`. The run is marked failed and the SSE `error` event carries the message and the run-log link |
 | Research finds nothing | Code `no_findings`. Nothing is published |
@@ -105,12 +106,12 @@ The authoritative definitions are `src/lib/guide-schema.js` (`WRITER_SCHEMA`, `v
 | Offline | Service worker: shell + hashed assets cached; guides network-first (4.5 s) then the saved copy, labelled; a plain offline page for unopened routes; offline/online banner |
 | Live runs | SSE idle watchdog (45 s) and dropped-stream fallback to polling `/api/runs/:id` |
 | Races | Each render gets a token; a superseded view's `show()` is a no-op |
-| Speed | Inlined, hashed assets with `modulepreload`; hover/focus prefetch with a 60 s in-memory cache; no fonts or images; reserved main height (CLS 0) |
+| Speed | Inlined, hashed assets with `modulepreload`; hover/focus prefetch with a 60 s in-memory cache; no fonts; one placeholder shaped like the page; reserved main height (CLS 0) |
 | Telemetry | Deduplicated reports (≤ 8 per page) to `/api/client-error`, carrying version and commit |
 
 ## 9. Build, release and deploy
 
-Commits from GitHub Desktop (pre-commit hook: secrets + unit tests) → GitHub Actions `ci.yml` (gitleaks, audit, bundle, Semgrep, unit, Playwright × 5 projects with axe, Lighthouse) → Cloudflare Workers Builds deploys `oauth-atlas-main` (`npm run build`, then D1 migrations and `wrangler deploy`) → `smoke.yml` waits until `/api/health` reports the commit, then runs the smoke checks. Build identity (`version`, `commit`) is generated at build time into `src/generated/build.js`. Details: [OPERATIONS.md](OPERATIONS.md#releases-github-desktop--cloudflare), [TESTING.md](TESTING.md).
+Commits from GitHub Desktop (pre-commit hook: secrets + unit tests) → GitHub Actions `ci.yml` (gitleaks, audit, bundle, Semgrep, unit, Playwright × 6 projects with axe, Lighthouse) → Cloudflare Workers Builds deploys `oauth-atlas-main` (`npm run build`, then D1 migrations and `wrangler deploy`) → `smoke.yml` waits until `/api/health` reports the commit, then runs the smoke checks. Build identity (`version`, `commit`) is generated at build time into `src/generated/build.js`. Details: [OPERATIONS.md](OPERATIONS.md#releases-github-desktop--cloudflare), [TESTING.md](TESTING.md).
 
 ## 10. Keeping guides fresh (v1.4.0)
 

@@ -19,8 +19,8 @@ Every change goes through the same layers as the portfolio repo. They run locall
 | Layer | Tool | What it proves | Command |
 |---|---|---|---|
 | Pre-commit | `.githooks/pre-commit` | No `.dev.vars`/`.env` staged, no secrets in staged changes (gitleaks), unit + regression suite passes. Runs from GitHub Desktop | automatic on commit |
-| Unit + regression | Vitest | Worker routes, agents, evidence gate, maker–checker, prober SSRF guards, rate limits, PII redaction, error classification and refunds, storage failures, client error reporting, config clamping, schema and seed validity, logo safety, UI static checks (77 tests) | `npm test` |
-| End-to-end | Playwright on `wrangler dev` + seeded local D1 | Every page in Chromium, Firefox, WebKit, Android (Pixel 7) and iPhone 14: renders, no console errors or CSP violations, no horizontal overflow; search, filters, sort, cards, progress, feedback, generation UI (mocked) | `npm run test:e2e` |
+| Unit + regression | Vitest | Worker routes, agents, evidence gate, maker–checker, prober SSRF guards, rate limits, PII redaction, error classification and refunds, storage failures, client error reporting, config clamping, schema and seed validity, logo safety, the key check, UI static checks (113 tests) | `npm test` |
+| End-to-end | Playwright on `wrangler dev` + seeded local D1 | Every page in Chromium, Firefox, WebKit, iPad Mini, Android (Pixel 7) and iPhone 14: renders, no console errors or CSP violations, no horizontal overflow; every state at ten sizes in both themes, search, filters, sort, progress, evidence, feedback, generation UI (mocked) | `npm run test:e2e` |
 | Resilience | Playwright request mocking | Retries on 503, persistent 500 with reference and retry, network failure, hung request timeout, 429, Cloudflare HTML 502, render race, generation with no response, dropped stream → polling, daily-limit 429, offline saved copy, offline unopened page, offline banner | part of `test:e2e` |
 | Accessibility | axe-core in Playwright | No serious or critical WCAG 2.1 AA violations on any page (desktop engines) | part of `test:e2e` |
 | Security (HTTP) | Playwright request API | Security headers and trace ids on every route, cross-site/content-type/size/method refusals, path and SQL injection attempts inert, no secrets in config | part of `test:e2e` |
@@ -30,7 +30,7 @@ Every change goes through the same layers as the portfolio repo. They run locall
 | Dependencies | `npm audit` | No high or critical advisories in production dependencies | `npm run audit:prod` |
 | Performance / a11y / SEO | Lighthouse CI | Accessibility ≥ 95 (error); performance, best practices, SEO ≥ 90 (warn) on `/`, a guide, `/new`, `/about` | `npm run lighthouse` |
 | Bundle | `wrangler deploy --dry-run` | The Worker bundles | CI |
-| Post-deploy browser suite | Playwright on the deployed Worker (`tests/live/`) | Every page in Chromium, Firefox, WebKit, iPad Mini, Pixel 7 and iPhone 14 plus a throttled slow-mobile network: renders without console/CSP errors or overflow, identical header and footer, logos load and cards line up, *See more*, Markdown export, security headers and trace IDs on pages and API, API health and refusals, axe. Read-only and paced under the API rate limit. Runs after the smoke test on every deploy and daily | `LIVE_BASE_URL=… npm run test:live` |
+| Post-deploy browser suite | Playwright on the deployed Worker (`tests/live/`) | Every page in Chromium, Firefox, WebKit, iPad Mini, Pixel 7 and iPhone 14 plus a throttled slow-mobile network: renders without console/CSP errors or overflow, identical header and footer, logos load and columns line up, search, Markdown export, security headers and trace IDs on pages and API, API health and refusals, axe. Read-only and paced under the API rate limit. Runs after the smoke test on every deploy and daily | `LIVE_BASE_URL=… npm run test:live` |
 | Production | `scripts/smoke.sh` | 33 live checks (34 with the custom-domain TLS check in CI): health and build commit, API, provider logo, Markdown, 404/405/403/415 handling, CSP and security headers, caching, service worker, manifest, TLS certificate expiry | `npm run smoke` |
 
 ### Release testing policy
@@ -123,9 +123,12 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-LOGO-03 | Brand / API | `/api/guides` and `/api/guides/:slug` return the hashed logo URL; logos are served same-origin as immutable SVG with the security headers | brand |
 | TC-LOGO-04 | Config | `PROVIDER_LOGOS=false` removes logos (monograms everywhere) | brand |
 | TC-LOGO-05 | UI / security | The UI only renders logos from this site's `/logos/` paths; a broken logo falls back to the monogram | brand |
-| TC-UI-08 | UI | Cards: one stretched title link, *See more* outside it, a modal dialog with the full card that returns focus and closes on route change; title ≤ 2 lines, summary ≤ 3 lines | brand |
+| TC-UI-08 | UI | Rows: one stretched title link per provider, nothing cut off or hidden behind a dialog | brand |
 | TC-UI-09 | UI / compliance | The footer contains only the AI-content, no-affiliation/trademark and privacy disclosures plus the version link | brand |
-| TC-UI-10 | UI / security | The background is decorative, same-origin, script-free and hidden for print and forced colours | brand |
+| TC-UI-10 | UI | Every gate type has a drawing, a name and an explanation; the old background is gone | brand |
+| TC-KEY-01..10 | Reliability / cost | Key check: free call only; working, failed, unreachable and stale results; one check for many visitors; storage failure; never blocks a page; a run failing on the key switches generation off | v200 |
+| TC-NF-01 | Routing | Unknown pages answer 404 with the site's page to browsers and JSON to other clients | v200 |
+| TC-DS-01..03 | UI | No gradients, all-caps labels, coloured left borders or remote files; all three evidence labels explained; new cache names | v200 |
 | TC-CFG-05 | Config / security | `RELEASE_NOTES_URL` is configurable, https-only (falls back to the default), exposed as `links.releaseNotes` | brand |
 | TC-REL-01 | Release | `/api/health` and `/api/config` report the build version and commit | release |
 | TC-ERR-03 | Errors / privacy | Client error reports are accepted, PII-redacted and logged | release |
@@ -184,22 +187,22 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-MIG-01 | Deploy order | Pages, feedback and publishing work if migration 0002 hasn't run (OA-25) | v140 |
 | TC-SEC-06 | Security / CSP | The CSP allows Cloudflare's Web Analytics beacon (one script host, one connect host) only when `WEB_ANALYTICS` is on, never with `unsafe-inline`/`unsafe-eval` | release |
 
-### End-to-end (Playwright, `tests/e2e/`, 5 browser projects)
+### End-to-end (Playwright, `tests/e2e/`, 6 browser projects)
 
 | ID | What it proves |
 |---|---|
-| E2E-PG-01 | Each page renders with no console errors, CSP violations or horizontal overflow (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) |
+| E2E-PG-01 | Each page renders with no console errors, CSP violations or horizontal overflow (Chromium, Firefox, WebKit, iPad Mini, Pixel 7, iPhone 14) |
 | E2E-PG-02/03 | Unknown guide shows a helpful view; footer shows the build version |
 | E2E-A11Y-01 | No serious/critical axe (WCAG 2.1 AA) violations on any page |
-| E2E-FT-01..04 | Cards show key facts and open guides; search, filter counts, sort and URL state; empty state; `/` shortcut and exact-match submit |
-| E2E-FT-05..08 | Step progress persists; on-this-page and evidence links jump; feedback once; Markdown export |
-| E2E-FT-09..11 | Generation (mocked): live progress → published guide; provider failure with refund note and retry; disabled state |
+| E2E-FT-01..04 | Rows show key facts and open guides; search, difficulty, sort and address; no match; `/` shortcut and Enter on a single match |
+| E2E-FT-05..08 | Step progress persists; section navigation opens its section and evidence opens in place; feedback once; Markdown export |
+| E2E-FT-09..11 | Generation (mocked): live progress → published guide; provider failure with refund note and retry; unavailable page without a form |
 | E2E-RS-01..06 | 503 retry, persistent 500 with reference + Try again + client error report, network failure, hung request timeout, 429, Cloudflare HTML 502 |
 | E2E-RS-07 | A slow superseded page never overwrites the current one |
 | E2E-RS-08..10 | Generation: no response, dropped stream → polling → success, daily limit without retry loop |
 | E2E-RS-11..13 | Offline: saved copy labelled, unopened page explains, banner appears and clears |
-| E2E-FT-12 | Every card shows its provider logo (loaded); cards in a row have equal height and their facts line up (desktop) |
-| E2E-FT-13 | *See more* opens the whole card (nothing cut off, axe-clean); Esc, Close and the backdrop close it with focus restored; *View guide* inside it navigates |
+| E2E-FT-12 | Every row shows its provider logo (loaded); every column starts at the same place (desktop and tablet) |
+| E2E-FT-13 | The whole row opens the guide and nothing in it is cut off |
 | E2E-FT-14 | A logo that fails to load falls back to the monogram |
 | E2E-FT-15 | The footer shows only the disclosures and the version, which opens the release notes in a new tab safely |
 | E2E-TH-01 | Dark is the default whatever the OS prefers, with no console errors |
@@ -207,11 +210,20 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-TH-03 | System follows the OS, including a live change; `theme-color` follows |
 | E2E-TH-04 | Theme menu by keyboard: arrows move, Esc closes without changing and returns focus, End + Enter picks System (Chromium, Firefox) |
 | E2E-A11Y-02 | No serious/critical axe violations on `/`, a guide and `/new` in the light theme |
-| E2E-GN-01 | A pasted `/new?q=` link fills the form but never starts a run (also after reload); the search box does (OA-29) |
-| E2E-RC-01 | A guide with an open re-check shows the notice with both reasons; only its library card is tagged |
+| E2E-GN-01 | A pasted `/new?q=` link fills the form but never starts a run (also after reload); neither does searching; the Generate button in the app does (OA-29) |
+| E2E-RC-01 | A guide with an open re-check shows the notice with both reasons; only its library row is tagged |
 | E2E-LY-01 | Main content has ≥ 24 px under the header and ≥ 48 px above the footer (OA-30) |
 | E2E-FT-16 | Footer version is semver only; the build is in the tooltip |
-| E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, background); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
+| E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, icon); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
+
+| E2E-RD-01 | 22 states × 2 themes: no sideways scrolling at 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px, phone landscape and 200% zoom; menu always reachable; no axe violations of any severity at 375 and 1280 px (WCAG 2.2 AA) |
+| E2E-RD-02..03 | Generation unavailable, or no answer about it: nothing on any page offers it, and guides still work |
+| E2E-RD-04..06 | Generation available: a quiet, separate action. A failure on the key offers no retry and removes the offer. Progress shows only reported steps |
+| E2E-RD-07..10 | First guides visible without scrolling; pasted addresses; grouped by gate; phone menu |
+| E2E-RD-11 | Main journey in every project: find a provider, read the decision, finish a step, reload, open a claim, reach its source |
+| E2E-RD-12..15 | Keyboard; progress saved by earlier versions; complete printed guide; reduced motion and forced colours |
+| E2E-RD-16..17 | Old addresses, section and claim links, versions, Markdown, 404; Back and Forward |
+| E2E-RD-18 | For each of the nine guides: every fact, claim, label, note, source, step owner and link in the guide file is on the page |
 
 ### Post-deploy live suite (Playwright, `tests/live/`, 6 profiles + slow network)
 
@@ -221,10 +233,10 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 |---|---|
 | LIVE-PG-01 | Each page renders on production with no console errors or enforced-CSP violations and no horizontal overflow, in Chromium, Firefox, WebKit, iPad Mini, Pixel 7 and iPhone 14; the footer shows the version. The only tolerated message is Cloudflare's per-request bot-detection snippet being blocked (OA-26), recorded as an annotation; report-only messages are recorded, not failed |
 | LIVE-PG-02 | Navigation, footer disclosures and font are identical on every page |
-| LIVE-FT-01 | The library lists at least 9 guides, every logo loads, cards in a row have equal height |
-| LIVE-FT-02 | *See more* opens the full card and Esc closes it |
+| LIVE-FT-01 | The library lists at least 9 guides, every logo loads, the columns line up |
+| LIVE-FT-02 | Search finds a guide as you type, and says so when there isn't one |
 | LIVE-FT-03 | A guide shows evidence labels; its Markdown export returns `text/markdown` |
-| LIVE-FT-04 | The generate page shows the per-visitor limit and never starts a run on its own |
+| LIVE-FT-04 | Generation is offered only when `/api/config` says it works, and never starts by itself |
 | LIVE-SEC-01 | Security headers, strict CSP, trace ID and no cookies on every page and API response |
 | LIVE-SEC-02 | Health, config and guides answer; config exposes no secrets |
 | LIVE-SEC-03 | Wrong methods → 405, unknown API paths → 404 |
@@ -246,6 +258,37 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v2.0.0 (2026-12-26)
+
+**Scope:** redesigned interface, free key check, migration `0003`. **Environment:** macOS, Node 24.22.2 (a stand-in: Node isn't installed on this Mac), Playwright 1.65.2, local Worker with a seeded database.
+
+| Layer | Result |
+|---|---|
+| Unit + regression | **113 / 113 passed**, through an adapter because Vitest can't start under the stand-in. New: TC-KEY-01..10, TC-NF-01, TC-DS-01..03 |
+| End-to-end (Playwright, 6 projects) | **432 passed, 330 skipped, 0 failed**. New: E2E-RD-01..18 and the tablet project. Skips are single-engine checks |
+| Accessibility | No axe violations in 22 states, both themes, at 375 and 1280 px |
+| Lighthouse | 100 in every category on `/`, a guide, `/new` and `/about`, phone and desktop; layout shift 0; largest paint 1.2 to 1.5 s on a phone, 0.3 to 0.4 s on desktop |
+| Documents | `check:docs` passes |
+| Looked at | Screenshots of every page and state on phone and desktop, and a printed guide |
+| Not run | `npm audit` and Vitest itself (need Node); real phones; a live run (TC-M-05); the key check against Anthropic (tested with a scripted client); the live suite (after your push) |
+
+**Tests changed because the design changed.** None was removed or weakened without a replacement.
+
+| Test | Change |
+|---|---|
+| TC-UI-08 | Cards and dialog → rows, and no dialog |
+| TC-UI-10 | Background graphic → a drawing, name and explanation for every gate type |
+| E2E-FT-01, 02, 04, 12, 14 | Selectors and wording; difficulty is a select; columns must line up in every row, not only within a card row |
+| E2E-FT-03, 11 | Unavailable wording; guides are listed; no form at all instead of a disabled one |
+| E2E-FT-05, 06, 09, 10 | Wording; evidence opens in place instead of jumping |
+| E2E-FT-13 | *See more* dialog → the whole row opens the guide and nothing is cut off |
+| E2E-PG-02 | "No guide for … yet" with the guides listed |
+| E2E-RS-01, 02, 07 to 12 | Selectors and wording |
+| E2E-TH-01 to 04 | New background colours and row selector |
+| E2E-GN-01, E2E-RC-01 | Search and generate are separate actions; tag wording |
+| E2E-SEC-01, 04, 05 | The removed background is replaced by the icon; selectors. Same checks |
+| LIVE-FT-01, 02, 04 | Rows; search instead of the dialog; accepts either generation state |
 
 ### v1.4.2 (2026-12-26)
 

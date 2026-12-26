@@ -1,5 +1,5 @@
-// v1.3.0: provider logos (bundled, validated, served from this origin), consistent cards with a
-// "See more" dialog, the developer/agentic background and the disclosures-only footer.
+// v1.3.0: provider logos (bundled, validated, served from this origin), comparison rows,
+// gates drawn from guide data and the disclosures-only footer (rows and gates replaced cards in v2.0.0).
 // Each test maps to an ID in docs/engineering/TESTING.md → Test case catalogue.
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
@@ -85,18 +85,14 @@ describe("TC-LOGO: provider logos", () => {
   });
 });
 
-describe("TC-UI: cards, dialog, background and footer", () => {
-  it("TC-UI-08 cards: one stretched title link per card, a See more button outside it, and a modal dialog with the full card", () => {
-    expect(app).toMatch(/h\("article", \{ class: "card app-card"/);
-    expect(app).toMatch(/class: "card-link", href: `\/g\/\$\{g\.slug\}`/);
-    expect(app).toMatch(/class: "see-more", hidden: true, "aria-haspopup": "dialog"/);
-    expect(app).toMatch(/h\("dialog", \{ id: "card-dialog", class: "card-dialog", "aria-labelledby": "card-dialog-title" \}\)/);
-    expect(app).toMatch(/dlg\.showModal\(\)/);
-    expect(app).toMatch(/opener\.focus\(\)/); // focus returns to the button
-    expect(app).toMatch(/getElementById\("card-dialog"\)\?\.close\(\); \/\/ a route change closes any open card/);
+describe("TC-UI: rows, gates and footer", () => {
+  it("TC-UI-08 rows: one stretched title link per provider, with nothing hidden behind a dialog", () => {
+    expect(app).toMatch(/h\("li", \{ class: "row"/);
+    expect(app).toMatch(/h\("a", \{ href: `\/g\/\$\{g\.slug\}`, onfocus: prefetch \}, g\.name\)/);
+    expect(app).not.toMatch(/"dialog"|See more/);
     const css = ASSETS["/styles.css"].body;
-    expect(css).toMatch(/\.card-name \{[^}]*-webkit-line-clamp: 2/);
-    expect(css).toMatch(/\.card-summary \{[^}]*-webkit-line-clamp: 3/);
+    expect(css).toMatch(/\.row a::after \{[^}]*position: absolute; inset: 0/);
+    expect(css).not.toMatch(/line-clamp/);
   });
 
   it("TC-UI-09 the footer holds only the mandatory disclosures and the version link", () => {
@@ -107,14 +103,12 @@ describe("TC-UI: cards, dialog, background and footer", () => {
     expect(footer).toMatch(/<a id="build"/);
   });
 
-  it("TC-UI-10 the background is decorative, same-origin and safe, and is switched off for print and forced colours", () => {
-    const svg = ASSETS["/bg-agents.svg"].body;
-    expect(svg).not.toMatch(/<script|\son[a-z]+=|href="http|url\((?!#)/i);
-    const css = ASSETS["/styles.css"].body;
-    expect(css).toMatch(/body::before, body::after \{[^}]*pointer-events: none/);
-    expect(css).toMatch(/url\("\/bg-agents\.svg"\)/);
-    const hidden = [...css.matchAll(/body::before, body::after \{ display: none; \}/g)].length;
-    expect(hidden).toBeGreaterThanOrEqual(2); // print + forced-colors
+  it("TC-UI-10 every gate type in the guide schema has a drawing, a name and an explanation; the old background is gone", () => {
+    for (const type of ["self_serve", "optional_review", "required_review", "security_assessment", "partner_approval"]) {
+      expect(app, type).toMatch(new RegExp(`${type}: \\["[A-Z][^"]+", "[^"]{20,}"\\]`)); // words
+      expect(app, type).toMatch(new RegExp(`${type}: \\[(post|booth)\\(`)); // drawing
+    }
+    expect(ASSETS["/bg-agents.svg"]).toBeUndefined();
   });
 
   it("TC-CFG-05 release notes link is configurable, https only, and exposed to the browser", () => {

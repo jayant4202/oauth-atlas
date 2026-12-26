@@ -45,4 +45,4 @@ const lines = md.trimEnd().split("\n").filter((l) => !(l.startsWith("|") && l.sp
 const start = lines.findIndex((l) => /^\|---/.test(l)) + 1;
 const table = [...lines.slice(start).filter((l) => l.startsWith("|")), row].sort();
 writeFileSync(sourcesPath, [...lines.slice(0, start), ...table].join("\n") + "\n");
-console.log(`Added public/logos/${slug}.svg (${licence}). Run \`npm run build\`, check the guide card and page, and commit both files.`);
+console.log(`Added public/logos/${slug}.svg (${licence}). Run \`npm run build\`, check the library row and guide page, and commit both files.`);

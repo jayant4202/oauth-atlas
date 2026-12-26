@@ -44,10 +44,10 @@ Full report: [VERIFICATION.md](../engineering/VERIFICATION.md). In short:
 
 ## 4. Demo script (about 5 minutes)
 
-1. **Home page (30 s).** The library cards show difficulty, hands-on time, approval wait and gate type at a glance. Point out that time to build and time to approval are shown separately.
-2. **An easy guide (30 s).** Open GitHub: self-serve, every step marked **Agent** or **You**.
+1. **Home page (30 s).** Each provider is one line: difficulty, your time, what blocks you and the provider's wait. Point out that time to build and time to approval are shown separately.
+2. **An easy guide (30 s).** Open GitHub: no provider review, every step marked **You**, **An agent can do this** or **The provider**.
 3. **A hard guide (90 s).** Open Google (Gmail). Show the scope tiers, the CASA assessment gate, the evidence label on each claim, and the correction note on the verification-time claim, which was found by the spot-check.
-4. **Live generation (2–4 min).** Go to **New guide**, type an app that isn't in the library, and narrate the agent steps as they stream: the researcher's searches, URLs dropped by the grounding check, probe results, the checker's verdict and any revision.
+4. **Live generation (2–4 min).** Only when the menu shows **Generate a guide**: open it, type a provider that isn't in the library, and narrate the agent steps as they stream: the researcher's searches, URLs dropped by the grounding check, probe results, the checker's verdict and any revision.
 5. **The result (30 s).** Open the published page, the Markdown export (`/g/<slug>.md`), and the run log.
 
 ## 5. Checks before submitting

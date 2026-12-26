@@ -5,8 +5,8 @@
 //  - Live generation (POST) and run status are never served from cache.
 // Same-origin GET only. No third-party requests are touched.
 
-const SHELL = "oa-shell-v2";
-const DATA = "oa-data-v2";
+const SHELL = "oa-shell-v3";
+const DATA = "oa-data-v3";
 const MAX_DATA_ENTRIES = 60;
 const NET_TIMEOUT_MS = 4500;
 
