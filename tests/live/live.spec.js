@@ -75,30 +75,27 @@ test.describe("every page, every browser", () => {
 });
 
 test.describe("library and guides", () => {
-  test("LIVE-FT-01 the library lists every guide with a logo, and cards in a row line up", async ({ page }) => {
+  test("LIVE-FT-01 the library lists every guide with a logo, and the columns line up", async ({ page }) => {
     await page.goto("/");
-    const cards = page.locator(".app-card");
+    const cards = page.locator(".row");
     await expect(cards.first()).toBeVisible();
     const n = await cards.count();
     expect(n).toBeGreaterThanOrEqual(9);
-    for (const img of await page.locator(".app-card img").all()) {
+    for (const img of await page.locator(".row img").all()) {
       await img.scrollIntoViewIfNeeded();
       await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
     }
-    const boxes = await cards.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { y: Math.round(r.y + scrollY), h: Math.round(r.height) }; }));
-    const rows = new Map();
-    for (const b of boxes) rows.set(b.y, [...(rows.get(b.y) || []), b.h]);
-    for (const hs of rows.values()) expect(Math.max(...hs) - Math.min(...hs), "card heights in a row").toBeLessThanOrEqual(2);
+    const lefts = await page.locator(".row .theirs").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+    expect(Math.max(...lefts) - Math.min(...lefts), "column alignment").toBeLessThanOrEqual(1);
   });
 
-  test("LIVE-FT-02 'See more' opens the full card and closes with Esc", async ({ page }) => {
+  test("LIVE-FT-02 search finds a guide as you type, and says so when there isn't one", async ({ page }) => {
     await page.goto("/");
-    const more = page.locator(".app-card").getByRole("button", { name: /^See more/ }).first();
-    test.skip(!(await more.count()), "no card is cut off at this screen size");
-    await more.click();
-    await expect(page.locator("#card-dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("#card-dialog")).toHaveCount(0);
+    const search = page.getByRole("searchbox", { name: "Search providers" });
+    await search.fill("slack");
+    await expect(page.locator(".row")).toHaveCount(1);
+    await search.fill("definitely-not-a-provider");
+    await expect(page.locator(".uncovered")).toContainText("No guide for definitely-not-a-provider yet");
   });
 
   test("LIVE-FT-03 a guide shows steps and evidence, and its Markdown export works", async ({ page, request }) => {
@@ -111,12 +108,17 @@ test.describe("library and guides", () => {
     expect(await md.text()).toMatch(/^# /m);
   });
 
-  test("LIVE-FT-04 the generate page shows the per-visitor limit and does not start a run by itself", async ({ page }) => {
+  test("LIVE-FT-04 generation is offered only when it works, and never starts by itself", async ({ page }) => {
     let generated = false;
     page.on("request", (r) => { if (r.url().includes("/api/generate")) generated = true; });
     await page.goto("/new");
     await expect(page.locator("main h1")).toBeVisible();
-    await expect(page.getByText(/Limit: \d+ new guides? per visitor per day/)).toBeVisible();
+    const { generation } = await (await page.request.get("/api/config")).json();
+    if (generation.enabled) await expect(page.getByText(/you can generate \d+ guides? a day/)).toBeVisible();
+    else {
+      await expect(page.locator("main form")).toHaveCount(0);
+      await expect(page.locator("#nav-generate")).toBeHidden();
+    }
     await page.waitForTimeout(1000);
     expect(generated).toBe(false);
   });

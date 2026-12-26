@@ -11,7 +11,7 @@ test("E2E-RS-01 transient 503s are retried and the page loads", async ({ page })
   let n = 0;
   await page.route("**/api/guides", async (r) => (++n <= 2 ? r.fulfill(jsonBody({ error: { code: "storage_unavailable", message: "busy" } }, 503)) : r.fallback()));
   await page.goto("/");
-  await expect(page.locator(".app-card")).toHaveCount(9);
+  await expect(page.locator(".row")).toHaveCount(9);
   expect(n).toBe(3);
 });
 
@@ -27,7 +27,7 @@ test("E2E-RS-02 a persistent server error shows a clear message, a reference and
   expect(sent).toMatchObject({ kind: "api", status: 500, trace: "f".repeat(32) });
   fail = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator(".app-card")).toHaveCount(9);
+  await expect(page.locator(".row")).toHaveCount(9);
   w.assertClean();
 });
 
@@ -65,11 +65,11 @@ test("E2E-RS-07 a slow, superseded page never overwrites the page the user moved
   await page.goto("/about");
   await page.route("**/api/guides/zoom", async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.fallback(); });
   await page.evaluate(() => { history.pushState({}, "", "/g/zoom"); dispatchEvent(new PopStateEvent("popstate")); });
-  await page.getByRole("link", { name: "Library" }).first().click();
-  await expect(page.locator(".app-card").first()).toBeVisible();
+  await page.evaluate(() => document.querySelector("#nav a[href='/']").click()); // the menu is closed on phones
+  await expect(page.locator(".row").first()).toBeVisible();
   await page.waitForTimeout(3500);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator(".app-card").first()).toBeVisible();
+  await expect(page.locator(".row").first()).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).not.toContainText("Zoom");
 });
 
@@ -77,8 +77,8 @@ test("E2E-RS-08 generation: no response before the run starts → clear message 
   await page.route("**/api/config", (r) => r.fulfill(jsonBody(FAST_CONFIG)));
   await page.route("**/api/generate", (r) => r.abort("failed"));
   await page.goto("/new");
-  await page.getByLabel("App name or website").fill("Acme");
-  await page.getByRole("button", { name: "Research and write the guide" }).click();
+  await page.getByLabel("Provider name or website").fill("Acme");
+  await page.getByRole("button", { name: "Generate guide" }).click();
   await expect(page.locator(".run-status")).toContainText("may not have started");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
@@ -91,8 +91,8 @@ test("E2E-RS-09 generation: a dropped stream falls back to polling and still fin
   await page.route("**/api/generate", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: sse }));
   await page.route("**/api/runs/run_drop1", (r) => r.fulfill(jsonBody({ id: "run_drop1", status: "succeeded", result_slug: "slack", steps: [{ seq: 2, agent: "writer", phase: "write", status: "done", message: "Draft ready" }] })));
   await page.goto("/new");
-  await page.getByLabel("App name or website").fill("Acme");
-  await page.getByRole("button", { name: "Research and write the guide" }).click();
+  await page.getByLabel("Provider name or website").fill("Acme");
+  await page.getByRole("button", { name: "Generate guide" }).click();
   await expect(page).toHaveURL(/\/g\/slack$/, { timeout: 20_000 });
 });
 
@@ -100,7 +100,7 @@ test("E2E-RS-10 generation: a 429 daily limit is explained without a retry loop"
   await page.route("**/api/config", (r) => r.fulfill(jsonBody(FAST_CONFIG)));
   await page.route("**/api/generate", (r) => r.fulfill(jsonBody({ error: { code: "visitor_daily_limit", message: "You’ve used today’s 3 guides." } }, 429)));
   await page.goto("/new?q=Acme");
-  await page.getByRole("button", { name: "Research and write the guide" }).click();
+  await page.getByRole("button", { name: "Generate guide" }).click();
   await expect(page.locator(".run-status")).toContainText("today’s 3 guides");
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
@@ -122,7 +122,7 @@ test.describe("offline (service worker)", () => {
     await context.setOffline(true);
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("GitHub");
-    await expect(page.locator(".callout.warn").first()).toContainText("saved on this device");
+    await expect(page.locator(".notice").first()).toContainText("saved on this device");
     await context.setOffline(false);
   });
 
@@ -141,7 +141,7 @@ test.describe("offline (service worker)", () => {
     await page.goto("/");
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await page.reload();
-    await expect(page.locator(".app-card").first()).toBeVisible();
+    await expect(page.locator(".row").first()).toBeVisible();
     await context.setOffline(true);
     await page.goto("/g/hubspot");
     await expect(page.getByRole("heading", { name: /You’re offline|Connection problem/ })).toBeVisible();

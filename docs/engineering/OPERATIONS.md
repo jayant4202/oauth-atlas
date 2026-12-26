@@ -4,7 +4,7 @@
 
 | When | Task |
 |---|---|
-| Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention (freshness history after 400 days), marks `running` runs older than 1 h as `abandoned`. Then the **freshness job** (v1.4.0) re-runs the live checks of up to 3 guides not checked for 7 days |
+| Daily 03:17 UTC (cron) | `purge`: deletes expired counters, deletes logs and runs older than retention (freshness history after 400 days), marks `running` runs older than 1 h as `abandoned`. Then the **key check** (v2.0.0). Then the **freshness job** (v1.4.0) re-runs the live checks of up to 3 guides not checked for 7 days |
 | Weekly | Review the [re-check queue](#re-check-queue): re-research or dismiss each open item |
 | Each release | Follow [Releases](#releases-github-desktop--cloudflare) and the [release testing policy](TESTING.md#release-testing-policy): all CI gates green, update `CHANGELOG.md`, `docs/engineering/VERSION-HISTORY.md`, `docs/product/ROADMAP.md`, `docs/engineering/TESTING.md` (Part 3) and `docs/engineering/VERIFICATION.md` (spot-check ≥10% of claims, timelines first), tag `vX.Y.Z` |
 | Daily 08:47 IST (GitHub Actions) | `smoke.yml` checks production (headers, API, caching, TLS expiry) |
@@ -14,7 +14,7 @@
 
 **Turn generation off immediately** (cost or abuse incident): set `GENERATION_ENABLED` to `false` in `wrangler.jsonc` and run `npm run deploy`, or edit the variable in the dashboard. The library keeps working.
 
-**Rotate the Anthropic key:** `npx wrangler secret put ANTHROPIC_API_KEY`. This takes effect on the next request and needs no redeploy.
+**Rotate the Anthropic key:** `npx wrangler secret put ANTHROPIC_API_KEY`. This needs no redeploy. The site offers generation again once its free check passes, within about an hour of the next visit.
 
 **Rotate the visitor-hash key:** `npx wrangler secret put VISITOR_HASH_KEY`. Existing pseudonyms stop linking, which is harmless because counters are daily.
 
@@ -27,7 +27,7 @@ UPDATE guide_versions SET status='withdrawn' WHERE id='<id>';
 UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 ```
 
-**Re-research one app:** open `/g/<slug>` and click **Re-research** (this sends `force: true` and counts against the caps).
+**Re-research one app:** open `/g/<slug>` and choose **Research this provider again** at the end of the guide, shown only when generation works (this sends `force: true` and counts against the caps).
 
 **Apply a schema change:** add `migrations/000N_<name>.sql` (additive only), then run `npm run db:migrate:local`, `npm test` and `npm run db:migrate:remote` before deploying code that uses it. Reads of new tables must fall back gracefully when the table is missing (see `missingV2Table` in `src/db/repo.js`, TC-MIG-01), so a late migration degrades a feature instead of breaking pages.
 
@@ -35,7 +35,7 @@ UPDATE guide_versions SET status='published' WHERE id='<previous id>';
 
 ### Re-check queue
 
-Guides land here when the freshness job sees a live check flip between pass and fail (`probe_changed`), or when readers report them as wrong or outdated (`feedback`). While an item is open the guide shows a **Needs re-check** notice and its library card a *needs re-check* tag.
+Guides land here when the freshness job sees a live check flip between pass and fail (`probe_changed`), or when readers report them as wrong or outdated (`feedback`). While an item is open the guide shows a **Needs re-check** notice and its library row a *Needs re-check* tag.
 
 ```sql
 -- What needs attention (newest first)
@@ -53,7 +53,7 @@ UPDATE recheck_queue SET status = 'dismissed', resolution = 'reviewed: <why>',
  WHERE app_id = (SELECT id FROM apps WHERE slug = '<slug>') AND status = 'open';
 ```
 
-Run them with `npx wrangler d1 execute oauth-atlas --remote --command "<sql>"`. Items close themselves when a new version is published (**Re-research**, or an updated seed) or, for `probe_changed`, when the checks recover. To re-research, open `/g/<slug>` and click **Re-research** (counts against the caps and costs a run).
+Run them with `npx wrangler d1 execute oauth-atlas --remote --command "<sql>"`. Items close themselves when a new version is published (**Research this provider again**, or an updated seed) or, for `probe_changed`, when the checks recover. To re-research, open `/g/<slug>` and click **Research this provider again** (counts against the caps and costs a run).
 
 **Freshness job.** Runs in the daily cron after the purge. Logs `freshness_done` (counts) and `freshness_changed` (per guide). Turn it off with `FRESHNESS_ENABLED=false`; it makes no model calls, so the only cost is a few outbound requests per guide.
 
@@ -129,7 +129,7 @@ D1 migrations are additive, so older code keeps working against a newer schema. 
 
 | Symptom | Check | Fix |
 |---|---|---|
-| `/new` says generation is off | `/api/config` → `generation.reason` | `not_configured`: set the key secret. `disabled_by_operator`: set the var |
+| `/new` says generation is off | `/api/config` → `generation.reason` | `not_configured`: no key, or the last check failed. See `service_status` and the `key_check` log, then set a working key. `disabled_by_operator`: set the var |
 | Every run fails `bad_output` | `run_failed` logs | Raise `MAX_OUTPUT_TOKENS`; check the model id is valid |
 | Spike in 429 `visitor_limit` from one pseudonym | `request_log` | Expected behaviour. Consider `REQUIRE_TURNSTILE=true` |
 | 5xx on every route | `wrangler tail` | Probably a D1 binding or id problem. Check `wrangler.jsonc` and `/api/health` |

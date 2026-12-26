@@ -12,7 +12,8 @@
 const $view = document.getElementById("view");
 /** Replaces the main view; nested arrays from conditional sections are flattened and empties skipped. */
 const showNow = (...kids) => $view.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
-const state = { config: null, library: null, guides: new Map(), fresh: new Set() };
+// `page` is aborted when the view changes, which removes that view's own listeners and observers.
+const state = { config: null, library: null, guides: new Map(), fresh: new Set(), page: new AbortController(), at: "", scroll: new Map() };
 
 // ---------- tiny DOM helpers ----------
 function h(tag, attrs = {}, ...kids) {
@@ -36,7 +37,7 @@ function safeHref(v) {
 }
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const ext = (url, text) => safeHref(url)
-  ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "ext" }, text || hostOf(url), icon("external", "i-xs"))
+  ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer", class: "ext" }, text || hostOf(url), icon("external", "sm"), h("span", { class: "sr" }, " (opens in a new tab)"))
   : h("span", {}, text || "");
 let toastTimer;
 function toast(msg, kind = "") {
@@ -51,96 +52,136 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } },
 };
 
-// ---------- icons (inline SVG built with the DOM API; stroke icons on a 24px grid) ----------
-const ICONS = {
-  clock: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18", "M12 7v5l3 2"],
-  hourglass: ["M6 3h12", "M6 21h12", "M7 3c0 6 10 6 10 9s-10 3-10 9", "M17 3c0 6-10 6-10 9s10 3 10 9"],
-  shield: ["M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"],
-  link: ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
-  download: ["M12 4v11", "M7 10l5 5 5-5", "M5 20h14"],
-  copy: ["M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z", "M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"],
-  printer: ["M7 9V3h10v6", "M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2", "M7 14h10v7H7z"],
-  refresh: ["M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7"],
-  user: ["M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M4 21c0-4 4-6 8-6s8 2 8 6"],
-  bot: ["M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z", "M12 4v4", "M9 13v1", "M15 13v1"],
-  building: ["M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16", "M16 9h2a2 2 0 0 1 2 2v10", "M8 7h4", "M8 11h4", "M8 15h4", "M3 21h18"],
-  arrow: ["M5 12h14", "M13 6l6 6-6 6"],
-  back: ["M19 12H5", "M11 6l-6 6 6 6"],
-  search: ["M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14", "M20 20l-4-4"],
-  external: ["M14 4h6v6", "M20 4l-9 9", "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"],
-  check: ["M5 12l5 5 9-9"],
-  alert: ["M12 3l10 18H2z", "M12 10v4", "M12 17v.5"],
-  offline: ["M3 3l18 18", "M8.5 16.5a5 5 0 0 1 7 0", "M5 12.9a10 10 0 0 1 4.2-2.6", "M2 8.8a15 15 0 0 1 4.2-2.9", "M17.5 10.4A10 10 0 0 1 19 12.9", "M12 20h.01"],
-  close: ["M6 6l12 12", "M18 6L6 18"],
-  sun: ["M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M12 2v2", "M12 20v2", "M4.9 4.9l1.4 1.4", "M17.7 17.7l1.4 1.4", "M2 12h2", "M20 12h2", "M4.9 19.1l1.4-1.4", "M17.7 6.3l1.4-1.4"],
-  moon: ["M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"],
-  monitor: ["M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M8 20h8", "M12 16v4"],
-  spark: ["M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M6 6l2.5 2.5", "M15.5 15.5L18 18", "M6 18l2.5-2.5", "M15.5 8.5L18 6"],
-};
 const SVGNS = "http://www.w3.org/2000/svg";
-function icon(name, cls = "") {
-  const svg = document.createElementNS(SVGNS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("class", `icon ${cls}`.trim());
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  for (const d of ICONS[name] || []) {
-    const p = document.createElementNS(SVGNS, "path");
-    p.setAttribute("d", d);
-    svg.append(p);
-  }
-  return svg;
+function svg(tag, attrs = {}, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) el.setAttribute(k, String(v));
+  el.append(...kids.flat(Infinity));
+  return el;
 }
 
-// ---------- formatting ----------
+// ---------- icons (one path each, stroked, on a 24px grid) ----------
+const ICONS = {
+  search: "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5L20 20",
+  dark: "M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z",
+  light: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1 1M17.400 17.400l1 1M5.600 18.400l1-1M17.400 6.600l1-1",
+  system: "M4 5h16v11H4zM9 20h6",
+  menu: "M4 8h16M4 16h16",
+  close: "M6 6l12 12M18 6L6 18",
+  you: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 4-6 8-6s8 2 8 6",
+  agent: "M5 9h14v10H5zM12 5v4M9 13v2M15 13v2",
+  provider: "M5 21V4h10v17M15 9h4v12M3 21h18M8 8h4M8 12h4M8 16h4",
+  tested: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6",
+  sourced: "M6 3h9l4 4v14H6zM9 11h7M9 15h7",
+  uncertain: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.700M12 16.500v.2",
+  down: "M6 9l6 6 6-6",
+  share: "M12 15V4M8 8l4-4 4 4M5 12v8h14v-8",
+  check: "M5 12l5 5 9-10",
+  alert: "M12 4l9 16H3zM12 10v4M12 17v.2",
+  offline: "M3 3l18 18M8.500 16.500a5 5 0 0 1 7 0M5 12.900a10 10 0 0 1 4.200-2.600M17.500 10.400A10 10 0 0 1 19 12.900M12 20h.01",
+  external: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5",
+};
+const icon = (name, cls = "") => svg("svg", { class: `icon ${cls}`.trim(), viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false" }, svg("path", { d: ICONS[name] }));
+
+// ---------- words (one name per idea, used on every page) ----------
 const LEVEL = { easy: "Easy", moderate: "Moderate", hard: "Hard", very_hard: "Very hard" };
-const LEVEL_ORDER = { easy: 1, moderate: 2, hard: 3, very_hard: 4 };
 const GATE = {
-  self_serve: "Self-serve — no provider review",
-  optional_review: "Review only to be listed",
-  required_review: "Provider review required",
-  security_assessment: "Review + security assessment",
-  partner_approval: "Partner approval for API access",
+  self_serve: ["No provider review", "The provider doesn’t review your OAuth app."],
+  optional_review: ["Review only to be listed", "It works without a review. You need one only for the provider’s directory."],
+  required_review: ["Provider review", "The provider must approve your OAuth app before outside users can connect."],
+  security_assessment: ["Review and security assessment", "The provider reviews you, then an independent assessor tests your security."],
+  partner_approval: ["Partner approval", "The provider decides who gets access to the API."],
 };
-const GATE_SHORT = { self_serve: "Self-serve", optional_review: "Review to list", required_review: "Review required", security_assessment: "Security assessment", partner_approval: "Partner approval" };
-const OWNER = { agent: ["bot", "Agent can do"], you: ["user", "You"], provider: ["building", "Provider"] };
+const GATES = Object.keys(GATE);
+const gateName = (t) => GATE[t]?.[0] || String(t).replace(/_/g, " ");
+const OWNER = { you: "You", agent: "An agent can do this", provider: "The provider" };
 const EV = {
-  tested: ["Tested", "Shown by a live check an agent ran against the provider."],
-  sourced: ["Sourced", "Stated in a cited page the research agent retrieved."],
-  uncertain: ["Uncertain", "Inferred, community-only, conflicting or estimated. Confirm before relying on it."],
+  tested: ["Tested", "An automated check got this result from the provider’s own site."],
+  sourced: ["Sourced", "A page we retrieved says this."],
+  uncertain: ["Uncertain", "Inferred, disputed or estimated. Confirm it with the provider first."],
 };
-const num = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-function range(min, max, unit) {
-  if (!max) return "None";
-  return min === max ? `${num(min)} ${unit}` : `${num(min)}–${num(max)} ${unit}`;
+const FOR = { development: "Needed to develop", production: "Needed for production", listing: "Needed to be listed" };
+const START = { yes: "Yes", no: "No", unknown: "Not known" };
+
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const hours = (x) => (x < 1 ? `${Math.round(x * 60)} min` : count(Number(x.toFixed(1)), "hour"));
+const days = (d) => (d >= 30 && d % 30 === 0 ? count(d / 30, "month") : d >= 14 ? count(Math.round(d / 7), "week") : count(d, "day"));
+/** "4 to 40 hours", "15 min to 2 hours", or one value when both ends are the same. */
+function between(a, b, unit) {
+  const [x, y] = [unit(a), unit(b)];
+  if (x === y) return y;
+  const same = x.split(" ")[1].replace(/s$/, "") === y.split(" ")[1].replace(/s$/, "");
+  return `${same ? x.split(" ")[0] : x} to ${y}`;
 }
-function waitLabel(min, max) {
-  if (!max) return "No wait";
-  if (max <= 1) return "≤ 1 day";
-  if (!min) return max >= 14 ? `Up to ${Math.round(max / 7)} weeks` : `Up to ${num(max)} days`;
-  if (max >= 14) return min < 7 ? `${num(min)} days – ${Math.round(max / 7)} weeks` : `${Math.round(min / 7)}–${Math.round(max / 7)} weeks`;
-  return `${num(min)}–${num(max)} days`;
-}
+const yourTime = (min, max) => (!max ? "None" : min ? between(min, max, hours) : `Up to ${hours(max)}`);
+const theirWait = (min, max) => (!max ? "None" : min ? between(min, max, days) : `Up to ${days(max)}`);
+/** Ranges are estimates, and the guide says so next to each one. */
+const about = (range) => (/^\d/.test(range) ? `About ${range}` : range);
 function dateLabel(iso) {
   const d = new Date(`${String(iso).slice(0, 10)}T00:00:00Z`);
   return Number.isNaN(d.getTime()) ? String(iso || "") : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
-const levelBadge = (lvl, score) => h("span", { class: `badge lvl-${lvl}` }, `${LEVEL[lvl] || lvl}${score ? ` · ${score}/5` : ""}`);
-const evBadge = (status, text) => h("span", { class: `ev ev-${status}`, title: EV[status]?.[1] || "" }, h("span", { class: "ev-dot", "aria-hidden": "true" }), text || EV[status]?.[0] || status);
-const meter = (level, score) => h("span", { class: `meter lvl-text-${level}`, role: "img", "aria-label": `Difficulty ${score} of 5` }, ...[1, 2, 3, 4, 5].map((i) => h("span", { class: i <= score ? "on" : "" })));
-const HUES = 8;
-const hueOf = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES;
-const monogram = (name, cls = "") => h("span", { class: `mono hue-${hueOf(name)} ${cls}`.trim(), "aria-hidden": "true" }, String(name).replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?");
+const elapsed = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+/** Web addresses inside prose are set in code type and may wrap anywhere. */
+const prose = (t) => String(t ?? "").split(/(https?:\/\/[^\s,;)]+)/).map((x, i) => (i % 2 ? h("code", {}, x) : x));
+
+// ---------- shared pieces ----------
+const notice = (ic, ...kids) => h("div", { class: "notice", role: "note" }, icon(ic), h("div", {}, ...kids));
+const pips = (score) => h("span", { class: "pips", role: "img", "aria-label": `${score} of 5` }, [1, 2, 3, 4, 5].map((i) => h("i", { class: i <= score ? "on" : "" })));
+const evLabel = (status) => h("span", { class: "ev" }, icon(status), EV[status]?.[0] || status);
+const legend = () => h("dl", { class: "legend" }, Object.keys(EV).map((k) => h("div", {}, h("dt", {}, evLabel(k)), h("dd", {}, EV[k][1]))));
+const monogram = (name, cls = "") => h("span", { class: `mono ${cls}`.trim(), "aria-hidden": "true" }, String(name).replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?");
 /** Logo URLs come from the API but are only used if they point at this site's bundled, hashed logos. */
 const safeLogo = (u) => (typeof u === "string" && /^\/logos\/[a-z0-9-]{1,60}\.svg(\?v=[\w-]{10})?$/.test(u) ? u : null);
 /** The provider's logo on a neutral tile, or its monogram when there is no logo (or it fails to load). */
 function brandMark(name, logo, cls = "") {
   const src = safeLogo(logo);
   if (!src) return monogram(name, cls);
-  const img = h("img", { src, alt: "", width: "28", height: "28", decoding: "async", loading: "lazy" });
+  const img = h("img", { src, alt: "", width: "28", height: "28", decoding: "async" });
   const tile = h("span", { class: `logo-tile ${cls}`.trim(), "aria-hidden": "true" }, img);
   img.addEventListener("error", () => tile.replaceWith(monogram(name, cls)), { once: true });
   return tile;
+}
+
+/** The gate, drawn from the guide's own gate type: raised, half raised, down, two barriers, or closed. */
+function gate(type) {
+  const line = (d, cls) => svg("path", { d, class: cls });
+  const post = (x) => line(`M${x} 60V26`, "post");
+  const booth = (x) => [line(`M${x} 60V24h26v36z`, "booth"), line(`M${x + 6} 31h14v11h-14z`, "lamp"), line(`M${x - 4} 23h34`, "roof")];
+  const parts = {
+    self_serve: [post(56), line("M56 30L76 4", "arm")],
+    optional_review: [booth(22), post(62), line("M62 32L112 10", "arm")],
+    required_review: [booth(22), post(62), line("M62 34H124", "arm")],
+    security_assessment: [booth(6), post(44), line("M44 34H84", "arm"), booth(92), post(128), line("M128 34H158", "arm")],
+    partner_approval: [post(34), post(126), line("M34 30H126M34 40H126M34 50H126", "arm"), svg("circle", { cx: 80, cy: 40, r: 9, class: "lock" })],
+  }[type] || [];
+  return svg("svg", { class: "gate", viewBox: "0 0 160 64", "aria-hidden": "true" }, line("M0 58H160", "road"), parts);
+}
+
+// Bars use a stretched (logarithmic) scale, so 15 minutes and 40 hours both stay visible.
+const onScale = (v, max) => Math.min(1, Math.log(v + 1) / Math.log(max + 1));
+const HOURS = (v) => onScale(v * 4, 160), DAYS = (v) => onScale(v, 90);
+/** A range as a stretch of road: solid to the shortest estimate, pale to the longest. */
+function bar(min, max, scale, who) {
+  const line = (cls, to, from = 0) => svg("path", { class: cls, d: `M${(from * 100).toFixed(1)} 5H${(to * 100).toFixed(1)}` });
+  const long = max ? Math.max(0.04, scale(max)) : 0, short = min ? Math.max(0.02, scale(min)) : 0;
+  return svg("svg", { class: `track ${who}`, viewBox: "0 0 100 10", preserveAspectRatio: "none", "aria-hidden": "true" },
+    line("road", 1, long), long ? line("max", long, short) : [], short ? line("min", short) : []);
+}
+
+/** A button that opens a menu: arrow keys, Home, End, Escape, Tab and a tap outside all work. */
+function menuButton(btn, box, items, { startAt = () => 0, signal } = {}) {
+  const open = (i) => { box.hidden = false; btn.setAttribute("aria-expanded", "true"); (items[i] || items[0]).focus(); };
+  const close = (refocus = true) => { if (box.hidden) return; box.hidden = true; btn.setAttribute("aria-expanded", "false"); if (refocus) btn.focus(); };
+  btn.addEventListener("click", () => (box.hidden ? open(startAt()) : close()));
+  btn.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? items.length - 1 : 0); } });
+  box.addEventListener("keydown", (e) => {
+    const i = items.indexOf(document.activeElement);
+    const to = { ArrowDown: (i + 1) % items.length, ArrowUp: (i - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[e.key];
+    if (to != null) { e.preventDefault(); items[to].focus(); } else if (e.key === "Escape") { e.preventDefault(); close(); } else if (e.key === "Tab") close(false);
+  });
+  document.addEventListener("pointerdown", (e) => { if (!box.hidden && !box.parentElement.contains(e.target)) close(false); }, { signal });
+  return close;
 }
 
 // ---------- error reporting (small, redacted server-side, rate-limited here) ----------
@@ -157,69 +198,56 @@ function report(kind, info = {}) {
 window.addEventListener("error", (e) => { if (e.error || e.message) report("error", { message: e.message || String(e.error) }); });
 window.addEventListener("unhandledrejection", (e) => report("unhandledrejection", { message: e.reason?.message || String(e.reason) }));
 
-// ---------- colour theme (dark default · light · system) ----------
+// ---------- colour theme (dark default, light, system) ----------
 // /theme.js applies the saved choice before first paint; this is the picker. The choice is stored on
 // this device only (localStorage "oa-theme"); nothing is sent to the server.
-const THEMES = [["dark", "Dark", "moon"], ["light", "Light", "sun"], ["system", "System", "monitor"]];
-const themeNow = () => { const t = document.documentElement.getAttribute("data-theme"); return THEMES.some(([k]) => k === t) ? t : "dark"; };
+const THEMES = { dark: "Dark", light: "Light", system: "System" };
+const themeNow = () => { const t = document.documentElement.getAttribute("data-theme"); return THEMES[t] ? t : "dark"; };
 const osLight = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   const dark = t === "dark" || (t === "system" && !osLight?.matches);
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0d1017" : "#ffffff"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#111822" : "#f5f8fa"));
 }
 function themePicker() {
   const btn = document.getElementById("theme-btn");
-  const menu = document.getElementById("theme-menu");
-  if (!btn || !menu) return;
-  const items = THEMES.map(([key, label, ic]) => h("button", { type: "button", role: "menuitemradio", class: "theme-item", "data-theme-choice": key, tabindex: "-1" }, icon(ic, "i-sm"), label, icon("check", "i-xs tick")));
-  menu.replaceChildren(...items);
+  const box = document.getElementById("theme-menu");
+  if (!btn || !box) return;
+  const items = Object.keys(THEMES).map((t) => h("button", { type: "button", role: "menuitemradio", "data-theme-choice": t, tabindex: "-1" }, icon(t), THEMES[t]));
+  box.replaceChildren(...items);
   const sync = () => {
     const t = themeNow();
-    const [, label, ic] = THEMES.find(([k]) => k === t);
-    btn.replaceChildren(icon(ic));
-    btn.setAttribute("aria-label", `Colour theme: ${label}`);
-    btn.setAttribute("title", `Colour theme: ${label}`);
+    btn.replaceChildren(icon(t));
+    btn.setAttribute("aria-label", `Colour theme: ${THEMES[t]}`);
     items.forEach((it) => it.setAttribute("aria-checked", String(it.dataset.themeChoice === t)));
   };
-  const open = (focusIdx) => {
-    menu.hidden = false;
-    btn.setAttribute("aria-expanded", "true");
-    (items[focusIdx ?? THEMES.findIndex(([k]) => k === themeNow())] || items[0]).focus();
-  };
-  const close = (refocus = true) => {
-    if (menu.hidden) return;
-    menu.hidden = true;
-    btn.setAttribute("aria-expanded", "false");
-    if (refocus) btn.focus();
-  };
-  const choose = (t) => {
+  const close = menuButton(btn, box, items, { startAt: () => Object.keys(THEMES).indexOf(themeNow()) });
+  box.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-theme-choice]")?.dataset.themeChoice;
+    if (!t) return;
     applyTheme(t);
     try { localStorage.setItem("oa-theme", t); } catch { /* private mode: applies to this page only */ }
     sync();
     close();
-  };
-  btn.addEventListener("click", () => (menu.hidden ? open() : close()));
-  btn.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? items.length - 1 : 0); }
   });
-  menu.addEventListener("click", (e) => { const it = e.target.closest("[data-theme-choice]"); if (it) choose(it.dataset.themeChoice); });
-  menu.addEventListener("keydown", (e) => {
-    const i = items.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); close(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
-    else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
-    else if (e.key === "Tab") close(false);
-  });
-  document.addEventListener("pointerdown", (e) => { if (!menu.hidden && !e.target.closest(".theme")) close(false); });
   osLight?.addEventListener?.("change", () => { if (themeNow() === "system") applyTheme("system"); });
   // Another tab changed the theme: follow it.
-  window.addEventListener("storage", (e) => { if (e.key === "oa-theme" && THEMES.some(([k]) => k === e.newValue)) { applyTheme(e.newValue); sync(); } });
+  window.addEventListener("storage", (e) => { if (e.key === "oa-theme" && THEMES[e.newValue]) { applyTheme(e.newValue); sync(); } });
   sync();
 }
 themePicker();
+
+// ---------- menu on phones ----------
+const $nav = document.getElementById("nav"), $burger = document.getElementById("nav-btn");
+function toggleNav(open) {
+  $nav.classList.toggle("open", open);
+  $burger.setAttribute("aria-expanded", String(open));
+  $burger.replaceChildren(icon(open ? "close" : "menu"));
+}
+$burger.addEventListener("click", () => toggleNav(!$nav.classList.contains("open")));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $nav.classList.contains("open")) { toggleNav(false); $burger.focus(); } });
+document.addEventListener("pointerdown", (e) => { if ($nav.classList.contains("open") && !e.target.closest(".topbar")) toggleNav(false); });
+toggleNav(false);
 
 // ---------- API (timeouts, retries, classification, offline) ----------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -278,8 +306,18 @@ async function api(path, opts = {}) {
   if (lastErr.status >= 500 && lastErr.code !== "offline") report("api", { message: `${method} ${path.split("?")[0]}: ${lastErr.message}`, code: lastErr.code, status: lastErr.status, trace: lastErr.trace });
   throw lastErr;
 }
+/**
+ * Site settings. Generation counts as available only on a fresh answer from the server: with no answer,
+ * or a saved copy, nothing offers it. Only a fresh answer is remembered, so the next page asks again.
+ */
 async function config() {
-  return (state.config ||= await api("/api/config", { retries: 2, timeoutMs: 8000 }).catch(() => ({ generation: { enabled: false, reason: "unreachable" } })));
+  if (state.config) return state.config;
+  let cfg;
+  try { cfg = await api("/api/config", { retries: 2, timeoutMs: 8000 }); } catch { cfg = {}; }
+  if (cfg.generation && !cfg.__offline) state.config = cfg;
+  else cfg = { ...cfg, generation: { ...cfg.generation, enabled: false, reason: "unreachable" } };
+  document.getElementById("nav-generate").hidden = !cfg.generation.enabled;
+  return cfg;
 }
 async function library(force = false) {
   if (!state.library || force) {
@@ -307,7 +345,7 @@ const $net = document.getElementById("netbar");
 function updateNet() {
   const offline = navigator.onLine === false;
   $net.hidden = !offline;
-  $net.replaceChildren(...(offline ? [icon("offline", "i-sm"), " You’re offline. Guides you’ve opened before still work; generating new guides needs a connection."] : []));
+  $net.replaceChildren(...(offline ? [icon("offline"), h("span", {}, "You’re offline. Guides you’ve opened before still work.")] : []));
 }
 window.addEventListener("online", () => { updateNet(); toast("Back online", "ok"); });
 window.addEventListener("offline", updateNet);
@@ -318,38 +356,55 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
 
 /** Full-page error with a retry button and the request's trace reference (for support). */
 function errorView(e, retry) {
-  const heading = { offline: "You’re offline", network: "Connection problem", timeout: "This is taking too long", rate_limited: "Slow down a little", not_found: "Not found" }[e.code]
+  const heading = { offline: "You’re offline", network: "Connection problem", timeout: "This is taking too long", rate_limited: "Slow down a little", not_found: "Page not found" }[e.code]
     || (e.status >= 500 || e.code === "unavailable" ? "Service hiccup" : "Something went wrong");
-  return h("div", { class: "empty" },
-    h("div", { class: "empty-icon" }, icon(e.code === "offline" || e.code === "network" ? "offline" : "alert")),
+  const again = retry && e.code !== "not_found";
+  return h("div", { class: "narrow stack" },
     h("h1", {}, heading),
-    h("p", { class: "muted" }, e.message),
-    h("div", { class: "row center" },
-      retry && e.code !== "not_found" ? h("button", { class: "btn btn-primary", type: "button", onclick: retry }, icon("refresh", "i-sm"), "Try again") : null,
-      h("a", { class: "btn", href: "/" }, "Back to the library")),
-    e.trace ? h("p", { class: "small muted mt" }, "Reference: ", h("code", {}, e.trace)) : null);
+    h("p", { class: "lede" }, e.message),
+    h("div", { class: "actions" },
+      again ? h("button", { class: "btn primary", type: "button", onclick: retry }, "Try again") : null,
+      h("a", { class: again ? "btn" : "btn primary", href: "/" }, "Back to the library")),
+    e.trace ? h("p", { class: "small muted" }, "Reference: ", h("code", {}, e.trace)) : null);
 }
-const skeleton = (n = 6) => h("div", { class: "grid", "aria-busy": "true", "aria-label": "Loading" }, ...Array.from({ length: n }, () => h("div", { class: "card skel" }, h("div", { class: "row" }, h("div", { class: "skel-box" }), h("div", { class: "skel-line w60" })), h("div", { class: "skel-line" }), h("div", { class: "skel-line w80" }), h("div", { class: "skel-line w40" }))));
+/** One placeholder per page type, shaped like the page that replaces it. */
+function placeholder(path) {
+  const rows = (n) => h("div", { class: "skel-rows" }, Array.from({ length: n }, () => h("i", { class: "skel" })));
+  return h("div", { class: "loading", "aria-busy": "true" }, h("p", { class: "sr", role: "status" }, "Loading"),
+    path === "/" ? [libraryIntro(), h("i", { class: "skel skel-tools" }), rows(9)]
+      : path.startsWith("/g/") ? [h("i", { class: "skel skel-title" }), h("i", { class: "skel skel-facts" }), rows(6)]
+        : h("i", { class: "skel skel-title" }));
+}
 
 // ---------- router ----------
 let renderSeq = 0;
+const here = () => location.pathname + location.search;
 /** `state.autostart` marks an in-app request to start generating (see viewNew); a pasted or cross-site link never carries it. */
 function navigate(path, replace = false, navState = {}) {
+  state.scroll.set(state.at, window.scrollY);
   if (replace) history.replaceState(navState, "", path); else history.pushState(navState, "", path);
   render();
 }
+/** Changes the address without changing the page (search and filters). */
+function readdress(path) { if (path !== here()) history.replaceState({}, "", path); state.at = here(); }
 /** decodeURIComponent that returns null instead of throwing on a malformed address (e.g. /g/%E0). */
 const decode = (s) => { try { return decodeURIComponent(s); } catch { return null; } };
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("a[data-nav], a[href^='/']");
-  if (!a || a.target === "_blank" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.getAttribute("href").endsWith(".md")) return;
+  const a = e.target.closest("a[href^='/']");
+  if (!a || a.target === "_blank" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.hasAttribute("download")) return;
   const href = a.getAttribute("href");
-  if (href.startsWith("#")) return;
+  if (/\.md$/.test(href)) return;
   e.preventDefault();
-  if (href === location.pathname + location.search) return;
+  toggleNav(false);
+  if (href === here()) { window.scrollTo(0, 0); return; }
   navigate(href, false, a.hasAttribute("data-autostart") ? { autostart: true } : {});
 });
-window.addEventListener("popstate", () => render());
+// Back and Forward. A link inside the page only changes the #part, which the page itself handles.
+window.addEventListener("popstate", () => {
+  if (here() === state.at) return;
+  state.scroll.set(state.at, window.scrollY);
+  render({ restore: true });
+});
 document.addEventListener("keydown", (e) => {
   if (e.key !== "/" || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
   const s = document.querySelector("input[type=search]");
@@ -363,15 +418,19 @@ async function render(opts = {}) {
   const show = (...kids) => { if (current()) showNow(...kids); };
   const quiet = opts.quiet === true; // background refresh: no loading placeholder, keep scroll and focus
   const path = location.pathname;
-  document.getElementById("card-dialog")?.close(); // a route change closes any open card
-  for (const a of document.querySelectorAll("nav a")) {
-    const on = a.getAttribute("href") === path || (path.startsWith("/g/") && a.getAttribute("href") === "/") || (path.startsWith("/runs/") && a.getAttribute("href") === "/new");
+  state.quiet = quiet;
+  state.at = here();
+  state.page.abort();
+  state.page = new AbortController();
+  for (const a of $nav.querySelectorAll("a")) {
+    const to = a.getAttribute("href");
+    const on = to === path || (path.startsWith("/g/") && to === "/") || (path.startsWith("/runs/") && to === "/new");
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
   if (!quiet) {
-    showNow(path === "/" ? [h("div", { class: "hero skel-hero" }), skeleton()] : h("div", { class: "loading", "aria-busy": "true" }, h("span", { class: "spinner", "aria-hidden": "true" }), "Loading…"));
+    showNow(placeholder(path));
     setTimeout(() => {
-      if (current() && $view.querySelector("[aria-busy=true]") && !$view.querySelector(".slow")) $view.prepend(h("p", { class: "callout slow", role: "status" }, "Still loading. Your connection seems slow; we’ll keep trying."));
+      if (current() && $view.querySelector("[aria-busy=true]")) $view.prepend(h("p", { class: "notice", role: "status" }, "Still loading. Your connection seems slow; we’ll keep trying."));
     }, 6000);
   }
   try {
@@ -387,381 +446,361 @@ async function render(opts = {}) {
     show(errorView(e, () => render()));
   }
   if (quiet || !current()) return;
-  // Move focus to the new page for screen readers, unless the visitor is using the theme menu or a
-  // dialog while the page loaded (taking focus from them would close what they were working in).
-  if (!document.activeElement?.closest?.(".theme, dialog")) $view.focus({ preventScroll: true });
-  if (!location.hash) window.scrollTo(0, 0);
+  // Move focus to the new page for screen readers, unless the visitor is using the theme menu while the
+  // page loaded (taking focus from it would close what they were working in).
+  if (!document.activeElement?.closest?.(".pick")) $view.focus({ preventScroll: true });
+  if (!location.hash) window.scrollTo(0, (opts.restore && state.scroll.get(state.at)) || 0);
 }
 
-// ---------- Home / library ----------
+// ---------- library ----------
+const byName = (a, b) => a.name.localeCompare(b.name);
+const byWait = (a, b) => (a.wait_days_max - b.wait_days_max) || (a.wait_days_min - b.wait_days_min);
+const byLevel = (a, b) => (a.difficulty_score - b.difficulty_score) || byWait(a, b);
 const SORTS = {
-  name: ["Name A–Z", (a, b) => a.name.localeCompare(b.name)],
-  easiest: ["Easiest first", (a, b) => (LEVEL_ORDER[a.difficulty] - LEVEL_ORDER[b.difficulty]) || (a.difficulty_score - b.difficulty_score) || a.name.localeCompare(b.name)],
-  hardest: ["Hardest first", (a, b) => (LEVEL_ORDER[b.difficulty] - LEVEL_ORDER[a.difficulty]) || (b.difficulty_score - a.difficulty_score) || a.name.localeCompare(b.name)],
-  wait: ["Shortest wait", (a, b) => (a.wait_days_max - b.wait_days_max) || a.name.localeCompare(b.name)],
-  verified: ["Recently verified", (a, b) => String(b.last_verified).localeCompare(String(a.last_verified)) || a.name.localeCompare(b.name)],
+  easiest: ["Easiest first", (a, b) => byLevel(a, b) || byName(a, b)],
+  hardest: ["Hardest first", (a, b) => byLevel(b, a) || byName(a, b)],
+  wait: ["Shortest wait", (a, b) => byWait(a, b) || byName(a, b)],
+  gate: ["By approval gate", (a, b) => (GATES.indexOf(a.gate_type) - GATES.indexOf(b.gate_type)) || byLevel(a, b) || byName(a, b)],
+  name: ["Name", byName],
+  verified: ["Recently verified", (a, b) => String(b.last_verified).localeCompare(String(a.last_verified)) || byName(a, b)],
 };
+const DEFAULT_SORT = "easiest";
+
+const libraryIntro = () => h("div", { class: "intro" },
+  h("h1", {}, "How hard is your OAuth approval?"),
+  h("p", { class: "lede" }, "Your work, the gate and the wait for each provider, with evidence for every claim."));
+
+const fact = (cls, name, value, ...more) => h("div", { class: `fact ${cls}` }, h("span", { class: "k" }, name), h("span", { class: "v" }, value), more);
+/** One provider as one line: who, how hard, your work, the gate, their wait. The whole row is the link. */
+function row(g, heading = "h2") {
+  const prefetch = () => { if (canPrefetch()) fetchGuide(g.slug).catch(() => {}); };
+  const tag = g.needs_recheck ? "Needs re-check" : g.origin === "generated" ? "Written by agents" : null;
+  return h("li", { class: "row", onpointerenter: prefetch },
+    h("div", { class: "who" }, brandMark(g.name, g.logo),
+      h("div", {}, h(heading, {}, h("a", { href: `/g/${g.slug}`, onfocus: prefetch }, g.name)), tag ? h("p", { class: "tag" }, tag) : null)),
+    fact("level", "Difficulty", LEVEL[g.difficulty] || g.difficulty, pips(g.difficulty_score)),
+    fact("yours", "Your time", yourTime(g.hands_on_hours_min, g.hands_on_hours_max), bar(g.hands_on_hours_min, g.hands_on_hours_max, HOURS, "you")),
+    fact("block", "What blocks you", gateName(g.gate_type), gate(g.gate_type)),
+    fact("theirs", "Provider’s wait", theirWait(g.wait_days_min, g.wait_days_max), bar(g.wait_days_min, g.wait_days_max, DAYS, "them")));
+}
+function columnHeads() {
+  const ticks = (scale, list) => h("span", { class: "ticks" }, list.map(([v, t]) => { const e = h("i", {}, t); e.style.left = `${scale(v) * 100}%`; return e; }));
+  return h("div", { class: "heads", "aria-hidden": "true" }, h("span", {}, "Provider"), h("span", {}, "Difficulty"),
+    h("span", {}, "Your time", ticks(HOURS, [[1, "1 h"], [8, "8 h"], [40, "40 h"]])),
+    h("span", {}, "What blocks you"),
+    h("span", {}, "Provider’s wait", ticks(DAYS, [[1, "Day"], [7, "Week"], [30, "1 mo"], [90, "3 mo"]])));
+}
+const gateCard = (type, tag) => h("div", { class: "gate-card" }, gate(type), h("div", {}, h(tag, {}, GATE[type][0]), h("p", { class: "small muted" }, GATE[type][1])));
+/** The comparison: column heads, then the rows, grouped under each gate when sorted by gate. */
+function comparison(list, sort, heading) {
+  const rows = (gs, tag) => h("ul", { class: "routes" }, gs.map((g) => row(g, tag)));
+  return h("div", { class: `compare${sort === "gate" ? " by-gate" : ""}` },
+    h("p", { class: "small muted note" }, "Times are estimates: solid is the shortest, pale the longest. Bars stretch short times so you can see them."),
+    columnHeads(),
+    sort === "gate" ? GATES.map((t) => [t, list.filter((g) => g.gate_type === t)]).filter(([, gs]) => gs.length).map(([t, gs]) => h("section", { class: "gate-group" }, gateCard(t, "h2"), rows(gs, "h3"))) : rows(list, heading));
+}
+const gatesExplained = () => h("details", { class: "tip" }, h("summary", {}, "What the five gates mean", icon("down")), h("div", { class: "gates" }, GATES.map((t) => gateCard(t, "h3"))));
+
+const perDay = (cfg) => (cfg.generation.perVisitorPerDay ? `, and you can generate ${count(cfg.generation.perVisitorPerDay, "guide")} a day` : "");
+const TAKES = "about 2 to 4 minutes";
+/** Capitalises a name typed in lower case; leaves "HubSpot" or "airtable.com" as they are. */
+const asName = (s) => (/^[a-z][a-z ]*$/.test(s) ? s.replace(/^./, (c) => c.toUpperCase()) : s);
+/** No guide for this provider. The two states differ only in whether a new guide can be started. */
+function notCovered(name, cfg, tag = "h2") {
+  const on = cfg.generation.enabled;
+  return h("div", { class: "narrow stack uncovered" }, h(tag, {}, `No guide for ${asName(name)} yet`),
+    on ? h("p", {}, `AI agents can research it now. It takes ${TAKES}${perDay(cfg)}.`)
+      : h("p", {}, "OAuth Atlas doesn’t cover this provider, and new guides can’t be generated right now. These are the guides you can use today."),
+    on ? h("div", { class: "actions" }, h("a", { class: "btn primary", href: `/new?q=${encodeURIComponent(name)}`, "data-autostart": true }, `Generate a guide for ${asName(name)}`)) : null);
+}
+const savedLibrary = (lib) => (lib.offline ? notice("offline", "You’re seeing the library saved on this device. It may be out of date.") : null);
 
 async function viewHome(show) {
-  document.title = "OAuth Atlas — how hard is it to ship an OAuth app?";
+  document.title = "OAuth Atlas — how hard is your OAuth approval?";
   const [lib, cfg] = await Promise.all([library(), config()]);
   const guides = lib.guides;
   const params = new URLSearchParams(location.search);
-  let filter = LEVEL[params.get("level")] ? params.get("level") : "all";
-  let sort = SORTS[params.get("sort")] ? params.get("sort") : "name";
+  let level = LEVEL[params.get("level")] ? params.get("level") : "";
+  let sort = SORTS[params.get("sort")] ? params.get("sort") : DEFAULT_SORT;
   let q = params.get("q") || "";
 
-  const syncUrl = () => {
+  const input = h("input", { type: "search", id: "q", placeholder: "Search providers", "aria-label": "Search providers", "aria-keyshortcuts": "/", value: q, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
+  const status = h("p", { class: "sr", role: "status" });
+  const results = h("div", { id: "library" });
+  /** Matches a name, category or website; a pasted address is compared by its host. */
+  const matches = (g, t) => {
+    if (!t) return true;
+    const host = /[./]/.test(t) ? hostOf(/^https?:/.test(t) ? t : `https://${t}`) : "";
+    const site = hostOf(g.website || "");
+    return [g.name, g.slug.replace(/-/g, " "), g.slug, g.category, site].some((x) => String(x || "").toLowerCase().includes(t)) || Boolean(host && site && (host === site || host.endsWith(`.${site}`)));
+  };
+  const found = () => { const t = q.trim().toLowerCase(); return guides.filter((g) => (!level || g.difficulty === level) && matches(g, t)).sort(SORTS[sort][1]); };
+  const draw = () => {
     const p = new URLSearchParams();
     if (q.trim()) p.set("q", q.trim());
-    if (filter !== "all") p.set("level", filter);
-    if (sort !== "name") p.set("sort", sort);
-    const next = `/${p.toString() ? `?${p}` : ""}`;
-    if (next !== location.pathname + location.search) history.replaceState({}, "", next);
+    if (level) p.set("level", level);
+    if (sort !== DEFAULT_SORT) p.set("sort", sort);
+    readdress(`/${p.size ? `?${p}` : ""}`);
+    const list = found(), name = q.trim();
+    // A search that misses only because of the difficulty filter isn't a provider we don't cover.
+    const missing = !list.length && name && !guides.some((g) => matches(g, name.toLowerCase()));
+    status.textContent = list.length ? count(list.length, "guide") : missing ? `No guide for ${name} yet` : "No guides match";
+    results.replaceChildren(...[
+      missing ? notCovered(name, cfg) : null,
+      !list.length && !missing ? h("div", { class: "narrow stack uncovered" }, h("h2", {}, "No guides match"), h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => { level = ""; levels.value = ""; draw(); levels.focus(); } }, "Show every difficulty"))) : null,
+      list.length || missing ? comparison(list.length ? list : [...guides].sort(SORTS[sort][1]), sort, "h2") : null,
+    ].flat(Infinity).filter(Boolean));
   };
+  const pick = (label, options, value, onpick) => { const s = h("select", { "aria-label": label, onchange: () => onpick(s.value) }, options.map(([k, t]) => h("option", { value: k, selected: k === value }, t))); return s; };
+  const levels = pick("Difficulty", [["", "Any difficulty"], ...Object.entries(LEVEL)], level, (v) => { level = v; draw(); });
+  const sorts = pick("Sort guides", Object.entries(SORTS).map(([k, [t]]) => [k, t]), sort, (v) => { sort = v; draw(); });
+  input.addEventListener("input", () => { q = input.value; draw(); });
+  // Enter opens the guide when the search leaves exactly one. It never starts a new one.
+  const form = h("form", { class: "search", role: "search", onsubmit: (e) => { e.preventDefault(); const list = found(); if (q.trim() && list.length === 1) navigate(`/g/${list[0].slug}`); else input.blur(); } }, icon("search"), input);
 
-  const input = h("input", { type: "search", id: "q", placeholder: "Search apps or paste a website", "aria-label": "App name or website", value: q, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
-  const grid = h("div", { class: "grid", id: "library" });
-  const status = h("p", { class: "result-count", "aria-live": "polite" });
-  const genBtn = h("button", { class: "btn btn-primary", type: "submit" }, "Find or generate");
-
-  const matches = (g, needle) => !needle || g.name.toLowerCase().includes(needle) || g.slug.includes(needle.replace(/[^a-z0-9]+/g, "-")) || (g.website || "").toLowerCase().includes(needle) || (g.category || "").toLowerCase().includes(needle);
-  const draw = () => {
-    const needle = q.trim().toLowerCase();
-    const list = guides.filter((g) => (filter === "all" || g.difficulty === filter) && matches(g, needle)).sort(SORTS[sort][1]);
-    clampObserver?.disconnect();
-    grid.replaceChildren(...list.map(card));
-    for (const c of chips.querySelectorAll(".chip")) {
-      const lvl = c.dataset.level;
-      c.querySelector(".count").textContent = String(guides.filter((g) => (lvl === "all" || g.difficulty === lvl) && matches(g, needle)).length);
-    }
-    if (!list.length) {
-      status.replaceChildren();
-      grid.replaceChildren(h("div", { class: "card empty-card" },
-        h("h3", { class: "mt0" }, needle ? `No guide for “${q.trim()}” yet` : "No guides match this filter"),
-        needle
-          ? h("p", { class: "muted" }, cfg.generation?.enabled ? "Agents can research it now. It takes about 2–4 minutes and every claim is labelled with its evidence." : "Live generation is off on this deployment, so only the library is available.")
-          : h("p", { class: "muted" }, "Try another difficulty level."),
-        needle && cfg.generation?.enabled ? h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(q.trim())}`, "data-autostart": true }, icon("spark", "i-sm"), `Generate a guide for “${q.trim()}”`) : h("button", { class: "btn", type: "button", onclick: () => { q = ""; input.value = ""; filter = "all"; setChip(); syncUrl(); draw(); } }, "Clear search and filters")));
-    } else status.textContent = list.length === guides.length ? `${guides.length} guides` : `Showing ${list.length} of ${guides.length} guides`;
-  };
-  input.addEventListener("input", () => { q = input.value; syncUrl(); draw(); });
-
-  const form = h("form", { class: "search", role: "search", onsubmit: (e) => {
-    e.preventDefault();
-    const val = input.value.trim();
-    if (!val) { input.focus(); return; }
-    const lc = val.toLowerCase();
-    const exact = guides.find((g) => g.name.toLowerCase() === lc || g.slug === lc || hostOf(g.website || "") === hostOf(/^https?:/.test(lc) ? lc : `https://${lc}`));
-    if (exact) return navigate(`/g/${exact.slug}`);
-    navigate(`/new?q=${encodeURIComponent(val)}`, false, { autostart: true });
-  } }, h("span", { class: "search-icon" }, icon("search")), input, genBtn);
-
-  const setChip = () => chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.level === filter)));
-  const chips = h("div", { class: "chips", role: "group", "aria-label": "Filter by difficulty" },
-    ...["all", "easy", "moderate", "hard", "very_hard"].map((lvl) => h("button", {
-      class: `chip${lvl === "all" ? "" : ` chip-${lvl}`}`, type: "button", "data-level": lvl, "aria-pressed": String(filter === lvl),
-      onclick: () => { filter = lvl; setChip(); syncUrl(); draw(); },
-    }, lvl === "all" ? "All" : LEVEL[lvl], h("span", { class: "count" }))));
-  const sorter = h("select", { class: "select", "aria-label": "Sort guides", onchange: (e) => { sort = e.target.value; syncUrl(); draw(); } },
-    ...Object.entries(SORTS).map(([k, [label]]) => h("option", { value: k, selected: k === sort || null }, label)));
-
-  const gates = new Set(guides.map((g) => g.gate_type)).size;
-  const claims = guides.reduce((n, g) => n + g.claims_tested + g.claims_sourced + g.claims_uncertain, 0);
-  const longest = Math.max(0, ...guides.map((g) => g.wait_days_max || 0));
-
-  show(
-    lib.offline ? h("div", { class: "callout warn" }, icon("offline", "i-sm"), " You’re seeing the library saved on this device. It may be out of date.") : null,
-    h("section", { class: "hero" },
-      h("p", { class: "eyebrow" }, "OAuth app setup and approval, researched by agents"),
-      h("h1", {}, "Know what it takes to ship an OAuth app ", h("span", { class: "nowrap" }, "before you start.")),
-      h("p", { class: "lede" }, "Each guide shows how hard it is, how long you’ll wait for approval, what can block you, and which steps an agent can do for you. Every claim is labelled tested, sourced or uncertain."),
-      form,
-      h("p", { class: "hint" }, "Not in the library? Enter the name or website and agents will research the provider, test its OAuth endpoints and write a guide in a few minutes. ", h("span", { class: "kbd-hint" }, "Press ", h("kbd", {}, "/"), " to search."))),
-    h("dl", { class: "stats" },
-      h("div", {}, h("dt", {}, "Providers"), h("dd", {}, String(guides.length))),
-      h("div", {}, h("dt", {}, "Approval gate types"), h("dd", {}, String(gates))),
-      h("div", {}, h("dt", {}, "Evidence-labelled claims"), h("dd", {}, String(claims))),
-      h("div", {}, h("dt", {}, "Longest approval wait"), h("dd", {}, longest ? waitLabel(0, longest).replace("Up to ", "") : "—"))),
-    h("div", { class: "toolbar-row" }, chips, h("label", { class: "sort" }, h("span", { class: "small muted" }, "Sort"), sorter)),
-    h("h2", { class: "sr-only" }, "Provider guides"),
-    h("div", { class: "row between legend" }, status, h("span", { class: "row small muted gap-sm" }, "Evidence:", evBadge("tested"), evBadge("sourced"), evBadge("uncertain"))),
-    grid,
-  );
+  show(savedLibrary(lib), libraryIntro(), h("div", { class: "tools" }, form, levels, sorts), status, results, gatesExplained());
   draw();
 }
 
-// Cards: every card has the same anatomy and fixed-height regions (title ≤ 2 lines, summary ≤ 3 lines),
-// so rows line up. The title link stretches over the whole card; when the title or summary is cut
-// off, a "See more" button opens the full card in a dialog. Everything else behaves as before.
-const clampObserver = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => entries.forEach((e) => e.target.__checkClamp?.())) : null;
-function watchClamp(el, parts, btn) {
-  const check = () => { btn.hidden = !parts.some((x) => x && (x.scrollHeight - x.clientHeight > 1 || x.scrollWidth - x.clientWidth > 1)); };
-  el.__checkClamp = check;
-  clampObserver?.observe(el);
-  requestAnimationFrame(check);
+// ---------- guide ----------
+/** A claim: its label, the statement, the note and where it comes from. */
+function claimBlock(g, c, id) {
+  const from = (c.source_ids || []).map((s) => g.sources.find((x) => x.id === s)).filter(Boolean);
+  return h("div", { class: "claim", id: id ? `claim-${c.id}` : null },
+    evLabel(c.status), h("p", {}, prose(c.text)), c.note ? h("p", { class: "small muted" }, prose(c.note)) : null,
+    from.length ? h("div", { class: "links" }, from.map((s) => ext(s.url, s.kind === "probe" ? "What the live check opened" : s.title))) : h("p", { class: "small muted" }, "No source found yet"));
 }
-const claimTotal = (g) => g.claims_tested + g.claims_sourced + g.claims_uncertain;
-function factList(g) {
-  return h("dl", { class: "facts" },
-    h("div", {}, h("dt", {}, icon("clock", "i-xs"), "Hands-on time"), h("dd", {}, range(g.hands_on_hours_min, g.hands_on_hours_max, "hours"))),
-    h("div", {}, h("dt", {}, icon("hourglass", "i-xs"), "Approval wait"), h("dd", {}, g.wait_days_max ? waitLabel(g.wait_days_min, g.wait_days_max) : "None")),
-    h("div", {}, h("dt", {}, icon("shield", "i-xs"), "Approval gate"), h("dd", {}, GATE_SHORT[g.gate_type] || g.gate_type)),
-    h("div", {}, h("dt", {}, icon("spark", "i-xs"), "Difficulty"), h("dd", {}, meter(g.difficulty, g.difficulty_score))));
-}
-function evidenceBar(g) {
-  const seg = (status, n) => { const s = h("span", { class: `seg seg-${status}`, title: `${n} ${EV[status][0].toLowerCase()}` }); s.style.flexGrow = String(n); return n ? s : null; };
-  return h("div", { class: "evbar", role: "img", "aria-label": `${g.claims_tested} tested, ${g.claims_sourced} sourced, ${g.claims_uncertain} uncertain claims` },
-    seg("tested", g.claims_tested), seg("sourced", g.claims_sourced), seg("uncertain", g.claims_uncertain));
-}
-const cardMeta = (g) => h("span", { class: "small muted" }, `${claimTotal(g) || 0} claims · verified ${dateLabel(g.last_verified)}`,
-  g.origin === "generated" ? h("span", { class: "tag" }, "agent-generated") : null,
-  g.needs_recheck ? h("span", { class: "tag tag-warn", title: "Live checks changed or readers reported a problem; queued for a re-check" }, "needs re-check") : null);
-
-function card(g) {
-  const prefetch = () => { if (canPrefetch()) fetchGuide(g.slug).catch(() => {}); };
-  const title = h("h3", { class: "card-name" }, h("a", { class: "card-link", href: `/g/${g.slug}`, onfocus: prefetch }, g.name));
-  const summary = h("p", { class: "card-summary" }, g.summary || "");
-  const more = h("button", { type: "button", class: "see-more", hidden: true, "aria-haspopup": "dialog", "aria-label": `See more about ${g.name}`,
-    onclick: (e) => openCardDetails(g, e.currentTarget) }, "See more");
-  const el = h("article", { class: "card app-card", onpointerenter: prefetch },
-    h("div", { class: "card-head" },
-      brandMark(g.name, g.logo),
-      h("div", { class: "card-title" }, title, h("span", { class: "small muted card-cat" }, g.category || hostOf(g.website || ""))),
-      levelBadge(g.difficulty)),
-    h("div", { class: "card-body" }, summary, more),
-    factList(g),
-    evidenceBar(g),
-    h("div", { class: "card-foot" }, cardMeta(g), h("span", { class: "card-cta", "aria-hidden": "true" }, "View guide", icon("arrow", "i-sm"))));
-  watchClamp(el, [title, summary, el.querySelector(".card-cat")], more);
-  return el;
+/** "Evidence: 1 sourced, 1 uncertain": says the labels, and opens the claims in place. Returns [button, panel]. */
+function evidence(g, ids) {
+  const claims = (ids || []).map((i) => g.claims.find((c) => c.id === i)).filter(Boolean);
+  if (!claims.length) return [];
+  const kinds = Object.keys(EV).filter((s) => claims.some((c) => c.status === s));
+  const words = kinds.map((s) => (claims.length > 1 ? `${claims.filter((c) => c.status === s).length} ${s}` : s)).join(", ");
+  const panel = h("div", { class: "panel", hidden: true });
+  const btn = h("button", { type: "button", class: "ev-btn", "aria-expanded": "false", onclick: () => btn.setOpen(panel.hidden) }, icon(kinds.at(-1)), h("span", {}, `Evidence: ${words}`), icon("down", "chev"));
+  btn.setOpen = (open) => { if (open && !panel.firstChild) panel.append(...claims.map((c) => claimBlock(g, c))); panel.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+  return [btn, panel];
 }
 
-/** The whole card, nothing cut off, in a modal dialog (Esc, the close button or the backdrop closes it). */
-function openCardDetails(g, opener) {
-  document.getElementById("card-dialog")?.close();
-  const dlg = h("dialog", { id: "card-dialog", class: "card-dialog", "aria-labelledby": "card-dialog-title" });
-  const close = () => dlg.close();
-  dlg.append(h("div", { class: "dialog-inner" },
-    h("div", { class: "card-head" },
-      brandMark(g.name, g.logo),
-      h("div", { class: "card-title" }, h("h2", { id: "card-dialog-title" }, g.name), h("span", { class: "small muted" }, g.category || hostOf(g.website || ""))),
-      h("button", { type: "button", class: "btn btn-ghost icon-btn dialog-close", "aria-label": "Close", onclick: close }, icon("close"))),
-    h("div", { class: "row gap-sm" }, levelBadge(g.difficulty, g.difficulty_score), g.website ? ext(g.website, hostOf(g.website)) : null),
-    h("p", { class: "dialog-summary" }, g.summary || ""),
-    factList(g),
-    evidenceBar(g),
-    h("p", { class: "row small muted gap-sm" }, evBadge("tested"), String(g.claims_tested), evBadge("sourced"), String(g.claims_sourced), evBadge("uncertain"), String(g.claims_uncertain)),
-    h("div", { class: "card-foot" }, cardMeta(g), h("a", { class: "btn btn-primary", href: `/g/${g.slug}`, onclick: close }, "View guide", icon("arrow", "i-sm")))));
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); }); // backdrop
-  dlg.addEventListener("close", () => { dlg.remove(); if (opener?.isConnected) opener.focus(); });
-  document.body.append(dlg);
-  if (typeof dlg.showModal === "function") dlg.showModal();
-  else { dlg.remove(); navigate(`/g/${g.slug}`); }
+/** Everything after the steps: [id, name, how many, build]. Closed until asked for; nothing is left out. */
+function laterSections(g) {
+  const item = (title, ...kids) => h("li", { class: "item" }, h("h4", {}, title), ...kids);
+  const list = (items) => h("ul", { class: "items" }, items);
+  const part = (title, id, ...kids) => h("section", { class: "part", id }, h("h3", {}, title), ...kids);
+  const review = [...(g.open_questions || []), ...(g.review?.open_issues || []).map((i) => `${asName(String(i.severity))}: ${i.problem}`)];
+  const pages = g.sources.filter((s) => s.kind !== "probe");
+  const CHECK = { discovery: "Published OAuth settings", authorize_endpoint: "Sign-in address", link: "Link" };
+  return [
+    ["requirements", "Requirements", g.requirements?.length, () => list(g.requirements.map((r) => item(r.item, h("p", { class: "small muted" }, FOR[r.required_for] || r.required_for), h("p", {}, prose(r.detail)), evidence(g, r.claim_ids))))],
+    ["scopes", "Scopes", g.scopes?.tiers?.length, () => [h("p", {}, prose(g.scopes.notes)), list(g.scopes.tiers.map((t) => item(t.tier, h("p", { class: "scopes" }, t.examples.map((x) => [h("code", {}, x), " "])), h("p", {}, prose(t.review_impact)))))]],
+    ["troubleshooting", "Common problems", (g.blockers?.length || 0) + (g.nuances?.length || 0), () => [
+      g.nuances?.length ? part("Know before you plan", "nuances", list(g.nuances.map((x) => item(x.title, h("p", {}, prose(x.detail)), evidence(g, x.claim_ids))))) : null,
+      g.blockers?.length ? part("If you get stuck", "stuck", list(g.blockers.map((b) => item(b.symptom, h("dl", { class: "pairs" }, h("dt", {}, "Likely cause"), h("dd", {}, prose(b.cause)), h("dt", {}, "What to do"), h("dd", {}, prose(b.fix))), evidence(g, b.claim_ids))))) : null]],
+    ["agent", "What an agent can do", g.agent_assist.can_do.length, () => [
+      part("An agent can", "agent-can", h("ul", { class: "bullets" }, g.agent_assist.can_do.map((x) => h("li", {}, x)))),
+      part("You must", "you-must", h("ul", { class: "bullets" }, g.agent_assist.you_must.map((x) => h("li", {}, x)))),
+      (g.agent_assist.drafts || []).map((d, i) => part(`Draft: ${d.title}`, `draft-${i + 1}`, h("pre", { tabindex: "0" }, d.content),
+        h("button", { class: "btn", type: "button", onclick: async () => { if (!(await copyText(d.content, "Draft copied"))) toast("Your browser blocked clipboard access. Select the text and copy it.", "warn"); } }, "Copy draft")))]],
+    ["evidence", "Evidence and sources", g.claims.length, () => [
+      h("div", { class: "items" }, g.claims.map((c) => claimBlock(g, c, true))),
+      g.probes?.length ? part("Live checks", "checks", list(g.probes.map((p) => item(`${CHECK[p.check] || asName(p.check.replace(/_/g, " "))}${p.label && !/^s\d+$/.test(p.label) ? `: ${p.label}` : ""}`, h("code", {}, p.target), h("p", { class: "small muted" }, `${{ pass: "Passed", fail: "Failed" }[p.outcome] || "Inconclusive"}, ${dateLabel(p.at)}. `, prose(p.result)))))) : null,
+      g.oauth_metadata ? part("OAuth settings the provider publishes", "settings", h("pre", { tabindex: "0" }, JSON.stringify(g.oauth_metadata, null, 2))) : null,
+      part("Sources", "sources", list(pages.map((s) => h("li", { class: "item" }, h("div", { class: "links" }, ext(s.url, s.title)), h("p", { class: "small muted" }, `${asName(s.kind.replace(/_/g, " "))}${s.retrieved_at ? `, retrieved ${dateLabel(s.retrieved_at)}` : ""}`))))),
+      review.length || g.review?.summary ? part("Open questions and review notes", "review", review.length ? h("ul", { class: "bullets" }, review.map((x) => h("li", {}, prose(x)))) : null, g.review?.summary ? h("p", { class: "small muted" }, `Checker verdict: ${g.review.verdict}. ${g.review.summary}`) : null) : null]],
+  ].filter((s) => s[2]);
 }
 
-// ---------- Guide ----------
-async function viewGuide(slug, show) {
-  const ver = new URLSearchParams(location.search).get("version");
-  const data = await fetchGuide(slug, ver).catch((e) => {
-    if (e.status === 404) return null;
-    throw e;
-  });
-  if (!data) {
-    document.title = "No guide yet — OAuth Atlas";
-    show(h("div", { class: "empty" }, h("div", { class: "empty-icon" }, icon("search")), h("h1", {}, "No guide for this app yet"),
-      h("p", { class: "muted" }, "Agents can research it now. It takes about 2–4 minutes."),
-      h("div", { class: "row center" }, h("a", { class: "btn btn-primary", href: `/new?q=${encodeURIComponent(slug.replace(/-/g, " "))}`, "data-autostart": true }, icon("spark", "i-sm"), "Generate this guide"), h("a", { class: "btn", href: "/" }, "Back to the library"))));
-    return;
-  }
-  const g = data.guide;
-  document.title = `${g.app.name} OAuth app setup — OAuth Atlas`;
-  const claims = new Map(g.claims.map((c) => [c.id, c]));
-  const sources = new Map(g.sources.map((s) => [s.id, s]));
-  const progressKey = `progress:${slug}:v${data.version}`;
-  const done = new Set(store.get(progressKey, []));
+const why = (g) => h("details", { class: "why" }, h("summary", {}, "Why these answers", icon("down")), h("dl", { class: "items" }, [
+  ["Overview", g.summary], ["Difficulty", g.difficulty.rationale], ["Your time", g.time.hands_on.note], ["The provider’s wait", g.time.approval_wait.note],
+  ["What blocks you", `${g.gate.description}${g.gate.needed_when ? ` Needed when: ${g.gate.needed_when}` : ""}`],
+  ["Total time to production", g.time.total_to_production], ["Starting without your own OAuth app", g.managed_option.note],
+].filter(([, v]) => v).map(([k, v]) => h("div", { class: "item" }, h("dt", {}, k), h("dd", {}, prose(v))))));
 
-  const refBadges = (ids) => {
-    const list = (ids || []).map((id) => claims.get(id)).filter(Boolean);
-    if (!list.length) return null;
-    return h("span", { class: "refs" }, ...list.map((c) => {
-      const b = evBadge(c.status, c.id);
-      b.title = `${EV[c.status][0]}: ${c.text}${c.note ? ` — ${c.note}` : ""}`;
-      return h("a", { href: `#claim-${c.id}`, class: "ev-link", "aria-label": `Claim ${c.id}, ${EV[c.status][0]}` }, b);
-    }));
-  };
-  const stat = (iconName, label, value, note, extra) => h("div", { class: "card stat" }, h("div", { class: "label" }, icon(iconName, "i-xs"), label), h("div", { class: "value" }, value), extra || null, h("div", { class: "note" }, note));
-
-  const totalSteps = g.phases.reduce((n, p) => n + p.steps.length, 0);
-  const progressBar = h("span", { class: "progress-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(totalSteps), "aria-label": "Steps done" }, h("span", {}));
-  const progressText = h("span", { class: "small muted" });
-  const updateProgress = () => {
-    const n = [...done].length;
-    progressText.textContent = `${n} of ${totalSteps} steps done · saved in this browser`;
-    progressBar.setAttribute("aria-valuenow", String(n));
-    progressBar.firstChild.style.width = `${totalSteps ? Math.round((n / totalSteps) * 100) : 0}%`;
-  };
-
-  const copyText = async (text, okMsg) => {
-    try { await navigator.clipboard.writeText(text); toast(okMsg, "ok"); return true; } catch { return false; }
-  };
-  const shareUrl = `${location.origin}/g/${slug}`;
-  const toolbar = h("div", { class: "toolbar" },
-    h("button", { class: "btn", type: "button", onclick: async () => { if (!(await copyText(shareUrl, "Link copied"))) toast(shareUrl); } }, icon("link", "i-sm"), "Copy link"),
-    h("button", { class: "btn", type: "button", onclick: async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done, "ok"); return true; } catch { return false; }
+}
+/** Link, Markdown (copy or file) and print, in one menu. */
+function shareMenu(slug) {
+  const link = `${location.origin}/g/${slug}`, md = `/g/${slug}.md`;
+  const entry = (tag, label, attrs) => h(tag, { ...attrs, type: tag === "button" ? "button" : null, role: "menuitem", tabindex: "-1" }, label);
+  const items = [
+    entry("button", "Copy link", { onclick: async () => { if (!(await copyText(link, "Link copied"))) toast(link); } }),
+    entry("button", "Copy as Markdown", { onclick: async () => {
+      const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 10000);
       try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 10000);
-        const res = await fetch(`/g/${slug}.md`, { signal: ctrl.signal }).finally(() => clearTimeout(t));
+        const res = await fetch(md, { signal: ctrl.signal });
         if (!res.ok) throw new Error(String(res.status));
-        if (!(await copyText(await res.text(), "Markdown copied: paste it into a ticket, PR or agent"))) toast("Your browser blocked clipboard access. Use Download instead.", "warn");
-      } catch { toast(navigator.onLine === false ? "You’re offline. Try again when you reconnect." : "Couldn’t fetch the Markdown. Try again.", "warn"); } finally { btn.disabled = false; }
-    } }, icon("copy", "i-sm"), "Copy as Markdown"),
-    h("a", { class: "btn", href: `/g/${slug}.md`, target: "_blank", rel: "noopener", download: `${slug}-oauth-guide.md` }, icon("download", "i-sm"), "Download .md"),
-    h("button", { class: "btn", type: "button", onclick: () => window.print() }, icon("printer", "i-sm"), "Print / PDF"),
-    h("a", { class: "btn", href: `/new?q=${encodeURIComponent(g.app.name)}&force=1` }, icon("refresh", "i-sm"), "Re-research"));
+        if (!(await copyText(await res.text(), "Markdown copied"))) toast("Your browser blocked clipboard access. Download it instead.", "warn");
+      } catch { toast(navigator.onLine === false ? "You’re offline. Try again when you reconnect." : "Couldn’t fetch the Markdown. Try again.", "warn"); } finally { clearTimeout(t); }
+    } }),
+    entry("a", "Download Markdown", { href: md, download: `${slug}-oauth-guide.md` }),
+    entry("button", "Print or save as PDF", { onclick: () => window.print() }),
+  ];
+  const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "share-menu" }, icon("share"), h("span", { class: "btn-text" }, "Share or save"));
+  const box = h("div", { id: "share-menu", class: "menu", role: "menu", "aria-label": "Share or save", hidden: true }, items);
+  const close = menuButton(btn, box, items, { signal: state.page.signal });
+  box.addEventListener("click", () => close());
+  return h("div", { class: "pick share" }, btn, box);
+}
+// A printed guide is complete: every closed part opens for the printer and closes again afterwards.
+let openedForPrint = [];
+window.addEventListener("beforeprint", () => { openedForPrint = [...$view.querySelectorAll("details:not([open])")]; openedForPrint.forEach((d) => { d.open = true; }); });
+window.addEventListener("afterprint", () => { openedForPrint.forEach((d) => { d.open = false; }); openedForPrint = []; });
 
-  const phases = g.phases.map((p, pi) => h("section", { class: "phase" },
-    h("div", { class: "phase-head" }, h("span", { class: "phase-num", "aria-hidden": "true" }, String(pi + 1)), h("div", {}, h("h3", {}, p.name), h("p", { class: "muted small" }, p.goal))),
-    h("ol", { class: "steps" }, ...p.steps.map((s) => {
-      const key = `${p.id}:${s.id}`;
-      const li = h("li", { class: `step${done.has(key) ? " done" : ""}` });
-      const id = `step-${p.id}-${s.id}`;
-      const box = h("input", { type: "checkbox", id, checked: done.has(key) || null, onchange: () => {
-        if (box.checked) done.add(key); else done.delete(key);
-        li.classList.toggle("done", box.checked);
-        store.set(progressKey, [...done]); updateProgress();
-      } });
-      const [ownerIcon, ownerLabel] = OWNER[s.owner] || ["user", s.owner];
-      li.append(box, h("div", {},
-        h("label", { class: "step-title", for: id }, s.title),
-        h("div", { class: "step-detail" }, s.detail),
-        h("div", { class: "row small step-meta" },
-          h("span", { class: `owner owner-${s.owner}` }, icon(ownerIcon, "i-xs"), ownerLabel),
-          h("span", { class: "muted" }, s.effort),
-          s.url ? ext(s.url, `Open ${hostOf(s.url)}`) : null,
-          refBadges(s.claim_ids))));
-      return li;
-    }))));
-  updateProgress();
-
-  const ev = { tested: 0, sourced: 0, uncertain: 0 };
-  g.claims.forEach((c) => ev[c.status]++);
-  const generated = g.meta?.origin === "generated";
-  const sections = [
-    ["steps", "Steps"], g.requirements?.length && ["requirements", "Requirements"], g.scopes?.tiers?.length && ["scopes", "Scopes"],
-    g.nuances?.length && ["nuances", "Nuances"], g.blockers?.length && ["troubleshooting", "If you get stuck"], ["agent", "Agent vs you"], ["evidence", "Evidence"],
-  ].filter(Boolean);
-
-  show(
-    h("nav", { class: "crumbs small", "aria-label": "Breadcrumb" }, h("a", { href: "/" }, icon("back", "i-xs"), "Library"), h("span", { "aria-hidden": "true" }, " / "), h("span", { "aria-current": "page" }, g.app.name)),
-    data.__offline ? h("div", { class: "callout warn" }, icon("offline", "i-sm"), " You’re viewing a copy saved on this device because the network is unavailable or slow. It may be out of date.") : null,
-    recheckNotice(data.recheck),
-    h("header", { class: "guide-head" },
-      brandMark(g.app.name, data.logo),
-      h("div", { class: "guide-title" }, h("h1", {}, `${g.app.name}: OAuth app setup and approval`),
-        h("p", { class: "meta-line small muted" }, ...[
-          g.app.website ? ext(g.app.website, hostOf(g.app.website)) : null,
-          g.app.category || null,
-          `version ${data.version}`,
-          `verified ${dateLabel(g.meta?.last_verified)}`,
-          generated ? "generated live by agents" : "curated and spot-checked",
-        ].filter(Boolean).flatMap((x, i) => (i ? [h("span", { class: "sep", "aria-hidden": "true" }, " · "), x] : [x])))),
-      levelBadge(g.difficulty.level, g.difficulty.score)),
-    h("p", { class: "lede" }, g.summary),
-    toolbar,
-    h("div", { class: "glance" },
-      stat("spark", "Difficulty", LEVEL[g.difficulty.level], g.difficulty.rationale, meter(g.difficulty.level, g.difficulty.score)),
-      stat("clock", "Your hands-on time", range(g.time.hands_on.min_hours, g.time.hands_on.max_hours, "hours"), g.time.hands_on.note),
-      stat("hourglass", "Waiting on the provider", waitLabel(g.time.approval_wait.min_days, g.time.approval_wait.max_days), g.time.approval_wait.note),
-      stat("shield", "Approval gate", GATE[g.gate.type] || g.gate.type, `${g.gate.description}${g.gate.needed_when ? ` Needed when: ${g.gate.needed_when}` : ""}`)),
-    h("div", { class: "callout" }, h("strong", {}, "Total to production: "), g.time.total_to_production),
-    h("div", { class: `callout${g.managed_option.available === "yes" ? " ok" : " warn"}` },
-      h("strong", {}, g.managed_option.available === "yes" ? "You can start without your own app. " : g.managed_option.available === "no" ? "You need your own app. " : "Shared/managed app availability unknown. "),
-      g.managed_option.note),
-    h("div", { class: "row small muted gap-sm" }, "Evidence in this guide:", evBadge("tested", `${ev.tested} tested`), evBadge("sourced", `${ev.sourced} sourced`), evBadge("uncertain", `${ev.uncertain} uncertain`),
-      h("a", { href: "#evidence" }, "See every claim")),
-    h("nav", { class: "toc", "aria-label": "On this page" }, h("span", { class: "small muted" }, "On this page:"), ...sections.map(([id, label]) => h("a", { href: `#${id}`, class: "toc-link" }, label))),
-
-    h("h2", { id: "steps" }, "Step-by-step path"),
-    h("div", { class: "progress-row" }, progressBar, progressText),
-    ...phases,
-
-    g.requirements?.length ? [h("h2", { id: "requirements" }, "Requirements"), h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Requirement"), h("th", { scope: "col" }, "Needed for"), h("th", { scope: "col" }, "Detail"))),
-      h("tbody", {}, ...g.requirements.map((r) => h("tr", {}, h("td", {}, h("strong", {}, r.item)), h("td", {}, h("span", { class: "pill" }, r.required_for)), h("td", {}, r.detail, " ", refBadges(r.claim_ids)))))))] : null,
-
-    g.scopes?.tiers?.length ? [h("h2", { id: "scopes" }, "Scopes and what they trigger"), h("p", {}, g.scopes.notes), h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Tier"), h("th", { scope: "col" }, "Examples"), h("th", { scope: "col" }, "Review impact"))),
-      h("tbody", {}, ...g.scopes.tiers.map((t) => h("tr", {}, h("td", {}, h("strong", {}, t.tier)), h("td", {}, ...t.examples.map((x, i) => [i ? ", " : "", h("code", {}, x)])), h("td", {}, t.review_impact))))))] : null,
-
-    g.nuances?.length ? [h("h2", { id: "nuances" }, "Nuances that change your plan"), ...g.nuances.map((n) => h("details", {}, h("summary", {}, n.title), h("p", {}, n.detail, " ", refBadges(n.claim_ids))))] : null,
-
-    g.blockers?.length ? [h("h2", { id: "troubleshooting" }, "If you get stuck"), h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Symptom"), h("th", { scope: "col" }, "Likely cause"), h("th", { scope: "col" }, "What to do"))),
-      h("tbody", {}, ...g.blockers.map((b) => h("tr", {}, h("td", {}, b.symptom), h("td", {}, b.cause), h("td", {}, b.fix, " ", refBadges(b.claim_ids)))))))] : null,
-
-    h("h2", { id: "agent" }, "What an agent can do for you, and where you take over"),
-    h("div", { class: "two" },
-      h("div", { class: "card split agent" }, h("h3", { class: "mt0" }, icon("bot", "i-sm"), "An agent can"), h("ul", { class: "ticks" }, ...g.agent_assist.can_do.map((x) => h("li", {}, x)))),
-      h("div", { class: "card split you" }, h("h3", { class: "mt0" }, icon("user", "i-sm"), "You must"), h("ul", { class: "ticks" }, ...g.agent_assist.you_must.map((x) => h("li", {}, x))))),
-    ...(g.agent_assist.drafts || []).map((d) => h("details", {}, h("summary", {}, `Agent-prepared draft: ${d.title}`),
-      h("pre", { class: "draft" }, d.content),
-      h("button", { class: "btn btn-sm", type: "button", onclick: async () => { if (!(await copyText(d.content, "Draft copied"))) toast("Your browser blocked clipboard access. Select the text and copy it.", "warn"); } }, icon("copy", "i-sm"), "Copy draft"))),
-
-    h("h2", { id: "evidence" }, "Evidence: what we tested, what sources say, what’s uncertain"),
-    h("p", { class: "muted small" }, "Tested = a live HTTP check an agent ran (it proves endpoints and links work, not policy). Sourced = stated in a page the research agent retrieved. Uncertain = inferred, community-only, conflicting or an estimate."),
-    h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Claim"), h("th", { scope: "col" }, "Status"), h("th", { scope: "col" }, "Sources"), h("th", { scope: "col" }, "Note"))),
-      h("tbody", {}, ...g.claims.map((c) => h("tr", { id: `claim-${c.id}` },
-        h("td", {}, h("code", {}, c.id), " ", c.text), h("td", {}, evBadge(c.status)),
-        h("td", {}, ...c.source_ids.map((id) => sources.get(id)).filter(Boolean).map((s, i) => [i ? " " : "", s.kind === "probe" ? h("span", { title: s.url }, `${s.id} (live check)`) : ext(s.url, `${s.id} · ${hostOf(s.url)}`)])),
-        h("td", { class: "small muted" }, c.note || "")))))),
-
-    g.probes?.length ? [h("h3", {}, "Live checks run by the Prober agent"), h("div", { class: "table-wrap" }, h("table", {},
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Check"), h("th", { scope: "col" }, "Target"), h("th", { scope: "col" }, "Result"), h("th", { scope: "col" }, "When"))),
-      h("tbody", {}, ...g.probes.map((p) => h("tr", {}, h("td", {}, h("code", {}, p.check)), h("td", { class: "break" }, p.target), h("td", {}, h("span", { class: `ev ev-${p.outcome === "pass" ? "tested" : p.outcome === "fail" ? "uncertain" : "sourced"}` }, p.outcome), " ", p.result), h("td", { class: "small muted" }, (p.at || "").slice(0, 16).replace("T", " ")))))))] : null,
-
-    g.oauth_metadata ? h("details", {}, h("summary", {}, "OAuth metadata the Prober found"), h("pre", { class: "draft" }, JSON.stringify(g.oauth_metadata, null, 2))) : null,
-
-    h("h3", {}, "Sources"),
-    h("ul", { class: "plain small sources" }, ...g.sources.filter((s) => s.kind !== "probe").map((s) => h("li", {}, h("code", {}, s.id), " ", ext(s.url, s.title), h("span", { class: "muted" }, ` · ${s.kind.replace(/_/g, " ")}${s.retrieved_at ? ` · retrieved ${s.retrieved_at}` : ""}`)))),
-
-    (g.review?.open_issues?.length || g.open_questions?.length) ? h("div", { class: "callout warn" },
-      h("strong", {}, "Open questions and Checker notes"),
-      h("ul", { class: "plain small" }, ...(g.open_questions || []).map((q) => h("li", {}, q)), ...(g.review?.open_issues || []).map((i) => h("li", {}, `(${i.severity}) ${i.problem}`)))) : null,
-    g.review?.summary ? h("p", { class: "small muted" }, `Checker verdict: ${g.review.verdict}. ${g.review.summary}`) : null,
-
-    feedbackBox(slug),
-
-    data.versions?.length > 1 ? h("p", { class: "small muted" }, "Versions: ", ...data.versions.map((v, i) => [i ? " · " : "", h("a", { href: `/g/${slug}?version=${v.version}` }, `v${v.version} (${v.origin}, ${dateLabel(v.created_at)})`)])) : null,
-  );
-  if (location.hash && decode(location.hash.slice(1))) document.getElementById(decode(location.hash.slice(1)))?.scrollIntoView();
+/**
+ * The steps as one route. The first unfinished step is open with its evidence; the rest show who does
+ * them, how long they take and how well they're supported, and open on demand.
+ */
+function stepRoute(g, slug, version) {
+  const key = `progress:${slug}:v${version}`;
+  const done = new Set(store.get(key, []));
+  const text = h("p", { class: "muted small", role: "status" });
+  const steps = [];
+  const next = () => steps.find((x) => !done.has(x.key));
+  const refresh = () => {
+    const n = steps.filter((x) => done.has(x.key)).length, cur = next();
+    text.textContent = cur ? `${n} of ${count(steps.length, "step")} done, saved in this browser. Times are estimates.` : `All ${count(steps.length, "step")} done`;
+    for (const x of steps) {
+      const d = done.has(x.key);
+      x.li.classList.toggle("done", d);
+      x.li.classList.toggle("current", x === cur);
+      x.box.checked = d;
+      x.act.textContent = d ? "Mark as not done" : "Mark as done";
+      x.act.classList.toggle("primary", x === cur);
+    }
+  };
+  const mark = (x, value, focus) => {
+    const wasCurrent = x === next();
+    if (value) done.add(x.key); else done.delete(x.key);
+    store.set(key, [...done]);
+    refresh();
+    x.open(!value, !value);
+    const cur = next();
+    if (value && wasCurrent && cur) { cur.open(true, true); if (focus) { cur.toggle.focus({ preventScroll: true }); const y = cur.toggle.getBoundingClientRect().top; if (y < 150 || y > window.innerHeight / 2) cur.li.scrollIntoView(); } }
+    else if (value && focus) x.toggle.focus();
+  };
+  const phases = g.phases.map((p) => h("section", { class: "phase" }, h("h3", {}, p.name), h("p", { class: "muted" }, prose(p.goal)), h("ol", {}, p.steps.map((s) => {
+    const x = { key: `${p.id}:${s.id}` }, id = `step-${p.id}-${s.id}`;
+    const [evBtn, evPanel] = evidence(g, s.claim_ids);
+    x.box = h("input", { type: "checkbox", class: "check", id, "aria-label": `Done: ${s.title}`, onchange: () => mark(x, x.box.checked, false) });
+    x.act = h("button", { type: "button", class: "btn", onclick: () => mark(x, !done.has(x.key), true) });
+    x.toggle = h("button", { type: "button", class: "step-title", "aria-expanded": "false", "aria-controls": `${id}-detail`, onclick: () => x.open(x.toggle.getAttribute("aria-expanded") !== "true") }, h("span", {}, `${steps.length + 1}. ${s.title}`), icon("down", "chev"));
+    x.open = (open, withEvidence) => { x.li.classList.toggle("open", open); x.toggle.setAttribute("aria-expanded", String(open)); if (evBtn && (withEvidence || !open)) evBtn.setOpen(open); };
+    x.li = h("li", { class: `step by-${s.owner}` }, x.box, h("div", { class: "step-body" },
+      h("h4", {}, x.toggle),
+      h("div", { class: "meta" }, h("span", { class: `owner ${s.owner}` }, icon(ICONS[s.owner] ? s.owner : "you"), OWNER[s.owner] || s.owner), h("span", { class: "muted" }, s.effort)),
+      h("div", { class: "step-detail", id: `${id}-detail` }, h("p", {}, prose(s.detail)), s.url ? h("div", { class: "links" }, ext(s.url, `Open ${hostOf(s.url)}`)) : null),
+      evBtn, evPanel, h("div", { class: "step-act" }, x.act)));
+    steps.push(x);
+    return x.li;
+  }))));
+  refresh();
+  next()?.open(true, true);
+  const all = h("button", { type: "button", class: "btn", "aria-pressed": "false", onclick: () => {
+    const on = all.getAttribute("aria-pressed") !== "true";
+    all.setAttribute("aria-pressed", String(on));
+    steps.forEach((x) => x.open(on || x === next()));
+  } }, "Show every step in full");
+  return { phases, text, all, reveal: (el) => steps.find((x) => x.li.contains(el))?.open(true) };
 }
 
-/** "Needs re-check" (N1/N2): shown while the guide has an open re-check item. */
 const RECHECK_REASON = {
   probe_changed: "our weekly live checks found that an endpoint or link behaves differently than when this guide was verified",
   feedback: "readers reported that something in it is wrong or out of date",
 };
+/** "Needs re-check": shown while the guide has an open re-check item. */
 function recheckNotice(r) {
   const reasons = (r?.reasons || []).map((k) => RECHECK_REASON[k]).filter(Boolean);
   if (!reasons.length) return null;
-  return h("div", { class: "callout warn recheck", role: "note" },
-    icon("alert", "i-sm"), " ", h("strong", {}, "Needs re-check. "),
-    `Since ${dateLabel(r.since)}, ${reasons.join(", and ")}. It’s queued for re-research; until then, confirm the affected steps with the provider.`);
+  const el = notice("alert", h("strong", {}, "Needs re-check. "), `Since ${dateLabel(r.since)}, ${reasons.join(", and ")}. It’s queued for re-research; until then, confirm the affected steps with the provider.`);
+  el.classList.add("recheck");
+  return el;
+}
+/** An older version says so, and links to the current one. */
+function versionNotice(data, slug) {
+  const current = (data.versions || []).find((v) => v.status === "published")?.version;
+  return current && current !== data.version ? notice("alert", h("strong", {}, `This is version ${data.version}, not the current one. `), h("a", { href: `/g/${slug}` }, `Open version ${current}`)) : null;
+}
+
+async function viewGuide(slug, show) {
+  const ver = new URLSearchParams(location.search).get("version");
+  const data = await fetchGuide(slug, ver).catch((e) => { if (e.status === 404) return null; throw e; });
+  if (!data) {
+    document.title = "No guide yet — OAuth Atlas";
+    const [lib, cfg] = await Promise.all([library(), config()]);
+    show(savedLibrary(lib), notCovered(slug.replace(/-/g, " "), cfg, "h1"), comparison([...lib.guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
+    return;
+  }
+  const g = data.guide, hands = g.time.hands_on, wait = g.time.approval_wait;
+  document.title = `${g.app.name} OAuth app setup — OAuth Atlas`;
+  const route = stepRoute(g, slug, data.version);
+  const later = laterSections(g).map(([id, name, n, build]) => [id, name, h("details", { id, class: "later" }, h("summary", {}, h("h2", {}, name), h("span", { class: "muted" }, String(n)), icon("down")), h("div", { class: "later-body" }, build()))]);
+  const parts = [["steps", "Steps"], ...later.map(([id, name]) => [id, name])];
+  const side = h("nav", { class: "side", "aria-label": "On this page" }, parts.map(([id, t]) => h("a", { href: `#${id}`, onclick: (e) => { if (location.hash === e.currentTarget.hash) goTo(); } }, t)));
+  const jump = h("select", { class: "jump", "aria-label": "Jump to a section", onchange: () => { if (location.hash === `#${jump.value}`) goTo(); else location.hash = jump.value; } }, parts.map(([id, t]) => h("option", { value: id }, t)));
+  const again = h("span", {});
+  config().then((cfg) => { if (cfg.generation.enabled) again.append(h("a", { class: "text-link", href: `/new?q=${encodeURIComponent(g.app.name)}&force=1` }, "Research this provider again")); });
+
+  show(
+    h("header", { class: "guide-head" }, brandMark(g.app.name, data.logo, "big"),
+      h("div", {}, h("h1", {}, g.app.name), h("p", { class: "small muted" }, `Verified ${dateLabel(g.meta?.last_verified)}. ${g.meta?.origin === "generated" ? "Written by agents, not reviewed by a person." : "Curated and spot-checked."}`)),
+      shareMenu(slug)),
+    data.__offline ? notice("offline", "You’re reading a copy saved on this device because the network is unavailable or slow. It may be out of date.") : null,
+    versionNotice(data, slug),
+    recheckNotice(data.recheck),
+    h("div", { class: "decision" },
+      fact("block", "What blocks you", gateName(g.gate.type), h("p", { class: "small muted" }, GATE[g.gate.type]?.[1]), gate(g.gate.type)),
+      fact("level", "Difficulty", LEVEL[g.difficulty.level] || g.difficulty.level, pips(g.difficulty.score)),
+      fact("yours", "Your time", about(yourTime(hands.min_hours, hands.max_hours)), bar(hands.min_hours, hands.max_hours, HOURS, "you")),
+      fact("theirs", "Provider’s wait", about(theirWait(wait.min_days, wait.max_days)), bar(wait.min_days, wait.max_days, DAYS, "them")),
+      fact("without", "Start without your own OAuth app", START[g.managed_option.available] || g.managed_option.available)),
+    why(g),
+    h("div", { class: "columns" }, h("div", { class: "rail" }, side, jump), h("div", { class: "flow" },
+      h("section", { id: "steps" },
+        h("div", { class: "steps-head" }, h("div", {}, h("h2", {}, "Steps"), route.text), route.all),
+        h("details", { class: "tip" }, h("summary", {}, "What tested, sourced and uncertain mean", icon("down")), legend()),
+        route.phases),
+      later.map(([, , el]) => el),
+      h("footer", { class: "guide-foot" }, feedbackBox(slug),
+        h("p", { class: "small muted" }, [g.app.category, `Version ${data.version}`].filter(Boolean).join(". "), ". ", g.app.website ? ext(g.app.website) : null),
+        data.versions?.length > 1 ? h("p", { class: "small muted" }, "All versions: ", data.versions.map((v, i) => [i ? ", " : "", h("a", { href: `/g/${slug}?version=${v.version}` }, `version ${v.version}`), ` (${v.origin}, ${dateLabel(v.created_at)})`])) : null,
+        h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: () => { window.scrollTo(0, 0); $view.focus({ preventScroll: true }); } }, "Back to top"), again)))),
+  );
+
+  /** Opens whatever holds the #part in the address and brings it into view (sections, claims, steps). */
+  function goTo() {
+    const el = document.getElementById(decode(location.hash.slice(1)) || "");
+    if (!el || !$view.contains(el) || el === $view) return;
+    for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    route.reveal(el);
+    $view.querySelector(".target")?.classList.remove("target");
+    if (el.matches(".claim")) el.classList.add("target");
+    (el.closest(".step") || el).scrollIntoView();
+    const focus = el.matches("details") ? el.querySelector("summary") : el;
+    if (!focus.matches("summary, input")) focus.tabIndex = -1;
+    focus.focus({ preventScroll: true });
+  }
+  if (!$view.contains(side)) return; // a newer page took over
+  window.addEventListener("hashchange", goTo, { signal: state.page.signal });
+  const mark = () => {
+    const at = parts.filter(([id]) => document.getElementById(id)?.getBoundingClientRect().top < window.innerHeight * 0.35).at(-1)?.[0] || "steps";
+    side.querySelectorAll("a").forEach((a) => { if (a.hash === `#${at}`) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+    if (document.activeElement !== jump) jump.value = at;
+  };
+  let queued = false;
+  window.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; mark(); }); } }, { passive: true, signal: state.page.signal });
+  if (!state.quiet) goTo();
+  mark();
 }
 
 function feedbackBox(slug) {
   const sentKey = `feedback:${slug}`;
   const already = store.get(sentKey, null);
-  const box = h("div", { class: "card feedback mt" }, h("strong", {}, "Was this guide right for you?"));
-  const row = h("div", { class: "row gap-sm" });
+  const box = h("div", { class: "feedback" }, h("h2", {}, "Was this guide right for you?"));
+  const row = h("div", { class: "actions" });
   const labels = { helpful: "Helpful", outdated: "Outdated", wrong: "Something’s wrong", missing: "Missing info" };
   for (const kind of Object.keys(labels)) {
-    row.append(h("button", { class: "btn btn-sm", type: "button", "aria-pressed": String(already === kind), disabled: already ? true : null, onclick: async (e) => {
+    row.append(h("button", { class: "btn", type: "button", "aria-pressed": String(already === kind), disabled: already ? true : null, onclick: async (e) => {
       const btn = e.currentTarget;
       if (navigator.onLine === false) return toast("You’re offline. Send feedback when you reconnect.", "warn");
       row.querySelectorAll("button").forEach((b) => { b.disabled = true; });
@@ -785,79 +824,121 @@ function feedbackBox(slug) {
   return box;
 }
 
-// ---------- Live generation ----------
+// ---------- runs: the same progress on /new while it happens and on /runs/<id> afterwards ----------
+const RUN_STEP = { plan: "Plan the research", research: "Read the provider’s pages", probe: "Run live checks", write: "Write the guide", evidence_gate: "Check every claim has evidence", check: "Review by a second agent", publish: "Publish the guide" };
+/** Some failures are ours to fix, so a visitor gets the consequence, not the cause. */
+const forVisitors = (code, message) => (code === "llm_auth" ? "New guides can’t be generated right now. The problem is on our side, and the guides we have still work." : message);
+
+/** The steps of a run, in the order they happened. Only steps the server reports are ever shown. */
+function runRoute() {
+  const el = h("ol", { class: "run-steps", "aria-label": "Progress" });
+  let last = null, seen = 0;
+  const paint = (r, s, status) => {
+    r.dataset.status = status;
+    r.className = `run-step ${status}`;
+    const notes = [...(s.detail?.issues || []).map((i) => `${asName(String(i.severity))}: ${i.problem}`), ...(s.detail?.changes || [])].slice(0, 5);
+    r.replaceChildren(h("span", { class: "node", "aria-hidden": "true" }, status === "started" ? h("span", { class: "spinner" }) : icon(status === "done" ? "check" : "alert")),
+      h("div", {}, h("strong", {}, RUN_STEP[s.phase] || asName(String(s.phase).replace(/_/g, " "))), h("p", { class: "muted" }, prose(forVisitors(s.detail?.code, s.message))), notes.length ? h("ul", { class: "bullets small muted" }, notes.map((x) => h("li", {}, prose(x)))) : null),
+      h("span", { class: "small muted" }, s.duration_ms != null ? elapsed(s.duration_ms) : status === "started" ? "Now" : ""));
+  };
+  return {
+    el,
+    add(s) {
+      if (s.seq) { if (s.seq <= seen) return; seen = s.seq; }
+      const open = last?.r.dataset.status === "started";
+      if (open && s.status !== "started" && last.s.phase === s.phase) { paint(last.r, s, s.status); last.s = s; return; }
+      if (open) paint(last.r, last.s, "done"); // steps run one after another, so a new one means this ended
+      const r = h("li", {});
+      el.append(r);
+      paint(r, s, s.status);
+      last = { r, s };
+    },
+    /** The run is over: nothing may keep spinning. */
+    end(status) { if (last?.r.dataset.status === "started") paint(last.r, last.s, status); },
+  };
+}
+const runHead = (title, type) => h("div", { class: "run-head" }, h("h1", {}, title), gate(type));
+
+// ---------- generate ----------
+const NO_RUNS = {
+  unreachable: ["We couldn’t check whether new guides can be generated", "Check your connection and reload. The guides below may still open."],
+  default: ["New guides can’t be generated right now", "You can use the guides we have. These are the providers we cover today."],
+};
 async function viewNew(show) {
   document.title = "Generate a guide — OAuth Atlas";
   const cfg = await config();
   const params = new URLSearchParams(location.search);
-  const input = h("input", { type: "text", id: "gen-q", placeholder: "App name or website, e.g. Airtable or airtable.com", "aria-label": "App name or website", value: params.get("q") || "", maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", required: true });
-  const force = params.get("force") === "1";
-  const btn = h("button", { class: "btn btn-primary", type: "submit" }, icon("spark", "i-sm"), "Research and write the guide");
-  const out = h("div", { class: "run-out" });
-  let tsWidget = null;
-  const enabled = cfg.generation?.enabled;
-  const reason = cfg.generation?.reason;
-
-  const form = h("form", { class: "search", onsubmit: (e) => { e.preventDefault(); start(); } }, h("span", { class: "search-icon" }, icon("search")), input, btn);
-  const stepsList = [["Research", "Reads the provider’s docs, policies and forums"], ["Probe", "Runs live checks against its OAuth endpoints"], ["Write", "Drafts the guide (maker)"], ["Evidence gate", "Removes unsupported claims, in code"], ["Check", "An independent reviewer (checker)"], ["Publish", "Versioned and shareable"]];
-  show(
-    h("section", { class: "hero" },
-      h("p", { class: "eyebrow" }, "Live, multi-agent research"),
-      h("h1", {}, "Generate a guide for any app"),
-      h("p", { class: "lede" }, "Agents research the provider, test its OAuth endpoints and write a guide. An independent checker reviews it before it’s published. You’ll see each step as it happens."),
-      enabled ? null : h("div", { class: "callout warn" }, icon("alert", "i-sm"), " ",
-        reason === "not_configured" ? "Live generation isn’t configured on this deployment yet (no model API key). The library still works."
-          : reason === "unreachable" ? "We couldn’t reach the server to check whether generation is available. Check your connection and reload."
-            : "Live generation is switched off right now. The library still works."),
-      form,
-      h("p", { class: "hint" }, `Takes about 2–4 minutes. ${cfg.generation?.perVisitorPerDay ? `Limit: ${cfg.generation.perVisitorPerDay} new guide${cfg.generation.perVisitorPerDay === 1 ? "" : "s"} per visitor per day. ` : ""}Existing guides open instantly${force ? "; this run will re-research and publish a new version" : ""}.`)),
-    h("ol", { class: "pipeline" }, ...stepsList.map(([t, d], i) => h("li", {}, h("span", { class: "pipe-num" }, String(i + 1)), h("div", {}, h("strong", {}, t), h("span", { class: "small muted" }, d))))),
-    out);
-  if (!enabled) btn.disabled = true;
-  if (enabled && cfg.generation.turnstileSiteKey) {
-    tsWidget = await mountTurnstile(form, cfg.generation.turnstileSiteKey);
-    if (!tsWidget) out.replaceChildren(h("div", { class: "callout warn" }, "The human check couldn’t load. A content blocker or a network filter may be stopping challenges.cloudflare.com. Allow it and reload to generate a guide."));
+  const asked = params.get("q") || "", force = params.get("force") === "1";
+  if (!cfg.generation.enabled) {
+    const [title, text] = NO_RUNS[cfg.generation.reason] || NO_RUNS.default;
+    const lib = await library();
+    show(h("div", { class: "narrow stack" }, h("h1", {}, title), h("p", { class: "lede" }, text)), comparison([...lib.guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
+    return;
   }
-  // Start straight away only when this visitor asked for it inside the app (search box, "Generate"
-  // buttons). A pasted or cross-site link to /new?q=… just fills in the form, so nobody can make a
-  // visitor's browser spend their daily run (and our model budget) by sending them a link.
+
+  const input = h("input", { type: "text", id: "gen-q", value: asked, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", required: true });
+  const btn = h("button", { class: "btn primary", type: "submit" }, "Generate guide");
+  const form = h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); start(); } }, h("label", { for: "gen-q" }, "Provider name or website"), h("div", { class: "ask" }, input, btn));
+  const intro = h("div", { class: "narrow stack" },
+    h("h1", {}, force ? "Research a provider again" : "Generate a guide"),
+    h("p", { class: "lede" }, `AI agents read the provider’s documentation, check its OAuth addresses and write the guide. A second agent reviews it. It takes ${TAKES}${perDay(cfg)}.${force ? " The current version stays available." : ""}`),
+    form);
+  const out = h("div", { class: "narrow stack run-out" });
+  show(intro, out);
+  let human = null;
+  if (cfg.generation.turnstileSiteKey) {
+    human = await mountTurnstile(form, cfg.generation.turnstileSiteKey);
+    if (!human) out.replaceChildren(notice("alert", "The human check couldn’t load. A content blocker or a network filter may be stopping challenges.cloudflare.com. Allow it and reload to generate a guide."));
+  }
+  // Start straight away only when this visitor asked for it inside the app (a "Generate" button). A
+  // pasted or cross-site link to /new?q=… just fills in the form, so nobody can make a visitor's
+  // browser spend their daily run (and our model budget) by sending them a link (OA-29).
   const autostart = history.state?.autostart === true;
-  if (autostart) history.replaceState({}, "", location.pathname + location.search); // a reload doesn't start again
-  if (enabled && autostart && params.get("q") && !cfg.generation.turnstileSiteKey) start();
+  if (autostart) history.replaceState({}, "", here()); // a reload doesn't start again
+  if (autostart && asked && !human && !cfg.generation.turnstileSiteKey) start();
 
   async function start() {
     const query = input.value.trim();
     if (!query) { input.focus(); return; }
-    if (navigator.onLine === false) { out.replaceChildren(h("div", { class: "callout warn" }, icon("offline", "i-sm"), " You’re offline. Generating a guide needs a connection.")); return; }
+    if (navigator.onLine === false) { out.replaceChildren(notice("offline", "You’re offline. Generating a guide needs a connection.")); return; }
     btn.disabled = true;
-    const timeline = h("ol", { class: "timeline", "aria-label": "Agent progress" });
-    const statusLine = h("p", { class: "run-status", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), "Starting…");
-    out.replaceChildren(statusLine, timeline);
-    const rows = new Map();
+    intro.hidden = true;
+    document.title = `Researching ${asName(query)} — OAuth Atlas`;
+    const steps = runRoute();
+    const said = h("span", {}, "Starting"), clock = h("span", { class: "muted", "aria-hidden": "true" });
+    const statusLine = h("p", { class: "run-status", role: "status" }, said);
+    const actions = h("div", { class: "actions" });
+    const note = h("p", { class: "lede" }, `The guide opens here when it’s ready, usually in ${TAKES}. Keep this page open.`);
+    const head = h("div", { class: "run-top" }, runHead(`Researching ${asName(query)}`, "required_review"), note, h("div", { class: "run-line" }, statusLine, clock), actions);
+    out.replaceChildren(head, steps.el);
+    window.scrollTo(0, 0);
     const t0 = Date.now();
-    let runId = null;
-    let finished = false;
-    const setLive = (text) => { statusLine.dataset.live = text; };
-    const tick = setInterval(() => {
-      if (statusLine.dataset.live) statusLine.replaceChildren(h("span", { class: "spinner", "aria-hidden": "true" }), `${statusLine.dataset.live} · ${Math.round((Date.now() - t0) / 1000)}s`);
-    }, 1000);
+    let runId = null, finished = false;
+    const setLive = (text) => { if (!finished && said.textContent !== text) said.textContent = text; };
+    const tick = setInterval(() => { clock.textContent = elapsed(Date.now() - t0); }, 1000);
 
-    const fail = (message, { retryable = false, refunded = false } = {}) => {
+    const fail = (message, { retryable = false, refunded = false, code } = {}) => {
       finished = true;
-      delete statusLine.dataset.live;
-      statusLine.className = "run-status failed";
-      statusLine.replaceChildren(h("span", {},
-        icon("alert", "i-sm"), " ",
-        h("span", { class: "error" }, message),
-        refunded ? h("span", { class: "muted" }, " This didn’t count toward your daily limit.") : null,
-        " ",
-        retryable ? h("button", { class: "btn btn-sm", type: "button", onclick: () => start() }, icon("refresh", "i-sm"), "Try again") : null,
-        runId ? [" ", h("a", { href: `/runs/${runId}` }, "View run log")] : null));
+      clearInterval(tick);
+      steps.end("failed");
+      if (code === "llm_auth") state.config = null; // ask the server again: generation is now off
+      const limit = /limit$/.test(code || "");
+      head.querySelector("h1").textContent = limit ? "Today’s limit is reached" : "The guide wasn’t finished";
+      note.remove();
+      statusLine.replaceChildren(icon("alert"), h("span", {}, forVisitors(code, message), refunded ? " This didn’t count toward your daily limit." : ""));
+      const retry = retryable && code !== "llm_auth";
+      actions.replaceChildren(...[
+        retry ? h("button", { class: "btn primary", type: "button", onclick: () => { if (human) edit(); else start(); } }, "Try again") : null,
+        h("a", { class: retry ? "btn" : "btn primary", href: "/" }, "Back to the library"),
+        retry ? h("button", { class: "btn", type: "button", onclick: edit }, "Change the provider") : null,
+        runId ? h("a", { class: "text-link", href: `/runs/${runId}` }, "View run log") : null].filter(Boolean));
     };
-    const succeed = (slug) => { finished = true; state.library = null; state.guides.clear(); toast("Guide published", "ok"); navigate(`/g/${slug}`, true); };
+    const edit = () => { intro.hidden = false; out.replaceChildren(); input.focus(); };
+    // The visitor may have moved to another page meanwhile; the finished guide must not pull them back.
+    const succeed = (slug) => { finished = true; state.library = null; state.guides.clear(); toast("Guide published", "ok"); if (out.isConnected) navigate(`/g/${slug}`, true); };
     const onEvent = (event, data) => {
-      if (event === "run") { runId = data.run_id; setLive(`Agents are working · run ${data.run_id.slice(4, 12)}`); }
-      if (event === "step") upsertStep(timeline, rows, data);
+      if (event === "run") { runId = data.run_id; setLive("Agents are working"); }
+      if (event === "step") steps.add(data);
       if (event === "done") succeed(data.slug);
       if (event === "error") fail(`The agents couldn’t finish: ${data.message}`, data);
     };
@@ -870,20 +951,21 @@ async function viewNew(show) {
         method: "POST",
         signal: ctrl.signal,
         headers: { "content-type": "application/json", accept: "text/event-stream" },
-        body: JSON.stringify({ query, force, turnstileToken: tsWidget?.token() || undefined }),
+        body: JSON.stringify({ query, force, turnstileToken: human?.token() || undefined }),
       });
       clearTimeout(headerTimer);
       runId = res.headers.get("x-run-id") || runId;
       const type = res.headers.get("content-type") || "";
       if (type.includes("application/json") || !res.ok) {
         const data = type.includes("json") ? await res.json().catch(() => ({})) : {};
-        if (data.cached) { finished = true; navigate(`/g/${data.slug}`); return; }
-        const { message } = classifyStatus(res.status, data);
+        if (data.cached) { finished = true; navigate(`/g/${data.slug}`, true); return; }
+        const { code, message } = classifyStatus(res.status, data);
         const retryAfter = Number(res.headers.get("retry-after")) || 0;
+        if (data?.error?.code === "not_configured" || data?.error?.code === "disabled") { state.config = null; finished = true; if (out.isConnected) render(); return; }
         if (res.status >= 500) report("api", { message: `POST /api/generate: ${message}`, status: res.status, code: data?.error?.code, trace: res.headers.get("x-trace-id") || undefined });
-        return fail(message, { retryable: res.status >= 500 || (res.status === 429 && retryAfter > 0 && retryAfter <= 120) });
+        return fail(message, { code: data?.error?.code || code, retryable: res.status >= 500 || (res.status === 429 && retryAfter > 0 && retryAfter <= 120) });
       }
-      if (!res.body) return fail("Your browser can’t stream live progress. Follow the run log instead.", {});
+      if (!res.body) return fail("Your browser can’t stream live progress. Follow the run log instead.");
       setLive("Agents are working");
       await readSse(res.body, onEvent, { idleMs: 45000 });
     } catch (e) {
@@ -891,22 +973,22 @@ async function viewNew(show) {
       if (runId) report("stream", { message: `stream dropped: ${e?.message || e}`, code: "stream" });
     } finally {
       clearTimeout(headerTimer);
-      if (!finished && runId) await pollRun(runId, statusLine, timeline, rows, { succeed, fail, setLive });
+      if (!finished && runId) await pollRun(runId, steps, { succeed, fail, setLive });
       else if (!finished) fail(navigator.onLine === false ? "You went offline before the run started. Reconnect and try again." : "The server didn’t respond in time, so the run may not have started. Check your connection and try again.", { retryable: true });
       clearInterval(tick);
       btn.disabled = false;
-      tsWidget?.reset();
+      human?.reset();
     }
   }
 }
 
 /** After a dropped stream, follow the run through GET /api/runs/:id until it finishes. */
-async function pollRun(runId, statusLine, timeline, rows, { succeed, fail, setLive }) {
-  setLive("Connection interrupted, checking on the agents");
+async function pollRun(runId, steps, { succeed, fail, setLive }) {
+  setLive("The connection dropped. The run continues, and we’re checking on it");
   let misses = 0;
   for (let i = 0; i < 60; i++) {
     await sleep(i < 5 ? 3000 : 6000);
-    if (navigator.onLine === false) { setLive("Offline, waiting to reconnect"); continue; }
+    if (navigator.onLine === false) { setLive("You’re offline. The run continues, and we’ll catch up when you reconnect"); continue; }
     let run;
     try { run = await api(`/api/runs/${runId}`, { timeoutMs: 10000, retries: 1 }); misses = 0; } catch (e) {
       if (e.status === 404) return fail("This run couldn’t be found. Please try again.", { retryable: true });
@@ -914,31 +996,12 @@ async function pollRun(runId, statusLine, timeline, rows, { succeed, fail, setLi
       continue;
     }
     setLive("Agents are working");
-    for (const s of run.steps || []) if (s.seq > Number(timeline.dataset.lastSeq || 0)) upsertStep(timeline, rows, s);
+    (run.steps || []).forEach((s) => steps.add(s));
     if (run.status === "succeeded" && run.result_slug) return succeed(run.result_slug);
-    if (run.status === "failed") return fail(`The agents couldn’t finish: ${run.error_message || run.error_code}`, { retryable: true });
+    if (run.status === "failed") return fail(`The agents couldn’t finish: ${run.error_message || run.error_code}`, { retryable: true, code: run.error_code });
     if (run.status === "abandoned") return fail("The run stopped when the connection dropped. Please try again.", { retryable: true });
   }
-  fail("Still waiting on this run. Open the run log to check later.", {});
-}
-
-function upsertStep(timeline, rows, s) {
-  if (s.seq) timeline.dataset.lastSeq = String(Math.max(Number(timeline.dataset.lastSeq || 0), s.seq));
-  const key = `${s.agent}:${s.phase}:${s.message.startsWith("Revising") ? s.seq : ""}`;
-  let row = [...rows.entries()].reverse().find(([k, r]) => k.startsWith(`${s.agent}:${s.phase}:`) && r.dataset.status === "started")?.[1];
-  if (!row || s.status === "started") {
-    row = h("li", { class: "tl" });
-    rows.set(`${key}${s.seq}`, row);
-    timeline.append(row);
-  }
-  row.dataset.status = s.status;
-  row.className = `tl ${s.status}`;
-  const dot = h("span", { class: "dot", "aria-hidden": "true" }, s.status === "started" ? h("span", { class: "spinner" }) : icon(s.status === "done" ? "check" : "alert", "i-xs"));
-  const detail = s.detail?.issues?.length ? h("ul", { class: "plain small" }, ...s.detail.issues.slice(0, 5).map((i) => h("li", {}, `(${i.severity}) ${i.problem}`))) : null;
-  const changes = s.detail?.changes?.length ? h("ul", { class: "plain small muted" }, ...s.detail.changes.slice(0, 5).map((c) => h("li", {}, c))) : null;
-  row.replaceChildren(dot,
-    h("div", {}, h("div", { class: "who" }, `${s.agent} · ${s.phase.replace(/_/g, " ")}`), h("div", {}, s.message), detail, changes),
-    h("span", { class: "dur" }, s.duration_ms != null ? `${(s.duration_ms / 1000).toFixed(1)}s` : ""));
+  fail("Still waiting on this run. Open the run log to check later.");
 }
 
 /** Minimal SSE reader over a fetch body. Throws if nothing (not even a heartbeat) arrives for idleMs. */
@@ -972,7 +1035,7 @@ async function readSse(body, onEvent, { idleMs = 45000 } = {}) {
 
 function mountTurnstile(form, siteKey) {
   return new Promise((resolve) => {
-    const box = h("div", { class: "mt" });
+    const box = h("div", {});
     form.after(box);
     const s = document.createElement("script");
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -990,56 +1053,56 @@ function mountTurnstile(form, siteKey) {
   });
 }
 
-// ---------- Run log ----------
+// ---------- run log ----------
 async function viewRun(id, show) {
   const run = await api(`/api/runs/${encodeURIComponent(id)}`);
-  document.title = `Run ${id} — OAuth Atlas`;
-  const timeline = h("ol", { class: "timeline" });
-  const rows = new Map();
-  run.steps.forEach((s) => upsertStep(timeline, rows, s));
-  const statusClass = { succeeded: "lvl-easy", failed: "lvl-very_hard", running: "lvl-moderate", abandoned: "lvl-hard" }[run.status] || "";
-  show(h("nav", { class: "crumbs small", "aria-label": "Breadcrumb" }, h("a", { href: "/new" }, icon("back", "i-xs"), "Generate")),
-    h("h1", {}, `Agent run for “${run.target_slug}”`),
-    h("p", { class: "row small muted gap-sm" }, h("span", { class: `badge ${statusClass}` }, run.status), run.error_message ? h("span", { class: "error" }, run.error_message) : null,
-      `${(run.tokens_input + run.tokens_output).toLocaleString()} tokens · ${run.web_searches} searches · ${run.web_fetches} fetches`),
-    h("p", { class: "small muted" }, "Trace: ", h("code", {}, run.trace_id)),
-    run.result_slug ? h("p", {}, h("a", { class: "btn btn-primary", href: `/g/${run.result_slug}` }, "Open the guide", icon("arrow", "i-sm"))) : null,
-    run.status === "running" ? h("p", { class: "muted small", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), " Still running. This page refreshes every few seconds.") : null,
-    timeline);
-  if (run.status === "running") {
-    setTimeout(() => { if (location.pathname === `/runs/${id}`) render({ quiet: true }); }, 5000);
-  }
+  const name = asName(String(run.target_slug).replace(/-/g, " "));
+  const [title, type] = { succeeded: [`Researched ${name}`, "self_serve"], failed: [`Research on ${name} failed`, "required_review"], abandoned: [`Research on ${name} stopped`, "required_review"] }[run.status] || [`Researching ${name}`, "required_review"];
+  document.title = `${title} — OAuth Atlas`;
+  const steps = runRoute();
+  run.steps.forEach((s) => steps.add(s));
+  const live = run.status === "running";
+  if (!live) steps.end(run.status === "succeeded" ? "done" : "failed");
+  const took = run.finished_at ? elapsed(Date.parse(run.finished_at) - Date.parse(run.started_at)) : null;
+  show(h("div", { class: "narrow stack" }, runHead(title, type),
+    live ? h("p", { class: "lede", role: "status" }, "Still running. This page updates every few seconds.") : null,
+    run.error_message ? notice("alert", forVisitors(run.error_code, run.error_message)) : null,
+    run.result_slug ? h("div", { class: "actions" }, h("a", { class: "btn primary", href: `/g/${run.result_slug}` }, "Open the guide")) : null,
+    steps.el,
+    h("p", { class: "small muted" }, [took && `Took ${took}`, `${(run.tokens_input + run.tokens_output).toLocaleString()} tokens`, count(run.web_searches, "search").replace("searchs", "searches"), `${count(run.web_fetches, "page")} read`].filter(Boolean).join(", "), ". Reference: ", h("code", {}, run.trace_id))));
+  if (live) setTimeout(() => { if (location.pathname === `/runs/${id}`) render({ quiet: true }); }, 5000);
 }
 
-// ---------- About ----------
+// ---------- how it works ----------
 function viewAbout(show) {
   document.title = "How it works — OAuth Atlas";
-  const li = (t, d) => h("li", {}, h("strong", {}, t), " — ", d);
-  show(
-    h("section", { class: "hero" },
-      h("p", { class: "eyebrow" }, "Method and limits"),
-      h("h1", {}, "How OAuth Atlas works"),
-      h("p", { class: "lede" }, "Before your users can connect an app to your agent, you need an OAuth app registered with that provider. Sometimes that takes ten minutes; sometimes it means a security assessment and weeks of waiting. OAuth Atlas tells you which before you commit.")),
-    h("h2", {}, "The agent pipeline"),
-    h("ol", { class: "prose-list" },
-      li("Researcher", "an LLM agent with web search and fetch. It reads the provider’s docs, policy pages and developer forums, and returns findings, each with a URL and a quote."),
-      li("Grounding check (code)", "marks a finding as grounded only if the agent actually retrieved that URL in this run."),
-      li("Prober (code, no LLM)", "runs live HTTP checks: OAuth/OIDC discovery documents, the authorize endpoint with a deliberately invalid client, and every cited console and doc link."),
-      li("Writer (maker)", "turns evidence into a guide with a fixed structure. Every fact that matters is a claim, labelled tested, sourced or uncertain."),
-      li("Evidence gate (code)", "validates the structure, removes links no agent retrieved, and downgrades any claim its sources don’t support."),
-      li("Checker", "an independent LLM review of the draft against the evidence. It can only lower a claim’s status, never raise it, and it can send the draft back for one revision."),
-      li("Publish", "each guide is versioned, so regenerating keeps history.")),
-    h("h2", {}, "What agents can and can’t test"),
-    h("p", {}, "Agents can prove a provider’s OAuth endpoints exist and behave, and that the links work. They can draft review submissions, scope justifications and reviewer instructions. They can’t create developer accounts, accept terms, verify a domain, pay for a plan or submit for review. Those need your identity, so every guide marks those steps “You”."),
-    h("h2", {}, "Reading the evidence labels"),
-    h("ul", { class: "prose-list" }, h("li", {}, evBadge("tested"), " a live check showed it."), h("li", {}, evBadge("sourced"), " a retrieved page states it. Official sources are preferred, and community sources are labelled."), h("li", {}, evBadge("uncertain"), " inferred, community-only, conflicting or an estimate. Review timelines are often in this group because providers rarely publish SLAs.")),
+  const stage = (name, ...text) => h("li", { class: "stage" }, h("div", {}, h("h3", {}, name), h("p", {}, ...text)));
+  const bullets = (...items) => h("ul", { class: "bullets" }, items.map((x) => h("li", {}, x)));
+  show(h("div", { class: "narrow article" },
+    h("h1", {}, "How it works"),
+    h("p", { class: "lede" }, "Before your users can connect their accounts to your product, you need an OAuth app registered with that provider. Sometimes that takes ten minutes. Sometimes it means a security assessment and weeks of waiting. OAuth Atlas tells you which before you commit."),
+    h("h2", {}, "How a guide is made"),
+    h("p", {}, "One agent writes and a different one checks. Software, not an agent, decides what counts as evidence."),
+    h("ol", { class: "stages" },
+      stage("Research", "The researcher, an AI agent that can search and open web pages, reads the provider’s documentation, policy pages and developer forums. Each finding comes with an address and a quote."),
+      stage("Grounding", "Software keeps a finding as grounded only if the agent really opened that page during this run."),
+      stage("Live checks", "The prober, software with no AI, tests the provider’s site: its published OAuth settings, its sign-in address with a deliberately invalid client, and every console and documentation link."),
+      stage("Writing", "The writer, called the maker, turns the evidence into a guide. Every fact that matters is a claim with a label."),
+      stage("Evidence gate", "Software checks the structure, removes links no agent opened, and lowers the label of any claim its sources don’t support."),
+      stage("Review", "The checker, a separate AI agent, reviews the draft against the evidence. It can lower a claim’s label but never raise it, and can send the draft back once."),
+      stage("Publishing", "Each guide keeps its earlier versions.")),
+    h("h2", {}, "The three evidence labels"),
+    legend(),
+    h("p", {}, "A live check proves that addresses and links work, not what the policy is. We prefer official sources and say so when a source is a community one. Review times are often uncertain, because providers rarely promise them."),
+    h("h2", {}, "What agents can and can’t do"),
+    h("p", {}, "Agents can show that a provider’s OAuth addresses exist and respond, and that the links work. They can draft review submissions, scope explanations and instructions for reviewers. They can’t create developer accounts, accept terms, verify a domain, pay for a plan or submit for review. Those need your identity, so every guide marks those steps “You”."),
     h("h2", {}, "Limits"),
-    h("ul", { class: "prose-list" }, h("li", {}, "Provider policies change. Check the “verified” date and re-research when it matters."), h("li", {}, "Time estimates are ranges drawn from official statements and developer reports, not guarantees."), h("li", {}, "Agent-generated guides haven’t been reviewed by a person. Curated guides were spot-checked against sources. See the repository’s docs/engineering/VERIFICATION.md.")),
-  );
+    bullets("Provider policies change. Look at the verified date, and confirm with the provider when it matters.", "Times are ranges drawn from official statements and developer reports, not guarantees.", "Guides written by agents haven’t been reviewed by a person. Curated guides were spot-checked against their sources."),
+  ));
 }
 
-// Footer: the semantic version only (v1.4.0), linking to the release notes. The commit stays out of
-// sight but in the tooltip and /api/health, so a report can still be matched to an exact build.
+// Footer: the semantic version only, linking to the release notes. The commit stays out of sight but in
+// the tooltip and /api/health, so a report can still be matched to an exact build.
 config().then((cfg) => {
   const el = document.getElementById("build");
   const version = /^\d+\.\d+\.\d+$/.test(cfg.build?.version || "") ? `v${cfg.build.version}` : null;
@@ -1048,7 +1111,7 @@ config().then((cfg) => {
   if (el && notes) {
     el.setAttribute("href", notes);
     el.setAttribute("title", `Release notes for ${version || "this version"}${cfg.build?.commit && cfg.build.commit !== "dev" ? ` (build ${cfg.build.commit})` : ""}`);
-    if (/^https:/.test(notes)) { el.removeAttribute("data-nav"); el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
+    if (/^https:/.test(notes)) { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
   }
 });
 const year = document.getElementById("year");

@@ -4,6 +4,29 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
+Redesigned interface, and the site no longer offers to generate guides when it can't.
+
+### Added
+- Free key check (OA-13): the site asks Anthropic to count the tokens of one word, stores only the result, and treats generation as unavailable unless a recent check passed. Migration `0003` (additive); settings `KEY_CHECK_*`. TC-KEY-01..10.
+- Library: providers compared line by line with range bars and a drawing of each approval gate; sort by gate; search as you type, including pasted web addresses.
+- Guide: the decision first, then the steps. Evidence opens in place under each step. Section navigation, *Share or save* menu, notice on older versions.
+- States for generation unavailable, limit reached, connection dropped, page not found.
+- Tests: tablet project; every state at ten sizes in both themes; the main journey; old addresses; Back and Forward; a check that every fact, claim, label and source is on the page (E2E-RD-01..18).
+
+### Changed
+- When generation is unavailable, nothing offers it: menu, search, missing guides, guide pages and `/new`.
+- One term each for provider, OAuth app and guide. Claims show words such as "Evidence: 1 sourced" instead of codes such as "c3".
+- An unknown page address answers with the site's own page and status 404. Other clients still get the JSON 404.
+- Offline cache names are now `oa-shell-v3` and `oa-data-v3`, so nobody gets a mix of old and new files.
+
+### Removed
+- Number tiles, provider cards and the *See more* dialog, the six run boxes, `bg-agents.svg`, gradients and glows.
+
+### Fixed
+- The 18 issues of the interface audit (OA-45 to OA-61, and OA-13's invitations).
+
 ## [1.4.2] - 2026-12-26
 
 Documentation release. Nothing visible changes except where the footer's version link points.

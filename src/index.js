@@ -10,6 +10,7 @@ import { toMarkdown } from "./lib/markdown.js";
 import { runPipeline } from "./agents/orchestrator.js";
 import { runFreshness } from "./agents/freshness.js";
 import { AgentError, classifyLlmError } from "./agents/llm.js";
+import { checkKey, keyCheckDue, keyUsable, readKeyStatus } from "./agents/keycheck.js";
 import { ASSETS } from "./generated/assets.js";
 import { LOGOS } from "./generated/logos.js";
 import { BUILD } from "./generated/build.js";
@@ -48,8 +49,8 @@ export default {
     return response;
   },
 
-  // Daily cron (wrangler.jsonc → triggers): retention purge, then the freshness job (N1). Each job
-  // logs its own outcome; one failing never stops the other.
+  // Daily cron (wrangler.jsonc → triggers): retention purge, the model key check (OA-13), then the
+  // freshness job (N1). Each job logs its own outcome; one failing never stops the others.
   async scheduled(_event, env, ctx) {
     const cfg = loadConfig(env);
     const repo = makeRepo(env.DB);
@@ -58,6 +59,7 @@ export default {
         () => log("info", "purge_done", {}),
         (e) => log("error", "purge_failed", { message: e?.message }),
       );
+      await checkKey(env, cfg, repo).catch((e) => log("error", "key_check_failed", { message: e?.message }));
       if (!cfg.freshnessEnabled) return log("info", "freshness_skipped", { reason: "disabled" });
       await runFreshness(repo, cfg).then(
         (r) => log("info", "freshness_done", r),
@@ -85,7 +87,12 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
       });
     }
   }
-  if (!pathname.startsWith("/api/")) { state.route = "not_found"; return problem(404, "not_found", "Not found."); }
+  if (!pathname.startsWith("/api/")) {
+    state.route = "not_found";
+    // Someone who mistypes an address gets the site's own "page not found"; everything else gets JSON.
+    const wantsPage = (method === "GET" || method === "HEAD") && (request.headers.get("accept") || "").includes("text/html");
+    return wantsPage ? new Response(asset("/index.html", request).body, { status: 404, headers: { "content-type": ASSETS["/index.html"].type, "cache-control": "no-cache" } }) : problem(404, "not_found", "Not found.");
+  }
 
   state.visitor = await visitorHash(request, env);
   if (!(await checkApiRate(repo, cfg, state.visitor))) {
@@ -95,7 +102,12 @@ async function route(request, url, env, ctx, cfg, repo, trace, state) {
 
   const read = method === "GET" || method === "HEAD"; // HEAD is answered like GET (the runtime drops the body)
   if (read && pathname === "/api/health") { state.route = "health"; return json({ ok: true, version: BUILD.version, commit: BUILD.commit, trace_id: trace.traceId }); }
-  if (read && pathname === "/api/config") { state.route = "config"; return json({ ...publicConfig(cfg), build: { version: BUILD.version, commit: BUILD.commit.slice(0, 7) } }); }
+  if (read && pathname === "/api/config") {
+    state.route = "config";
+    const key = cfg.generationEnabled && cfg.hasAnthropicKey ? await readKeyStatus(repo) : null;
+    if (keyCheckDue(cfg, key)) ctx.waitUntil(checkKey(env, cfg, repo).catch((e) => log("warn", "key_check_failed", { trace_id: trace.traceId, message: e?.message })));
+    return json({ ...publicConfig(cfg, keyUsable(cfg, key)), build: { version: BUILD.version, commit: BUILD.commit.slice(0, 7) } });
+  }
   if (read && pathname === "/api/guides") {
     state.route = "guides_list";
     const guides = await repo.listGuides({ limit: cfg.libraryPageSize });
@@ -217,6 +229,9 @@ async function generate(request, url, env, ctx, cfg, repo, trace, state) {
     if (age != null && age <= cfg.guideCacheDays) return json({ cached: true, slug: parsed.slug });
   }
 
+  // A key that is known not to work, or that nobody has been able to check, never gets a run started.
+  if (!keyUsable(cfg, await readKeyStatus(repo))) return problem(503, "not_configured", "Live generation isn't configured on this deployment yet.");
+
   if (!(await verifyTurnstile(env, cfg, body.value?.turnstileToken, request.headers.get("cf-connecting-ip")))) {
     state.errorCode = "turnstile"; return problem(403, "turnstile_failed", "Please complete the human check and try again.");
   }
@@ -270,6 +285,7 @@ async function generate(request, url, env, ctx, cfg, repo, trace, state) {
       log("info", "run_succeeded", { trace_id: trace.traceId, run_id: runId, slug: pub.slug, tokens_in: usage.input_tokens, tokens_out: usage.output_tokens });
     } catch (e) {
       const err = e instanceof AgentError ? e : classifyLlmError(e);
+      if (err.code === "llm_auth") await repo.recordServiceStatus("model_key", { status: "failed", reason: err.code, at: new Date().toISOString() }).catch((x) => log("warn", "key_status_not_saved", { message: x?.message }));
       const refunded = err.ourFault ? await releaseRun(repo, state.visitor) : false;
       log("error", "run_failed", { trace_id: trace.traceId, run_id: runId, code: err.code, message: err.message, cause: err.cause?.message?.slice(0, 300), status: err.cause?.status ?? null, refunded });
       await repo.finishRun(runId, { status: "failed", errorCode: err.code, errorMessage: err.message, usage }).catch(() => {});

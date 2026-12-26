@@ -24,11 +24,11 @@ for (const path of ROUTES) {
   });
 }
 
-test("E2E-PG-02 unknown pages show a helpful 404 view", async ({ page }) => {
+test("E2E-PG-02 a provider without a guide says so and shows the guides there are", async ({ page }) => {
   const res = await page.goto("/g/zz-not-a-real-provider");
   expect(res.status()).toBe(200); // SPA shell; the view explains
-  await expect(page.getByRole("heading", { name: "No guide for this app yet" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back to the library" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "No guide for Zz not a real provider yet" })).toBeVisible();
+  await expect(page.locator(".row")).toHaveCount(9);
 });
 
 test("E2E-PG-03 the footer shows the build version", async ({ page }) => {

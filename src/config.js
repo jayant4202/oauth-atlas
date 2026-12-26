@@ -67,6 +67,14 @@ export function loadConfig(env = {}) {
     requireTurnstile: bool(env.REQUIRE_TURNSTILE, false),
     turnstileSiteKey: str(env.TURNSTILE_SITE_KEY, ""),
 
+    // Model key check (OA-13): a free token-counting call that tells whether the key works. While it
+    // doesn't, or nobody knows, generation is shown as unavailable. Off = trust any key that exists.
+    keyCheckEnabled: bool(env.KEY_CHECK_ENABLED, true),
+    keyCheckIntervalHours: int(env.KEY_CHECK_INTERVAL_HOURS, 24, 1, 168),
+    keyCheckRetryMinutes: int(env.KEY_CHECK_RETRY_MINUTES, 60, 10, 1440),
+    keyCheckGraceHours: int(env.KEY_CHECK_GRACE_HOURS, 48, 2, 336),
+    keyCheckTimeoutMs: int(env.KEY_CHECK_TIMEOUT_MS, 10000, 1000, 30000),
+
     // Storage / observability
     requestLogEnabled: bool(env.REQUEST_LOG_ENABLED, true),
     requestLogRetentionDays: int(env.REQUEST_LOG_RETENTION_DAYS, 30, 1, 400),
@@ -86,13 +94,13 @@ export function loadConfig(env = {}) {
   });
 }
 
-/** The subset that is safe to show to browsers (GET /api/config). */
-export function publicConfig(cfg) {
+/** The subset that is safe to show to browsers (GET /api/config). `keyWorks`: see agents/keycheck.js. */
+export function publicConfig(cfg, keyWorks = cfg.hasAnthropicKey) {
   return {
     appName: cfg.appName,
     generation: {
-      enabled: cfg.generationEnabled && cfg.hasAnthropicKey,
-      reason: !cfg.generationEnabled ? "disabled_by_operator" : !cfg.hasAnthropicKey ? "not_configured" : null,
+      enabled: cfg.generationEnabled && keyWorks,
+      reason: !cfg.generationEnabled ? "disabled_by_operator" : !keyWorks ? "not_configured" : null,
       perVisitorPerDay: cfg.runsPerVisitorPerDay,
       turnstileSiteKey: cfg.requireTurnstile ? cfg.turnstileSiteKey : "",
     },

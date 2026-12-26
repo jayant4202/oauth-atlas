@@ -183,6 +183,30 @@ export function makeRepo(db) {
       await db.prepare("UPDATE usage_counters SET count = MAX(count - 1, 0) WHERE bucket = ?").bind(bucket).run();
     },
 
+    /** Last known state of a service the site depends on, or null (table `service_status`, v2.0.0). */
+    async serviceStatus(id) {
+      return db.prepare("SELECT status, reason, last_ok_at, attempted_at FROM service_status WHERE id = ?").bind(id).first();
+    },
+
+    /** Claims the next check: true for exactly one caller, whoever still sees `previous` as the last attempt. */
+    async claimServiceCheck(id, previous, at) {
+      const row = await db.prepare(
+        `INSERT INTO service_status (id, status, attempted_at, updated_at) VALUES (?, 'unknown', ?, ?)
+         ON CONFLICT(id) DO UPDATE SET attempted_at = excluded.attempted_at, updated_at = excluded.updated_at
+           WHERE service_status.attempted_at = ?
+         RETURNING id`,
+      ).bind(id, at, at, previous).first();
+      return Boolean(row);
+    },
+
+    /** Stores a result. status null keeps the last verdict and only notes why the check was inconclusive. */
+    async recordServiceStatus(id, { status, reason = null, at }) {
+      await db.prepare(
+        `INSERT INTO service_status (id, status, reason, last_ok_at, attempted_at, updated_at) VALUES (?1, COALESCE(?2, 'unknown'), ?3, CASE WHEN ?2 = 'ok' THEN ?4 END, ?4, ?4)
+         ON CONFLICT(id) DO UPDATE SET status = COALESCE(?2, status), reason = ?3, last_ok_at = CASE WHEN ?2 = 'ok' THEN ?4 ELSE last_ok_at END, attempted_at = ?4, updated_at = ?4`,
+      ).bind(id, status, reason, at).run();
+    },
+
     /** Published guides whose live checks are due (never checked, or last checked before `before`), oldest first. */
     async guidesDueForFreshness(before, limit) {
       const { results } = await db.prepare(
