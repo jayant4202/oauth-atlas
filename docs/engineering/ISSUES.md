@@ -1,12 +1,12 @@
 # Issues log
 
-_Last updated: 2026-12-27 (v2.1.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
+_Last updated: 2026-12-27 (v2.1.1). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
 | Section | What's in it | Count |
 |---|---|---|
 | [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 1 |
 | [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](../product/ROADMAP.md) or watched | 5 |
-| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 66 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 68 |
 
 Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
 
@@ -31,6 +31,13 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
 
 ## 3. Fixed
+
+### Fixed in v2.1.1 (2026-12-27)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-66 | 2026-12-27 | High (legal, owner report) | The repository had carried the MIT License since v1.0.0, against the owner's policy (portfolio LIC-001), and v2.1.0 published it on `/licence` | Proprietary licence in LICENSE, README, `package.json` and `/licence`. Copies taken under MIT before this version keep those terms | TC-LIC-01, TC-UI-09 |
+| OA-67 | 2026-12-27 | Low (tests) | The live suite failed after the v2.1.0 deploy. The site was right: LIVE-PG-02 also counted a guide's own end section as the site footer, and read the version link before the settings had loaded | It reads only the site footer, after the version appears | LIVE-PG-02 |
 
 ### Fixed in v2.1.0 (2026-12-27)
 

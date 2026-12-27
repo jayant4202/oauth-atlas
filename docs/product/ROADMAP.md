@@ -1,6 +1,6 @@
 # Product roadmap
 
-_Owner: product · Last reviewed: 2026-12-27 (v2.1.0) · Review cadence: every release and at least monthly_
+_Owner: product · Last reviewed: 2026-12-27 (v2.1.1) · Review cadence: every release and at least monthly_
 
 This roadmap says **what we're building next, why, and how we'll know it worked**. Shipped work lives in [VERSION-HISTORY.md](../engineering/VERSION-HISTORY.md); defects and limitations are tracked in [ISSUES.md](../engineering/ISSUES.md); design choices in [DECISIONS.md](DECISIONS.md). Items move between horizons as evidence comes in; dates are targets, not promises.
 
@@ -17,7 +17,7 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 
 ## 2. Outcomes and success metrics
 
-| Metric (north star in bold) | Today (v2.1.0) | Target | How it's measured |
+| Metric (north star in bold) | Today (v2.1.1) | Target | How it's measured |
 |---|---|---|---|
 | **Guides a visitor trusts enough to act on** (share of guides verified ≤ 90 days ago with no open "wrong/outdated" feedback) | 9/9 curated, verified 2026-12-08; now checked automatically every 7 days | ≥ 90% of library, always | `last_verified` + open items in `recheck_queue` |
 | Library coverage | 9 providers | 25 by v2.2, 100 long-term | `/api/guides` count |
@@ -30,6 +30,8 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 | Reliability | smoke 33/33 after each deploy and daily | 99.9% monthly | smoke workflow + Workers observability |
 
 ## 3. Now: v2.1 "Owner-ready and durable" (target: January 2027)
+
+**Shipped in v2.1.1 (2026-12-27):** proprietary licence, the same policy as the portfolio (OA-66).
 
 **Shipped in v2.1.0 (2026-12-27), "Off, not hidden":** generation is always visible and shown switched off when it can't run; licence, privacy and disclaimer pages; one-line footer. See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#210--off-not-hidden).
 

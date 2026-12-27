@@ -52,7 +52,7 @@ const STATES = {
   "connection dropped": ["/new", "The connection dropped.", generate(sse([START, ...STEPS.map((s) => ["step", s])]), RUN("running")), submit],
   "run log": ["/runs/run_abc123", "Research on Airtable failed", (page) => page.route("**/api/runs/**", (r) => r.fulfill(jsonBody(RUN("failed", { error_message: "The AI model took too long." }))))],
   "how it works": ["/about", "The three evidence labels"],
-  licence: ["/licence", "Permission is hereby granted"],
+  licence: ["/licence", "All rights reserved"],
   privacy: ["/privacy", "What is stored, and why"],
   disclaimer: ["/disclaimer", "No affiliation"],
   "page not found": ["/nope", "Page not found"],

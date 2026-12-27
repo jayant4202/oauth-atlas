@@ -128,4 +128,4 @@ This repository contains **no credentials**. The Anthropic API key, Turnstile se
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+**Proprietary, all rights reserved.** © 2026 Jayant Goswami. You may view the code and use the live site for personal evaluation; copying, modifying, hosting or any other use needs a paid written licence, the same policy as the [portfolio](https://github.com/jayant4202/portfolio). Full terms: [LICENSE](LICENSE), also at [/licence](https://oauth-atlas.apps.jayantgoswami.com/licence). Versions before 2.1.1 were offered under the MIT License.

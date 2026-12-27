@@ -10,7 +10,8 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [2.1.0](#210--off-not-hidden) | 2026-12-27 | Generation always visible; compact footer | Minor | pending your commit | [Part 3 → v2.1.0](TESTING.md#v210-2026-12-27) |
+| [2.1.1](#211--proprietary-licence) | 2026-12-27 | Proprietary licence, as on the portfolio | Patch | pending your commit | [Part 3 → v2.1.1](TESTING.md#v211-2026-12-27) |
+| [2.1.0](#210--off-not-hidden) | 2026-12-27 | Generation always visible; compact footer | Minor | `98acfdc` | [Part 3 → v2.1.0](TESTING.md#v210-2026-12-27) |
 | [2.0.0](#200--know-in-a-minute-then-follow-the-route) | 2026-12-26 | Redesigned interface; generation offered only when it works | Major | PR #13 (`e0c5191`) | [Part 3 → v2.0.0](TESTING.md#v200-2026-12-26) |
 | [1.4.2](#142--documents-in-one-shared-layout) | 2026-12-26 | Documents in one shared layout | Patch | `70e13ea` | [Part 3 → v1.4.2](TESTING.md#v142-2026-12-26) |
 | [1.4.1](#141--security-patch-for-the-logo-script) | 2026-12-10 | Security patch for the logo script (CodeQL #2) | Patch | `1d0553b` | [Part 3 → v1.4.1](TESTING.md#v141-2026-12-10) |
@@ -23,6 +24,24 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
 
 ---
+
+## 2.1.1 — Proprietary licence
+
+**Why this release.** The owner's work is proprietary, all rights reserved. This repository had carried the MIT License since 1.0.0 by mistake, and 2.1.0 announced it on a page.
+
+**What changed for users.** The licence page carries the proprietary terms: view the code and use the site for personal evaluation; anything else needs a paid written licence.
+
+**What changed for operators.** Nothing. LICENSE, README, `package.json` and SOURCES say the same, and a test keeps them that way.
+
+**What it can't undo.** Anyone who took a copy of a version before 2.1.1 received it under MIT and keeps those terms for that copy. Old commits and tags still show the MIT file.
+
+**Optimised.** The licence page has one source, the LICENSE file, compared word for word by a test.
+
+**Quality.** See [TESTING.md → v2.1.1](TESTING.md#v211-2026-12-27).
+
+**Known issues at release.** OA-13, OA-L1, OA-26 and DEP-001 as before.
+
+**Rollback.** Prefer a fix over a rollback: **2.1.0** (commit `98acfdc`) shows the MIT text on `/licence` again. If 2.1.1 is broken, return to **2.0.0** (commit `e0c5191`), which has no licence page, and keep the new LICENSE file in the repository. No database, secret or setting changes.
 
 ## 2.1.0 — Off, not hidden
 

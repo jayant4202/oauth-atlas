@@ -102,7 +102,17 @@ describe("TC-UI: rows, gates and footer", () => {
     for (const text of ["every claim is labelled with its evidence", "affiliated with or endorsed by any provider", "trademarks of their owners", "hashed visitor ID", "without cookies", "never stored"]) expect(app).toContain(text);
     // The licence page carries the LICENSE file word for word.
     const { readFileSync } = await import("node:fs");
-    for (const p of readFileSync("LICENSE", "utf8").split("\n\n").slice(2)) expect(app).toContain(JSON.stringify(p.trim().replace(/\n/g, " ")));
+    const licence = readFileSync("LICENSE", "utf8");
+    for (const p of licence.split("\n\n").slice(2)) expect(app).toContain(JSON.stringify(p.trim().replace(/\n\s*/g, " ")));
+  });
+
+  it("TC-LIC-01 the project is proprietary everywhere it states a licence, as on the portfolio", async () => {
+    const { readFileSync } = await import("node:fs");
+    const licence = readFileSync("LICENSE", "utf8");
+    expect(licence).toMatch(/^OAuth Atlas — Proprietary Software Licence\n\nCopyright \(c\) \d{4} Jayant Goswami\. All rights reserved\./);
+    expect(JSON.parse(readFileSync("package.json", "utf8")).license).toBe("SEE LICENSE IN LICENSE");
+    expect(readFileSync("README.md", "utf8")).toContain("**Proprietary, all rights reserved.**");
+    for (const text of [licence, app]) expect(text).not.toMatch(/Permission is hereby granted|is open source/i);
   });
 
   it("TC-UI-10 every gate type in the guide schema has a drawing, a name and an explanation; the old background is gone", () => {

@@ -63,9 +63,10 @@ test.describe("every page, every browser", () => {
     for (const path of ROUTES) {
       await page.goto(path);
       await expect(page.locator("main h1").first()).toBeVisible();
+      await expect(page.locator("#build")).toHaveText(/^v\d/); // filled in once the settings arrive
       const shape = await page.evaluate(() => ({
         nav: [...document.querySelectorAll("header nav a")].map((a) => `${a.textContent.trim()} ${a.getAttribute("href")}`),
-        footer: [...document.querySelectorAll("footer a")].map((a) => a.textContent.trim()),
+        footer: [...document.querySelectorAll("footer.footer a")].map((a) => a.textContent.trim()),
         font: getComputedStyle(document.body).fontFamily,
       }));
       ref ??= shape;

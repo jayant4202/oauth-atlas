@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-27
+
+### Changed
+- **Licence:** proprietary, all rights reserved, the same policy as the portfolio and the other prototypes. Replaces the MIT License in LICENSE, README, `package.json` and the `/licence` page (OA-66). Versions before 2.1.1 were offered under MIT.
+
+### Fixed
+- The post-deploy test LIVE-PG-02 failed on v2.1.0 although the site was right (OA-67).
+
 ## [2.1.0] - 2026-12-27
 
 Generation is always visible, and shown switched off when it's off. The footer is one line.

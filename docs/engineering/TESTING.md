@@ -125,6 +125,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-LOGO-05 | UI / security | The UI only renders logos from this site's `/logos/` paths; a broken logo falls back to the monogram | brand |
 | TC-UI-08 | UI | Rows: one stretched title link per provider, nothing cut off or hidden behind a dialog | brand |
 | TC-UI-09 | UI / compliance | The footer links the licence, privacy and disclaimer pages; those keep every disclosure, and the licence page matches `LICENSE` word for word | brand |
+| TC-LIC-01 | Compliance | LICENSE, README, `package.json` and the licence page all say proprietary, and nothing claims the project is open source | brand |
 | TC-UI-10 | UI | Every gate type has a drawing, a name and an explanation; the old background is gone | brand |
 | TC-KEY-01..10 | Reliability / cost | Key check: free call only; working, failed, unreachable and stale results; one check for many visitors; storage failure; never blocks a page; a run failing on the key switches generation off | v200 |
 | TC-NF-01 | Routing | Unknown pages answer 404 with the site's page to browsers and JSON to other clients | v200 |
@@ -258,6 +259,18 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v2.1.1 (2026-12-27)
+
+**Scope:** proprietary licence. **Environment:** as v2.0.0.
+
+| Layer | Result |
+|---|---|
+| Unit + regression | **114 / 114 passed**, through the same adapter. New: TC-LIC-01 |
+| End-to-end (Playwright, 6 projects) | **468 passed, 366 skipped, 0 failed** |
+| Live suite against the local build | **89 passed, 20 skipped, 0 failed**. The corrected LIVE-PG-02 also passes on production (v2.1.0) in Chromium and iPhone |
+| Looked at | `/licence` on desktop and phone |
+| Not run | Lighthouse, `npm audit` and Vitest itself (CI runs them); real phones; a live run (TC-M-05) |
 
 ### v2.1.0 (2026-12-27)
 

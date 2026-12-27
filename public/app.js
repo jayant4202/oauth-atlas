@@ -1102,17 +1102,23 @@ function viewAbout(show) {
   ));
 }
 
-const MIT = [
-  "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
-  "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
-  "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+// The LICENSE file, word for word (a test compares them).
+const LICENCE_TEXT = [
+  "This software, including its source code, object code, user interface, documentation, guides, structure, configuration, tests and all associated materials (together, the \"Software\"), is the proprietary property of Jayant Goswami (the \"Creator\").",
+  "1. No licence is granted. The Software is not free or open-source software. Nothing in this repository, its visibility on GitHub or any other platform, or the hosted demonstration grants any licence or right to the Software, by implication, estoppel or otherwise. Versions of this repository published before 2.1.1 were offered under the MIT License; from 2.1.1 onwards this licence applies to the whole repository.",
+  "2. Prohibited without permission. You may not copy, reproduce, modify, adapt, translate, create derivative works of, distribute, publish, sublicense, sell, rent, lease, host, offer as a service, reverse engineer, or otherwise use the Software or any part of it, in whole or in part, for any purpose, unless you have first received the Creator's explicit written permission under a separate written licence agreement for which the agreed fee has been paid.",
+  "3. Permitted viewing. You may view the source code on GitHub and use the hosted demonstration at https://oauth-atlas.apps.jayantgoswami.com for personal evaluation only, subject to its usage limits, disclaimer and privacy notice. This does not permit copying or any other use in point 2.",
+  "4. Third-party material. Third-party packages, quoted public documents, and the names, logos and trademarks of the providers listed remain under their own licences and terms, listed in SOURCES.md and public/logos/SOURCES.md. This licence does not claim ownership of them.",
+  "5. No warranty. The Software is provided \"as is\", without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose and non-infringement. In no event shall the Creator be liable for any claim, damages or other liability arising from or in connection with the Software or its use.",
+  "6. Enforcement. Any use in breach of this licence is unauthorised and may infringe the Creator's copyright and other rights. Unauthorised copies must be deleted on request.",
+  "To request a commercial licence or written permission, contact the Creator through https://jayantgoswami.com.",
 ];
 const LEGAL = {
   "/licence": ["Licence", () => [
-    h("p", { class: "lede" }, "OAuth Atlas is open source under the MIT License."),
-    h("p", {}, "Copyright (c) 2026 Jayant Goswami"),
-    ...MIT.map((t) => h("p", {}, t)),
-    h("p", {}, "Product names and logos are trademarks of their owners and aren’t covered by this licence.")]],
+    h("p", { class: "lede" }, "Proprietary software. Copyright (c) 2026 Jayant Goswami. All rights reserved."),
+    h("p", {}, "You may view the code and use this site for personal evaluation. Anything else needs written permission."),
+    h("h2", {}, "Full terms"),
+    ...LICENCE_TEXT.map((t) => h("p", {}, t))]],
   "/privacy": ["Privacy", () => [
     h("p", { class: "lede" }, "No accounts, cookies or ads. Nothing is sold."),
     h("h2", {}, "What is stored, and why"),
