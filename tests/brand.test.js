@@ -95,12 +95,14 @@ describe("TC-UI: rows, gates and footer", () => {
     expect(css).not.toMatch(/line-clamp/);
   });
 
-  it("TC-UI-09 the footer holds only the mandatory disclosures and the version link", () => {
-    const html = ASSETS["/index.html"].body;
-    const footer = /<footer[\s\S]*?<\/footer>/.exec(html)[0];
-    for (const text of ["AI-generated content.", "No affiliation.", "trademarks of their owners", "Privacy.", "hashed visitor ID"]) expect(footer).toContain(text);
-    expect([...footer.matchAll(/<a\s/g)].length).toBe(1);
-    expect(footer).toMatch(/<a id="build"/);
+  it("TC-UI-09 the footer links the licence, privacy and disclaimer pages, which keep every disclosure", async () => {
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(ASSETS["/index.html"].body)[0];
+    expect([...footer.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/licence", "/privacy", "/disclaimer", "/about"]);
+    expect(footer).toContain("AI agents");
+    for (const text of ["every claim is labelled with its evidence", "affiliated with or endorsed by any provider", "trademarks of their owners", "hashed visitor ID", "without cookies", "never stored"]) expect(app).toContain(text);
+    // The licence page carries the LICENSE file word for word.
+    const { readFileSync } = await import("node:fs");
+    for (const p of readFileSync("LICENSE", "utf8").split("\n\n").slice(2)) expect(app).toContain(JSON.stringify(p.trim().replace(/\n/g, " ")));
   });
 
   it("TC-UI-10 every gate type in the guide schema has a drawing, a name and an explanation; the old background is gone", () => {

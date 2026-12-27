@@ -32,8 +32,8 @@ const submit = async (page) => {
 const STATES = {
   library: ["/", "How hard is your OAuth approval?"],
   "library by gate": ["/?sort=gate", "Review and security assessment"],
-  "no match, generation unavailable": ["/?q=airtable", "new guides can’t be generated right now"],
-  "no match, generation available": ["/?q=airtable", "Generate a guide for Airtable", config],
+  "no match, generation off": ["/?q=airtable", "Live generation is switched off right now"],
+  "no match, generation on": ["/?q=airtable", "Generate a guide for Airtable", config],
   "guide, long": ["/g/google-gmail", "Review and security assessment"],
   "guide, long, everything open": ["/g/google-gmail", "Sources", null, async (page) => {
     await page.getByRole("button", { name: "Show every step in full" }).click();
@@ -44,14 +44,17 @@ const STATES = {
   "guide flagged for re-check": ["/g/slack", "Needs re-check.", slackAs({ recheck: { reasons: ["probe_changed"], since: "2026-12-20T00:00:00Z" } })],
   "older version": ["/g/slack?version=1", "This is version 1, not the current one.", slackAs({ version: 1, versions: [{ version: 2, status: "published", origin: "generated", created_at: "2026-12-20" }, { version: 1, status: "superseded", origin: "curated", created_at: "2026-12-08" }] })],
   "offline copy": ["/g/slack", "You’re reading a copy saved on this device", slackAs({}, { "x-oa-offline": "1" })],
-  "generation unavailable": ["/new", "New guides can’t be generated right now"],
-  "generation available": ["/new", "Provider name or website", config],
+  "generation off": ["/new", "Live generation is switched off right now"],
+  "generation on": ["/new", "Provider name or website", config],
   "run in progress": ["/runs/run_abc123", "Still running.", (page) => page.route("**/api/runs/**", (r) => r.fulfill(jsonBody(RUN("running"))))],
   "run failed": ["/new", "The guide wasn’t finished", generate(sse([START, ["step", STEPS[0]], ["error", { code: "llm_overloaded", message: "The model provider is overloaded.", retryable: true, refunded: true }]])), submit],
   "limit reached": ["/new", "Today’s limit is reached", generate(jsonBody({ error: { code: "visitor_limit", message: "Please come back tomorrow." } }, 429)), submit],
   "connection dropped": ["/new", "The connection dropped.", generate(sse([START, ...STEPS.map((s) => ["step", s])]), RUN("running")), submit],
   "run log": ["/runs/run_abc123", "Research on Airtable failed", (page) => page.route("**/api/runs/**", (r) => r.fulfill(jsonBody(RUN("failed", { error_message: "The AI model took too long." }))))],
   "how it works": ["/about", "The three evidence labels"],
+  licence: ["/licence", "Permission is hereby granted"],
+  privacy: ["/privacy", "What is stored, and why"],
+  disclaimer: ["/disclaimer", "No affiliation"],
   "page not found": ["/nope", "Page not found"],
   "service error": ["/", "Service hiccup", (page) => page.route("**/api/guides", (r) => r.fulfill(jsonBody({ error: { code: "internal", message: "Down" } }, 500)))],
   loading: ["/", "Loading", (page) => page.route("**/api/guides", () => {})],
@@ -91,28 +94,34 @@ test.describe("every state, width and theme", () => {
 });
 
 test.describe("generation states", () => {
-  test("E2E-RD-02 when generation is unavailable, nothing on any page offers it", async ({ page }) => {
-    for (const path of ["/", "/?q=airtable", "/g/slack", "/g/airtable", "/new", "/new?q=Slack&force=1", "/about"]) {
+  test("E2E-RD-02 when generation is off, every page still shows it, says it's off, and nothing can start a run", async ({ page }) => {
+    let started = 0;
+    await page.route("**/api/generate", (r) => { started++; return r.abort(); });
+    const off = { "/?q=airtable": "Generate a guide for Airtable", "/g/airtable": "Generate a guide for Airtable", "/g/slack": "Research again (switched off)", "/new": "Generate guide", "/new?q=Slack&force=1": "Generate guide" };
+    for (const path of ["/", "/about", ...Object.keys(off)]) {
       await page.goto(path);
       await expect(page.locator("main h1").first()).toBeVisible();
-      await expect(page.locator("#build")).toHaveText(/^v/); // settings have arrived
-      await expect(page.locator("#nav-generate"), path).toBeHidden();
-      expect(await page.locator("main a[href^='/new'], main form:not([role=search])").count(), path).toBe(0);
+      await expect(page.locator("#nav a[href='/new']"), path).toHaveText("Generate a guide");
+      if (off[path]) await expect(page.getByRole("button", { name: off[path] }), path).toBeDisabled();
+      expect(await page.locator("main a[href^='/new'], main form:not([role=search]) :is(input, button):enabled").count(), path).toBe(0);
     }
+    // Even a form sent by a script does nothing.
+    await page.evaluate(() => document.querySelector("main form").requestSubmit());
+    await page.waitForTimeout(300);
+    expect(started).toBe(0);
   });
 
-  test("E2E-RD-03 with no answer about generation, it counts as unavailable, and guides still work", async ({ page }) => {
+  test("E2E-RD-03 with no answer about generation, it counts as off, and guides still work", async ({ page }) => {
     await page.route("**/api/config", (r) => r.abort("failed"));
     await page.goto("/new");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("We couldn’t check", { timeout: 15_000 });
+    await expect(page.locator("main .notice")).toContainText("We couldn’t check", { timeout: 15_000 });
     await expect(page.locator(".row")).toHaveCount(9);
-    await expect(page.locator("#nav-generate")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Generate guide" })).toBeDisabled();
   });
 
-  test("E2E-RD-04 when generation is available, the menu and guides offer it as a quiet, separate action", async ({ page }) => {
+  test("E2E-RD-04 when generation is on, guides offer it as a quiet, separate action", async ({ page }) => {
     await config(page);
     await page.goto("/g/slack");
-    await expect(page.locator("#nav-generate")).not.toHaveAttribute("hidden", "");
     const again = page.getByRole("link", { name: "Research this provider again" });
     await expect(again).toHaveAttribute("href", "/new?q=Slack&force=1");
     expect(await page.locator(".btn.primary:visible").count()).toBe(1); // the current step's button
@@ -121,7 +130,7 @@ test.describe("generation states", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Research a provider again");
   });
 
-  test("E2E-RD-05 a run that fails on the key says it's our side, offers no retry, and generation disappears", async ({ page }) => {
+  test("E2E-RD-05 a run that fails on the key says it's our side, offers no retry, and generation switches off", async ({ page }) => {
     let on = true;
     await page.route("**/api/config", (r) => r.fulfill(jsonBody(on ? enabled : { ...enabled, generation: { ...enabled.generation, enabled: false, reason: "not_configured" } })));
     await page.route("**/api/generate", (r) => { on = false; return r.fulfill(sse([START, ["error", { code: "llm_auth", message: "This deployment's AI key is missing or invalid.", retryable: false, refunded: true }]])); });
@@ -132,7 +141,8 @@ test.describe("generation states", () => {
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
     await page.getByRole("link", { name: "Back to the library" }).click();
     await expect(page.locator(".row")).toHaveCount(9);
-    await expect(page.locator("#nav-generate")).toHaveAttribute("hidden", "");
+    await page.goto("/new");
+    await expect(page.getByRole("button", { name: "Generate guide" })).toBeDisabled();
   });
 
   test("E2E-RD-06 progress shows only the steps the server reported, one row each", async ({ page }) => {

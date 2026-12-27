@@ -1,6 +1,6 @@
 # Product roadmap
 
-_Owner: product · Last reviewed: 2026-12-26 (v2.0.0) · Review cadence: every release and at least monthly_
+_Owner: product · Last reviewed: 2026-12-27 (v2.1.0) · Review cadence: every release and at least monthly_
 
 This roadmap says **what we're building next, why, and how we'll know it worked**. Shipped work lives in [VERSION-HISTORY.md](../engineering/VERSION-HISTORY.md); defects and limitations are tracked in [ISSUES.md](../engineering/ISSUES.md); design choices in [DECISIONS.md](DECISIONS.md). Items move between horizons as evidence comes in; dates are targets, not promises.
 
@@ -17,7 +17,7 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 
 ## 2. Outcomes and success metrics
 
-| Metric (north star in bold) | Today (v2.0.0) | Target | How it's measured |
+| Metric (north star in bold) | Today (v2.1.0) | Target | How it's measured |
 |---|---|---|---|
 | **Guides a visitor trusts enough to act on** (share of guides verified ≤ 90 days ago with no open "wrong/outdated" feedback) | 9/9 curated, verified 2026-12-08; now checked automatically every 7 days | ≥ 90% of library, always | `last_verified` + open items in `recheck_queue` |
 | Library coverage | 9 providers | 25 by v2.2, 100 long-term | `/api/guides` count |
@@ -31,6 +31,8 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 
 ## 3. Now: v2.1 "Owner-ready and durable" (target: January 2027)
 
+**Shipped in v2.1.0 (2026-12-27), "Off, not hidden":** generation is always visible and shown switched off when it can't run; licence, privacy and disclaimer pages; one-line footer. See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#210--off-not-hidden).
+
 **Shipped in v2.0.0 (2026-12-26), "Know in a minute, then follow the route":** the redesigned interface and a free key check, so generation is offered only when it works. See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#200--know-in-a-minute-then-follow-the-route).
 
 v1.4 made freshness automatic and costs bounded. What stands between us and wider promotion now is mostly owner setup (one verified live run, a deploy that applies migrations) and runs that survive a closed tab.
@@ -38,7 +40,7 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 | # | Item | Type | Problem → outcome | Priority | Effort | Status |
 |---|---|---|---|---|---|---|
 | N9 | One verified live generation (TC-M-05) | Quality | Generation (and now the token budget) has only been tested with a scripted model → run one guide end to end in production, record cost and result in VERIFICATION.md, and set `RUN_TOKEN_BUDGET` from it | **P0** | XS | Needs owner (spend approval, ~$1–3) |
-| N7 | Remove or replace the unintended API key (OA-13) | Bug / ops | Visitors no longer see an offer that fails (v2.0.0), but the key is still there → delete the secret, or set a real key with a provider spend limit | P1 | XS | Needs owner |
+| N7 | Remove or replace the unintended API key (OA-13) | Bug / ops | Visitors see generation switched off, but the key is still there → delete the secret, or set a real key with a provider spend limit | P1 | XS | Needs owner |
 | N11 | Portfolio preview image and case study for the new interface | Go-to-market | The portfolio still shows the old screens → new preview image, screenshots and wording | P1 | XS | After the v2.0.0 deploy |
 | N8 | Required status checks on the ruleset | Process | CI can't block a direct push to main → require the `ci.yml` jobs | P1 | XS | Needs owner |
 | X1 | **Durable runs** on Cloudflare Workflows or Queues | Feature | Closing the tab can stop a run (OA-L1) → runs survive disconnects, retry failed stages and resume | P0 | L | Design; N3 shipped |

@@ -307,8 +307,8 @@ async function api(path, opts = {}) {
   throw lastErr;
 }
 /**
- * Site settings. Generation counts as available only on a fresh answer from the server: with no answer,
- * or a saved copy, nothing offers it. Only a fresh answer is remembered, so the next page asks again.
+ * Site settings. Generation counts as on only on a fresh answer from the server: with no answer, or a
+ * saved copy, it's shown switched off. Only a fresh answer is remembered, so the next page asks again.
  */
 async function config() {
   if (state.config) return state.config;
@@ -316,7 +316,6 @@ async function config() {
   try { cfg = await api("/api/config", { retries: 2, timeoutMs: 8000 }); } catch { cfg = {}; }
   if (cfg.generation && !cfg.__offline) state.config = cfg;
   else cfg = { ...cfg, generation: { ...cfg.generation, enabled: false, reason: "unreachable" } };
-  document.getElementById("nav-generate").hidden = !cfg.generation.enabled;
   return cfg;
 }
 async function library(force = false) {
@@ -439,6 +438,7 @@ async function render(opts = {}) {
     else if (path === "/new") await viewNew(show);
     else if (path.startsWith("/runs/")) await viewRun(path.slice(6), show);
     else if (path === "/about") viewAbout(show);
+    else if (LEGAL[path]) viewLegal(path, show);
     else { document.title = "Page not found — OAuth Atlas"; show(errorView({ code: "not_found", message: "There’s no page at this address." })); }
   } catch (e) {
     if (!current()) return;
@@ -505,13 +505,14 @@ const perDay = (cfg) => (cfg.generation.perVisitorPerDay ? `, and you can genera
 const TAKES = "about 2 to 4 minutes";
 /** Capitalises a name typed in lower case; leaves "HubSpot" or "airtable.com" as they are. */
 const asName = (s) => (/^[a-z][a-z ]*$/.test(s) ? s.replace(/^./, (c) => c.toUpperCase()) : s);
-/** No guide for this provider. The two states differ only in whether a new guide can be started. */
+/** No guide for this provider. When generation is off, its button is shown switched off. */
 function notCovered(name, cfg, tag = "h2") {
   const on = cfg.generation.enabled;
   return h("div", { class: "narrow stack uncovered" }, h(tag, {}, `No guide for ${asName(name)} yet`),
     on ? h("p", {}, `AI agents can research it now. It takes ${TAKES}${perDay(cfg)}.`)
-      : h("p", {}, "OAuth Atlas doesn’t cover this provider, and new guides can’t be generated right now. These are the guides you can use today."),
-    on ? h("div", { class: "actions" }, h("a", { class: "btn primary", href: `/new?q=${encodeURIComponent(name)}`, "data-autostart": true }, `Generate a guide for ${asName(name)}`)) : null);
+      : h("p", {}, "Live generation is switched off right now, so agents can’t research it yet. You can use the guides below today."),
+    h("div", { class: "actions" }, on ? h("a", { class: "btn primary", href: `/new?q=${encodeURIComponent(name)}`, "data-autostart": true }, `Generate a guide for ${asName(name)}`)
+      : h("button", { class: "btn", type: "button", disabled: true }, `Generate a guide for ${asName(name)}`)));
 }
 const savedLibrary = (lib) => (lib.offline ? notice("offline", "You’re seeing the library saved on this device. It may be out of date.") : null);
 
@@ -739,7 +740,8 @@ async function viewGuide(slug, show) {
   const side = h("nav", { class: "side", "aria-label": "On this page" }, parts.map(([id, t]) => h("a", { href: `#${id}`, onclick: (e) => { if (location.hash === e.currentTarget.hash) goTo(); } }, t)));
   const jump = h("select", { class: "jump", "aria-label": "Jump to a section", onchange: () => { if (location.hash === `#${jump.value}`) goTo(); else location.hash = jump.value; } }, parts.map(([id, t]) => h("option", { value: id }, t)));
   const again = h("span", {});
-  config().then((cfg) => { if (cfg.generation.enabled) again.append(h("a", { class: "text-link", href: `/new?q=${encodeURIComponent(g.app.name)}&force=1` }, "Research this provider again")); });
+  config().then((cfg) => again.append(cfg.generation.enabled ? h("a", { class: "text-link", href: `/new?q=${encodeURIComponent(g.app.name)}&force=1` }, "Research this provider again")
+    : h("button", { class: "btn", type: "button", disabled: true }, "Research again (switched off)")));
 
   show(
     h("header", { class: "guide-head" }, brandMark(g.app.name, data.logo, "big"),
@@ -860,29 +862,28 @@ function runRoute() {
 const runHead = (title, type) => h("div", { class: "run-head" }, h("h1", {}, title), gate(type));
 
 // ---------- generate ----------
-const NO_RUNS = {
-  unreachable: ["We couldn’t check whether new guides can be generated", "Check your connection and reload. The guides below may still open."],
-  default: ["New guides can’t be generated right now", "You can use the guides we have. These are the providers we cover today."],
+const SWITCHED_OFF = {
+  unreachable: "We couldn’t check whether live generation is on. Check your connection and reload.",
+  default: "Live generation is switched off right now. The guides below are ready to use.",
 };
 async function viewNew(show) {
   document.title = "Generate a guide — OAuth Atlas";
   const cfg = await config();
   const params = new URLSearchParams(location.search);
   const asked = params.get("q") || "", force = params.get("force") === "1";
-  if (!cfg.generation.enabled) {
-    const [title, text] = NO_RUNS[cfg.generation.reason] || NO_RUNS.default;
-    const lib = await library();
-    show(h("div", { class: "narrow stack" }, h("h1", {}, title), h("p", { class: "lede" }, text)), comparison([...lib.guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
-    return;
-  }
-
-  const input = h("input", { type: "text", id: "gen-q", value: asked, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", required: true });
-  const btn = h("button", { class: "btn primary", type: "submit" }, "Generate guide");
+  const on = cfg.generation.enabled;
+  const input = h("input", { type: "text", id: "gen-q", value: asked, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", required: true, disabled: !on });
+  const btn = h("button", { class: "btn primary", type: "submit", disabled: !on }, "Generate guide");
   const form = h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); start(); } }, h("label", { for: "gen-q" }, "Provider name or website"), h("div", { class: "ask" }, input, btn));
   const intro = h("div", { class: "narrow stack" },
     h("h1", {}, force ? "Research a provider again" : "Generate a guide"),
-    h("p", { class: "lede" }, `AI agents read the provider’s documentation, check its OAuth addresses and write the guide. A second agent reviews it. It takes ${TAKES}${perDay(cfg)}.${force ? " The current version stays available." : ""}`),
+    h("p", { class: "lede" }, `AI agents read the provider’s documentation, check its OAuth addresses and write the guide. A second agent reviews it. It takes ${TAKES}${on ? perDay(cfg) : ""}.${force ? " The current version stays available." : ""}`),
+    on ? null : notice("alert", SWITCHED_OFF[cfg.generation.reason] || SWITCHED_OFF.default),
     form);
+  if (!on) { // the form shows what the product does; nothing here can start a run
+    show(intro, comparison([...(await library()).guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
+    return;
+  }
   const out = h("div", { class: "narrow stack run-out" });
   show(intro, out);
   let human = null;
@@ -1073,11 +1074,11 @@ async function viewRun(id, show) {
   if (live) setTimeout(() => { if (location.pathname === `/runs/${id}`) render({ quiet: true }); }, 5000);
 }
 
-// ---------- how it works ----------
+// ---------- how it works, licence, privacy, disclaimer ----------
+const bullets = (...items) => h("ul", { class: "bullets" }, items.map((x) => h("li", {}, x)));
 function viewAbout(show) {
   document.title = "How it works — OAuth Atlas";
   const stage = (name, ...text) => h("li", { class: "stage" }, h("div", {}, h("h3", {}, name), h("p", {}, ...text)));
-  const bullets = (...items) => h("ul", { class: "bullets" }, items.map((x) => h("li", {}, x)));
   show(h("div", { class: "narrow article" },
     h("h1", {}, "How it works"),
     h("p", { class: "lede" }, "Before your users can connect their accounts to your product, you need an OAuth app registered with that provider. Sometimes that takes ten minutes. Sometimes it means a security assessment and weeks of waiting. OAuth Atlas tells you which before you commit."),
@@ -1099,6 +1100,45 @@ function viewAbout(show) {
     h("h2", {}, "Limits"),
     bullets("Provider policies change. Look at the verified date, and confirm with the provider when it matters.", "Times are ranges drawn from official statements and developer reports, not guarantees.", "Guides written by agents haven’t been reviewed by a person. Curated guides were spot-checked against their sources."),
   ));
+}
+
+const MIT = [
+  "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:",
+  "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.",
+  "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+];
+const LEGAL = {
+  "/licence": ["Licence", () => [
+    h("p", { class: "lede" }, "OAuth Atlas is open source under the MIT License."),
+    h("p", {}, "Copyright (c) 2026 Jayant Goswami"),
+    ...MIT.map((t) => h("p", {}, t)),
+    h("p", {}, "Product names and logos are trademarks of their owners and aren’t covered by this licence.")]],
+  "/privacy": ["Privacy", () => [
+    h("p", { class: "lede" }, "No accounts, cookies or ads. Nothing is sold."),
+    h("h2", {}, "What is stored, and why"),
+    bullets(
+      "The provider name or link you ask about, to research it. Emails, phone numbers and similar details are removed before it’s saved. When live generation is on, it’s sent to Anthropic’s API. It stays beside the research run and isn’t deleted automatically.",
+      "Your IP address is never stored. It’s replaced by a hashed visitor ID that changes every day, used to count daily runs and limit abuse. The ID is kept for 30 days in logs, and longer beside a research run or feedback.",
+      "Feedback on a guide, to find guides that need checking again. It’s linked only to that daily ID and kept with the guide.",
+      "Each visit: time, page, result, country and browser type, to keep the site working. Kept for 30 days."),
+    h("h2", {}, "What stays in your browser"),
+    h("p", {}, "Your step progress, your theme choice and the guides you’ve opened, until you clear them."),
+    h("h2", {}, "Visitor counts"),
+    h("p", {}, "Cloudflare Web Analytics counts visits without cookies."),
+    h("h2", {}, "What you can do"),
+    h("p", {}, "Don’t type personal or confidential details.")]],
+  "/disclaimer": ["Disclaimer", () => [
+    h("h2", {}, "AI-generated content"),
+    h("p", {}, "Guides are researched and checked by AI agents, and every claim is labelled with its evidence. Confirm with the provider before you submit an app for review."),
+    h("h2", {}, "No affiliation"),
+    h("p", {}, "OAuth Atlas isn’t affiliated with or endorsed by any provider listed. Product names and logos are trademarks of their owners."),
+    h("h2", {}, "No warranty"),
+    h("p", {}, "The site and its guides are provided “as is”, without warranty of any kind. The ", h("a", { href: "/licence" }, "licence"), " has the full terms.")]],
+};
+function viewLegal(path, show) {
+  const [title, body] = LEGAL[path];
+  document.title = `${title} — OAuth Atlas`;
+  show(h("article", { class: "article narrow" }, h("h1", {}, title), ...body()));
 }
 
 // Footer: the semantic version only, linking to the release notes. The commit stays out of sight but in

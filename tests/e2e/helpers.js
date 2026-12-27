@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-export const ROUTES = ["/", "/g/github", "/g/google-gmail", "/g/zoom", "/new", "/about"];
+export const ROUTES = ["/", "/g/github", "/g/google-gmail", "/g/zoom", "/new", "/about", "/licence", "/privacy", "/disclaimer"];
 
 /**
  * Collects console errors, uncaught page errors and CSP violations for a page. Call `assertClean()`

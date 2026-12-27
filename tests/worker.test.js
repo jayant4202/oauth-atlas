@@ -21,7 +21,7 @@ beforeEach(() => {
 
 describe("TC-API: HTTP API and pages", () => {
   it("TC-API-01 serves the app shell for SPA routes with security headers and a trace id", async () => {
-    for (const path of ["/", "/g/slack", "/new", "/about"]) {
+    for (const path of ["/", "/g/slack", "/new", "/about", "/licence", "/privacy", "/disclaimer"]) {
       const res = await call(path);
       expect(res.status, path).toBe(200);
       expect(res.headers.get("content-type")).toMatch(/text\/html/);

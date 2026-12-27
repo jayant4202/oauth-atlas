@@ -10,7 +10,7 @@ import AxeBuilder from "@axe-core/playwright";
 const PACE_MS = Number(process.env.LIVE_PACE_MS ?? 4000);
 test.beforeEach(async () => { if (PACE_MS > 0) await new Promise((r) => setTimeout(r, PACE_MS)); });
 
-const ROUTES = ["/", "/g/github", "/g/google-gmail", "/g/microsoft-365", "/new", "/about"];
+const ROUTES = ["/", "/g/github", "/g/google-gmail", "/g/microsoft-365", "/new", "/about", "/licence", "/privacy", "/disclaimer"];
 const HEADERS = ["strict-transport-security", "content-security-policy", "x-content-type-options",
   "referrer-policy", "cross-origin-opener-policy"];
 
@@ -65,7 +65,7 @@ test.describe("every page, every browser", () => {
       await expect(page.locator("main h1").first()).toBeVisible();
       const shape = await page.evaluate(() => ({
         nav: [...document.querySelectorAll("header nav a")].map((a) => `${a.textContent.trim()} ${a.getAttribute("href")}`),
-        disclosures: document.querySelectorAll("footer .disclosures li").length,
+        footer: [...document.querySelectorAll("footer a")].map((a) => a.textContent.trim()),
         font: getComputedStyle(document.body).fontFamily,
       }));
       ref ??= shape;
@@ -108,17 +108,14 @@ test.describe("library and guides", () => {
     expect(await md.text()).toMatch(/^# /m);
   });
 
-  test("LIVE-FT-04 generation is offered only when it works, and never starts by itself", async ({ page }) => {
+  test("LIVE-FT-04 generation is always shown, works only when it's on, and never starts by itself", async ({ page }) => {
     let generated = false;
     page.on("request", (r) => { if (r.url().includes("/api/generate")) generated = true; });
     await page.goto("/new");
     await expect(page.locator("main h1")).toBeVisible();
     const { generation } = await (await page.request.get("/api/config")).json();
     if (generation.enabled) await expect(page.getByText(/you can generate \d+ guides? a day/)).toBeVisible();
-    else {
-      await expect(page.locator("main form")).toHaveCount(0);
-      await expect(page.locator("#nav-generate")).toBeHidden();
-    }
+    else await expect(page.getByRole("button", { name: "Generate guide" })).toBeDisabled();
     await page.waitForTimeout(1000);
     expect(generated).toBe(false);
   });

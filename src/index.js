@@ -16,7 +16,7 @@ import { LOGOS } from "./generated/logos.js";
 import { BUILD } from "./generated/build.js";
 import { redactPII } from "./lib/pii.js";
 
-const SPA_ROUTES = [/^\/$/, /^\/g\/[a-z0-9-]{1,60}$/, /^\/new$/, /^\/about$/, /^\/runs\/run_[a-z0-9]{1,40}$/];
+const SPA_ROUTES = [/^\/$/, /^\/g\/[a-z0-9-]{1,60}$/, /^\/new$/, /^\/(about|licence|privacy|disclaimer)$/, /^\/runs\/run_[a-z0-9]{1,40}$/];
 
 export default {
   async fetch(request, env, ctx) {

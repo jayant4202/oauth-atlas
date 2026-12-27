@@ -1,12 +1,12 @@
 # Issues log
 
-_Last updated: 2026-12-26 (v2.0.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
+_Last updated: 2026-12-27 (v2.1.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
 | Section | What's in it | Count |
 |---|---|---|
 | [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 1 |
 | [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](../product/ROADMAP.md) or watched | 5 |
-| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 62 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 66 |
 
 Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
 
@@ -16,7 +16,7 @@ Severity: **High** = wrong guidance, data loss, outage or a security hole · **M
 
 | ID | Found | Severity | Summary | Owner | Next step |
 |---|---|---|---|---|---|
-| OA-13 | 2026-12-08 | Low (ops) since v2.0.0, was Medium | An `ANTHROPIC_API_KEY` secret that doesn't work exists in production. Until v2.0.0 the site offered runs that all failed. It now checks the key for free and offers nothing while it doesn't work (TC-KEY-01..10, E2E-RD-02, E2E-RD-05) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
+| OA-13 | 2026-12-08 | Low (ops) since v2.0.0, was Medium | An `ANTHROPIC_API_KEY` secret that doesn't work exists in production. Until v2.0.0 the site offered runs that all failed. It now checks the key for free and shows generation switched off while it doesn't work (TC-KEY-01..10, E2E-RD-02, E2E-RD-05) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
 
 ## 2. Planned fixes
 
@@ -29,9 +29,16 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 | OA-L3 | Limitation | Slack's OIDC authorize endpoint can't be verified with an unauthenticated probe | Accept; revisit with a browser-based probe | Later |
 | OA-L4 | By design | Policy claims can only be `sourced`, never `tested` (a probe proves endpoints, not policy) | Human spot-check each release ([VERIFICATION.md](VERIFICATION.md)) | Ongoing |
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
-| OA-63 | Open, owner setting | Cloudflare fails every branch build with "The name in your wrangler.jsonc file must match the name of your Worker". The name is right. With Previews on, each branch has its own Worker ID, but `wrangler versions upload` targets the main Worker, so the IDs never match. Production builds aren't affected | Turn off preview builds ([OPERATIONS → One-time setup](OPERATIONS.md#one-time-setup)). GitHub Actions already tests every pull request. Branch previews would need their own database, so they don't touch production data | Next pull request without a Cloudflare check |
 
 ## 3. Fixed
+
+### Fixed in v2.1.0 (2026-12-27)
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-64 | 2026-12-27 | High (UX, owner report) | v2.0.0 removed every way to generate a guide while generation was off, which hid what the product does | Always visible; switched off with the reason. Nothing can start a run while it's off | E2E-RD-02, E2E-FT-11 |
+| OA-65 | 2026-12-27 | Low (UX, owner report) | The footer was too tall, and licence, privacy and disclaimer were paragraphs instead of links | One line with links to three pages | E2E-FT-15, TC-UI-09 |
+| OA-63 | 2026-12-26 | Low (ops) | Cloudflare failed every branch build: with Previews on, each branch has its own Worker ID, but `wrangler versions upload` targets the main Worker. Production builds weren't affected | Owner turned preview builds off (confirmed through the Cloudflare API) | Pull request 13: no Cloudflare check, all others green |
 
 ### Fixed in v2.0.0 (2026-12-26)
 

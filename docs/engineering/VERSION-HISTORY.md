@@ -10,7 +10,8 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [2.0.0](#200--know-in-a-minute-then-follow-the-route) | 2026-12-26 | Redesigned interface; generation offered only when it works | Major | pending your commit | [Part 3 → v2.0.0](TESTING.md#v200-2026-12-26) |
+| [2.1.0](#210--off-not-hidden) | 2026-12-27 | Generation always visible; compact footer | Minor | pending your commit | [Part 3 → v2.1.0](TESTING.md#v210-2026-12-27) |
+| [2.0.0](#200--know-in-a-minute-then-follow-the-route) | 2026-12-26 | Redesigned interface; generation offered only when it works | Major | PR #13 (`e0c5191`) | [Part 3 → v2.0.0](TESTING.md#v200-2026-12-26) |
 | [1.4.2](#142--documents-in-one-shared-layout) | 2026-12-26 | Documents in one shared layout | Patch | `70e13ea` | [Part 3 → v1.4.2](TESTING.md#v142-2026-12-26) |
 | [1.4.1](#141--security-patch-for-the-logo-script) | 2026-12-10 | Security patch for the logo script (CodeQL #2) | Patch | `1d0553b` | [Part 3 → v1.4.1](TESTING.md#v141-2026-12-10) |
 | [1.4.0](#140--trust-at-scale) | 2026-12-10 | Trust at scale: freshness, feedback queue, cost ceiling, themes | Minor | `af22dc1` | [Part 3 → v1.4.0](TESTING.md#v140-2026-12-10) |
@@ -22,6 +23,33 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
 
 ---
+
+## 2.1.0 — Off, not hidden
+
+**Why this release.** Generating a guide is the point of the product. Version 2.0.0 removed it from the site whenever it couldn't run, so visitors never learned it exists.
+
+**What changed for users**
+- *Generate a guide* is always in the menu. While generation is off, the page explains how it works, says it's switched off, and shows the form disabled, with the ready guides below.
+- A search with no match, and every guide, show the action switched off instead of leaving it out.
+- The footer is one line on desktop. Licence, Privacy and Disclaimer are links side by side, each with its own page.
+
+**What changed for operators.** Nothing to set. Generation still turns on and off by itself with the free key check, and the server still refuses runs while it's off. To keep it off even with a working key, set `GENERATION_ENABLED` to `"false"`.
+
+**Optimised**
+
+| | v2.0.0 | v2.1.0 |
+|---|---|---|
+| Footer, desktop | 224 px | 60 px |
+| Footer, 375 px phone | 410 px | 130 px |
+| JavaScript | 76,849 bytes (25,873 compressed) | 80,514 bytes (27,490 compressed) |
+
+JavaScript grew by the text of the three new pages. The separate "generation unavailable" page is gone: one page now serves both states.
+
+**Quality.** See [TESTING.md → v2.1.0](TESTING.md#v210-2026-12-27). Not tested: real phones and a live run.
+
+**Known issues at release.** OA-13, OA-L1, OA-26 and DEP-001 as before.
+
+**Rollback.** Return to **2.0.0** (Deployments → the 2.0.0 version, commit `e0c5191` → Rollback), then revert the 2.1.0 commit. Effects: generation is hidden again while it's off, the tall footer returns, and `/licence`, `/privacy` and `/disclaimer` answer 404. No database, secret or setting changes.
 
 ## 2.0.0 — Know in a minute, then follow the route
 

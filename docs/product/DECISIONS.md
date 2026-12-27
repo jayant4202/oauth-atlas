@@ -99,3 +99,9 @@
 **Decision:** Token counting, which Anthropic documents as free, tells us whether the key and models work. No recent success means unavailable. An outage at Anthropic doesn't count against the key for up to 48 hours. A real run that fails on the key switches generation off at once.
 **Why:** A key that exists isn't a key that works (OA-13), and a visitor shouldn't be the one to find out. No answer from the server also counts as unavailable, because a missing button costs less than a broken promise.
 **Trade-off:** One more table, and a new key takes up to an hour to be noticed. The check can't see an empty balance.
+
+## D20. Generation is always visible, and switched off when it can't run
+
+**Decision:** The menu link, form and buttons stay on the site at all times. While generation is off they're disabled, with the reason beside them. This replaces the part of D19 that removed them; the free key check stays.
+**Why:** Generating a guide is what the product is for. Hiding it kept the site honest but hid its purpose (OA-64).
+**Trade-off:** Visitors see an action they can't use yet.

@@ -41,7 +41,7 @@ test.describe("library", () => {
   test("E2E-FT-03 no match offers a clear next step", async ({ page }) => {
     await page.goto("/?q=definitely-not-a-provider");
     await expect(page.locator(".uncovered")).toContainText("No guide for definitely-not-a-provider yet");
-    await expect(page.locator(".uncovered")).toContainText("new guides can’t be generated right now");
+    await expect(page.locator(".uncovered")).toContainText("Live generation is switched off right now");
     await expect(page.locator(".row")).toHaveCount(9); // the guides we do have
   });
 
@@ -132,11 +132,13 @@ test.describe("generation (mocked API: no model calls)", () => {
     await expect(page.getByRole("link", { name: "View run log" })).toHaveAttribute("href", "/runs/run_x1");
   });
 
-  test("E2E-FT-11 generation unavailable: the page says so, shows the guides and has no form", async ({ page }) => {
+  test("E2E-FT-11 generation off: the page explains it, shows the form switched off, and lists the guides", async ({ page }) => {
     await page.goto("/new");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("New guides can’t be generated right now");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Generate a guide");
+    await expect(page.locator("main .notice")).toContainText("Live generation is switched off right now");
+    await expect(page.getByLabel("Provider name or website")).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Generate guide" })).toBeDisabled();
     await expect(page.locator(".row")).toHaveCount(9);
-    await expect(page.locator("main form")).toHaveCount(0);
   });
 });
 
@@ -180,13 +182,18 @@ test.describe("rows, logos and footer", () => {
     await expect(gh.locator(".logo-tile")).toHaveCount(0);
   });
 
-  test("E2E-FT-15 the footer shows only the disclosures and the version, which links to the release notes", async ({ page }) => {
+  test("E2E-FT-15 the footer is compact: licence, privacy and disclaimer side by side, then the version", async ({ page }) => {
     await page.goto("/about");
     const footer = page.locator("footer");
-    await expect(footer).toContainText("AI-generated content.");
-    await expect(footer).toContainText("No affiliation.");
-    await expect(footer).toContainText("Privacy.");
-    await expect(footer.getByRole("link")).toHaveCount(1);
+    await expect(footer).toContainText("researched by AI agents");
+    await expect(footer.getByRole("link")).toHaveText(["Licence", "Privacy", "Disclaimer", /^v\d+\.\d+\.\d+/]);
+    const tops = await footer.getByRole("link").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect((await footer.boundingBox()).height).toBeLessThanOrEqual(page.viewportSize().width >= 1200 ? 64 : 130);
+    for (const name of ["Licence", "Privacy", "Disclaimer"]) {
+      await footer.getByRole("link", { name }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    }
     const v = footer.locator("#build");
     await expect(v).toHaveText(/^v\d+\.\d+\.\d+/);
     await expect(v).toHaveAttribute("href", /^https:\/\/.+VERSION-HISTORY\.md$/);

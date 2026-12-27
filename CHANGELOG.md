@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-27
+
+Generation is always visible, and shown switched off when it's off. The footer is one line.
+
+### Added
+- Pages for the licence, privacy and disclaimer, linked side by side in the footer.
+
+### Changed
+- When generation is off, the menu link, the form and the *Generate* buttons stay visible but switched off, with the reason. In 2.0.0 they were removed (OA-64).
+- The footer's three paragraphs moved to the new pages. Footer height: 224 to 60 px on desktop, 410 to 130 px on a phone (OA-65).
+
 ## [2.0.0] - 2026-12-26
 
 Redesigned interface, and the site no longer offers to generate guides when it can't.

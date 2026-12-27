@@ -124,7 +124,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-LOGO-04 | Config | `PROVIDER_LOGOS=false` removes logos (monograms everywhere) | brand |
 | TC-LOGO-05 | UI / security | The UI only renders logos from this site's `/logos/` paths; a broken logo falls back to the monogram | brand |
 | TC-UI-08 | UI | Rows: one stretched title link per provider, nothing cut off or hidden behind a dialog | brand |
-| TC-UI-09 | UI / compliance | The footer contains only the AI-content, no-affiliation/trademark and privacy disclosures plus the version link | brand |
+| TC-UI-09 | UI / compliance | The footer links the licence, privacy and disclaimer pages; those keep every disclosure, and the licence page matches `LICENSE` word for word | brand |
 | TC-UI-10 | UI | Every gate type has a drawing, a name and an explanation; the old background is gone | brand |
 | TC-KEY-01..10 | Reliability / cost | Key check: free call only; working, failed, unreachable and stale results; one check for many visitors; storage failure; never blocks a page; a run failing on the key switches generation off | v200 |
 | TC-NF-01 | Routing | Unknown pages answer 404 with the site's page to browsers and JSON to other clients | v200 |
@@ -204,7 +204,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-FT-12 | Every row shows its provider logo (loaded); every column starts at the same place (desktop and tablet) |
 | E2E-FT-13 | The whole row opens the guide and nothing in it is cut off |
 | E2E-FT-14 | A logo that fails to load falls back to the monogram |
-| E2E-FT-15 | The footer shows only the disclosures and the version, which opens the release notes in a new tab safely |
+| E2E-FT-15 | The footer is compact, its links share one row at every size and open their pages, and the version opens the release notes in a new tab safely |
 | E2E-TH-01 | Dark is the default whatever the OS prefers, with no console errors |
 | E2E-TH-02 | Choosing Light applies at once, persists across reload, and is applied before the app script runs (no flash) |
 | E2E-TH-03 | System follows the OS, including a live change; `theme-color` follows |
@@ -216,9 +216,9 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-FT-16 | Footer version is semver only; the build is in the tooltip |
 | E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, icon); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
 
-| E2E-RD-01 | 22 states × 2 themes: no sideways scrolling at 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px, phone landscape and 200% zoom, and at 320 px with a wide font; menu always reachable; no axe violations of any severity at 375 and 1280 px (WCAG 2.2 AA) |
-| E2E-RD-02..03 | Generation unavailable, or no answer about it: nothing on any page offers it, and guides still work |
-| E2E-RD-04..06 | Generation available: a quiet, separate action. A failure on the key offers no retry and removes the offer. Progress shows only reported steps |
+| E2E-RD-01 | 25 states × 2 themes: no sideways scrolling at 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px, phone landscape and 200% zoom, and at 320 px with a wide font; menu always reachable; no axe violations of any severity at 375 and 1280 px (WCAG 2.2 AA) |
+| E2E-RD-02..03 | Generation off, or no answer about it: every page still shows it, switched off, no request can be sent, and guides still work |
+| E2E-RD-04..06 | Generation on: a quiet, separate action on guides. A failure on the key offers no retry and switches generation off. Progress shows only reported steps |
 | E2E-RD-07..10 | First guides visible without scrolling; pasted addresses; grouped by gate; phone menu |
 | E2E-RD-11 | Main journey in every project: find a provider, read the decision, finish a step, reload, open a claim, reach its source |
 | E2E-RD-12..15 | Keyboard; progress saved by earlier versions; complete printed guide; reduced motion and forced colours |
@@ -232,11 +232,11 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | ID | What it proves |
 |---|---|
 | LIVE-PG-01 | Each page renders on production with no console errors or enforced-CSP violations and no horizontal overflow, in Chromium, Firefox, WebKit, iPad Mini, Pixel 7 and iPhone 14; the footer shows the version. The only tolerated message is Cloudflare's per-request bot-detection snippet being blocked (OA-26), recorded as an annotation; report-only messages are recorded, not failed |
-| LIVE-PG-02 | Navigation, footer disclosures and font are identical on every page |
+| LIVE-PG-02 | Navigation, footer links and font are identical on every page |
 | LIVE-FT-01 | The library lists at least 9 guides, every logo loads, the columns line up |
 | LIVE-FT-02 | Search finds a guide as you type, and says so when there isn't one |
 | LIVE-FT-03 | A guide shows evidence labels; its Markdown export returns `text/markdown` |
-| LIVE-FT-04 | Generation is offered only when `/api/config` says it works, and never starts by itself |
+| LIVE-FT-04 | Generation is always shown, works only when `/api/config` says it's on, and never starts by itself |
 | LIVE-SEC-01 | Security headers, strict CSP, trace ID and no cookies on every page and API response |
 | LIVE-SEC-02 | Health, config and guides answer; config exposes no secrets |
 | LIVE-SEC-03 | Wrong methods → 405, unknown API paths → 404 |
@@ -258,6 +258,20 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v2.1.0 (2026-12-27)
+
+**Scope:** generation visible but switched off, licence, privacy and disclaimer pages, compact footer. **Environment:** as v2.0.0.
+
+| Layer | Result |
+|---|---|
+| Unit + regression | **113 / 113 passed**, through the same adapter |
+| End-to-end (Playwright, 6 projects) | **468 passed, 366 skipped, 0 failed** |
+| Accessibility | No axe violations in 25 states, both themes, at 375 and 1280 px |
+| Looked at | `/new` switched off, a search with no match, and the footer, on desktop and phone |
+| Not run | Lighthouse, `npm audit` and Vitest itself (CI runs them); real phones; a live run (TC-M-05) |
+
+**Tests changed because the behaviour changed.** E2E-RD-02, 03, 05, E2E-FT-11 and LIVE-FT-04 required generation to disappear. They now require it to be visible, disabled and unable to send a request. E2E-FT-15 and TC-UI-09 follow the new footer.
 
 ### v2.0.0 (2026-12-26)
 
