@@ -6,8 +6,8 @@ import { watch, jsonBody, noHorizontalOverflow } from "./helpers.js";
 
 const theme = (page) => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 const bg = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const DARK_BG = "rgb(13, 16, 23)";
-const LIGHT_BG = "rgb(246, 247, 249)";
+const DARK_BG = "rgb(17, 24, 34)";
+const LIGHT_BG = "rgb(245, 248, 250)";
 
 test.describe("themes", () => {
   test("E2E-TH-01 dark is the default, with no saved choice and whatever the OS prefers", async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe("themes", () => {
     expect(await bg(page)).toBe(DARK_BG);
     await page.emulateMedia({ colorScheme: "light" });
     await expect.poll(() => bg(page)).toBe(LIGHT_BG);
-    await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#ffffff");
+    await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#f5f8fa");
   });
 
   test("E2E-TH-04 the theme menu works from the keyboard and returns focus", async ({ page, browserName }, testInfo) => {
@@ -63,7 +63,7 @@ test.describe("themes", () => {
     await expect.poll(active).toBe("Dark");
     await page.keyboard.press("ArrowDown");
     await expect.poll(active).toBe("Light");
-    await expect(page.locator(".app-card").first()).toBeVisible();
+    await expect(page.locator(".row").first()).toBeVisible();
     expect(await active()).toBe("Light");
     await page.keyboard.press("Escape");
     await expect(page.locator("#theme-menu")).toBeHidden();
@@ -93,25 +93,27 @@ test.describe("themes", () => {
 test.describe("generation links and re-check notices", () => {
   const enabled = { appName: "OAuth Atlas", generation: { enabled: true, reason: null, perVisitorPerDay: 3, turnstileSiteKey: "" }, maxQueryLength: 120, client: { errorReporting: false, timeoutMs: 15000 }, build: { version: "1.4.0", commit: "dev" } };
 
-  test("E2E-GN-01 a pasted /new?q= link fills the form but never starts a run; the search box does", async ({ page }) => {
+  test("E2E-GN-01 a pasted /new?q= link fills the form but never starts a run; the Generate button in the app does", async ({ page }) => {
     let runs = 0;
     await page.route("**/api/config", (r) => r.fulfill(jsonBody(enabled)));
     await page.route("**/api/generate", (r) => { runs++; return r.fulfill(jsonBody({ error: { code: "visitor_limit", message: "Limit reached for today." } }, 429)); });
     await page.goto("/new?q=Acme%20CRM");
-    await expect(page.getByLabel("App name or website")).toHaveValue("Acme CRM");
+    await expect(page.getByLabel("Provider name or website")).toHaveValue("Acme CRM");
     await page.waitForTimeout(500);
     expect(runs).toBe(0);
     await page.reload();
     await page.waitForTimeout(500);
     expect(runs).toBe(0);
     await page.goto("/");
-    await page.getByRole("search").getByLabel("App name or website").fill("Totally New Provider");
-    await page.getByRole("button", { name: "Find or generate" }).click();
+    await page.getByRole("searchbox", { name: "Search providers" }).fill("Totally New Provider");
+    await page.keyboard.press("Enter"); // searching never starts a run
+    expect(runs).toBe(0);
+    await page.getByRole("link", { name: "Generate a guide for Totally New Provider" }).click();
     await expect(page.locator(".run-status")).toContainText("Limit reached");
     expect(runs).toBe(1);
   });
 
-  test("E2E-RC-01 a guide with an open re-check shows the notice; the library card is tagged", async ({ page }) => {
+  test("E2E-RC-01 a guide with an open re-check shows the notice; the library row is tagged", async ({ page }) => {
     await page.route("**/api/guides/github", async (r) => {
       const res = await r.fetch();
       const body = await res.json();
@@ -124,8 +126,8 @@ test.describe("generation links and re-check notices", () => {
       await r.fulfill(jsonBody(body));
     });
     await page.goto("/");
-    await expect(page.locator(".app-card").filter({ hasText: "GitHub" }).locator(".tag-warn")).toHaveText("needs re-check");
-    await expect(page.locator(".app-card").filter({ hasText: "Slack" }).locator(".tag-warn")).toHaveCount(0);
+    await expect(page.locator(".row").filter({ hasText: "GitHub" }).locator(".tag")).toHaveText("Needs re-check");
+    await expect(page.locator(".row").filter({ hasText: "Slack" }).locator(".tag")).toHaveCount(0);
     await page.goto("/g/github");
     const note = page.locator(".recheck");
     await expect(note).toContainText("Needs re-check.");

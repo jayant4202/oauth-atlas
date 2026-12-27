@@ -7,7 +7,7 @@ const serverOnly = (testInfo) => test.skip(testInfo.project.name !== "chromium",
 
 test("E2E-SEC-01 every page and API response carries the security headers and a trace id", async ({ request }, testInfo) => {
   serverOnly(testInfo);
-  for (const path of ["/", "/g/github", "/new", "/about", "/api/health", "/api/guides", "/nope", "/g/github.md", "/logos/github.svg", "/bg-agents.svg"]) {
+  for (const path of ["/", "/g/github", "/new", "/about", "/api/health", "/api/guides", "/nope", "/g/github.md", "/logos/github.svg", "/favicon.svg"]) {
     const h = (await request.get(path)).headers();
     expect(h["content-security-policy"], path).toContain("default-src 'self'");
     expect(h["content-security-policy"], path).toContain("frame-ancestors 'none'");
@@ -54,7 +54,7 @@ test("E2E-SEC-04 agent-written text with markup renders as text; unsafe links ar
   guide.guide.sources[0].url = "data:text/html,<script>window.__xss=1</script>";
   await page.route("**/api/guides/github", (r) => r.fulfill(jsonBody(guide)));
   await page.goto("/g/github");
-  await expect(page.locator(".lede")).toContainText("<img src=x");
+  await expect(page.locator(".why")).toContainText("<img src=x");
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   expect(await page.locator("main script").count()).toBe(0);
   // The only images are this site's bundled provider logos (never agent-supplied URLs).
@@ -65,7 +65,7 @@ test("E2E-SEC-04 agent-written text with markup renders as text; unsafe links ar
 
 test("E2E-SEC-05 external links open safely", async ({ page }) => {
   await page.goto("/g/zoom");
-  await expect(page.locator(".toc")).toBeVisible();
+  await expect(page.locator("#steps")).toBeVisible();
   const links = page.locator('main a[target="_blank"]');
   const n = await links.count();
   expect(n).toBeGreaterThan(0);

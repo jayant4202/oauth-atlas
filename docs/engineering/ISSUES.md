@@ -1,12 +1,12 @@
 # Issues log
 
-_Last updated: 2026-12-26 (v1.4.2). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
+_Last updated: 2026-12-26 (v2.0.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
 | Section | What's in it | Count |
 |---|---|---|
 | [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 1 |
 | [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](../product/ROADMAP.md) or watched | 5 |
-| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 45 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 62 |
 
 Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
 
@@ -16,7 +16,7 @@ Severity: **High** = wrong guidance, data loss, outage or a security hole · **M
 
 | ID | Found | Severity | Summary | Owner | Next step |
 |---|---|---|---|---|---|
-| OA-13 | 2026-12-08 | Medium (ops) | An `ANTHROPIC_API_KEY` secret exists in production that the owner didn't intend to set, so generation shows as enabled but every run fails with `llm_auth` (refunded; no spend) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
+| OA-13 | 2026-12-08 | Low (ops) since v2.0.0, was Medium | An `ANTHROPIC_API_KEY` secret that doesn't work exists in production. Until v2.0.0 the site offered runs that all failed. It now checks the key for free and offers nothing while it doesn't work (TC-KEY-01..10, E2E-RD-02, E2E-RD-05) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
 
 ## 2. Planned fixes
 
@@ -24,13 +24,39 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 
 | ID | Kind | Summary | Plan | Target |
 |---|---|---|---|---|
-| OA-L1 | Limitation | A run is tied to the open connection; closing the tab may stop it (marked `abandoned` by the cron after an hour) | Durable runs on Cloudflare Workflows or Queues (ROADMAP X1) | v1.5 |
+| OA-L1 | Limitation | A run is tied to the open connection; closing the tab may stop it (marked `abandoned` by the cron after an hour) | Durable runs on Cloudflare Workflows or Queues (ROADMAP X1) | v2.1 |
 | OA-26 | Accepted risk (console noise) | On the custom domain, Cloudflare's Bot Fight Mode injects an inline script whose content changes per request; the strict CSP blocks it and the browser logs a CSP error. No visible effect. Can't be allowed by hash; `unsafe-inline` would weaken the CSP for everyone. The live suite tolerates exactly this message | Revisit when Bot Fight Mode is replaced by Turnstile + rate limits (ROADMAP X5). Same as portfolio OPS-008 | Watch |
 | OA-L3 | Limitation | Slack's OIDC authorize endpoint can't be verified with an unauthenticated probe | Accept; revisit with a browser-based probe | Later |
 | OA-L4 | By design | Policy claims can only be `sourced`, never `tested` (a probe proves endpoints, not policy) | Human spot-check each release ([VERIFICATION.md](VERIFICATION.md)) | Ongoing |
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
+| OA-63 | Open, owner setting | Cloudflare fails every branch build with "The name in your wrangler.jsonc file must match the name of your Worker". The name is right. With Previews on, each branch has its own Worker ID, but `wrangler versions upload` targets the main Worker, so the IDs never match. Production builds aren't affected | Turn off preview builds ([OPERATIONS → One-time setup](OPERATIONS.md#one-time-setup)). GitHub Actions already tests every pull request. Branch previews would need their own database, so they don't touch production data | Next pull request without a Cloudflare check |
 
 ## 3. Fixed
+
+### Fixed in v2.0.0 (2026-12-26)
+
+Found by the interface audit of v1.4.2 at eight widths, phone landscape and 200% zoom, in both themes. Its first issue is OA-13.
+
+| ID | Found | Severity | Summary | Resolution | Test |
+|---|---|---|---|---|---|
+| OA-45 | 2026-12-26 | High (UX) | On phones, menu items were cut off | Menu button; every item reachable at 320 px | E2E-RD-01, E2E-RD-10 |
+| OA-46 | 2026-12-26 | High (UX) | The first guide started at 1,023 px on a phone | Tiles and introduction removed; search first | E2E-RD-07 |
+| OA-47 | 2026-12-26 | High (UX) | A guide's steps started at 2,110 px on a phone | Decision, then steps; explanations moved into one closed part | E2E-RD-11 |
+| OA-48 | 2026-12-26 | High (UX) | Guides ran to 18 phone screens | Only the current step is open; later sections closed | E2E-RD-18 |
+| OA-49 | 2026-12-26 | High (UX) | Claims were shown as codes such as "c3" | "Evidence: 1 sourced", which opens the claim in place | E2E-FT-06, E2E-RD-12 |
+| OA-50 | 2026-12-26 | High (UX) | Many touch targets were under 44 px | One control size on every page | Axe target size, checked by hand |
+| OA-51 | 2026-12-26 | Medium (UX) | Filter chips ran off the side with no cue | Two selects | E2E-RD-01 |
+| OA-52 | 2026-12-26 | Medium (UX) | Providers couldn't be compared; summaries were cut off | Aligned rows, no dialog | E2E-FT-12, E2E-FT-13 |
+| OA-53 | 2026-12-26 | Medium (UX) | Run progress was off the first screen and could say "Starting…" for ever | The form gives way to progress; each step closes the one before | E2E-RD-06 |
+| OA-54 | 2026-12-26 | Medium (UX) | With no match, tiles and zero counts sat above the message | The message comes first, then the guides | E2E-FT-03 |
+| OA-55 | 2026-12-26 | Medium (UX) | Nothing said that a newer version of a guide exists | Notice with a link to it | E2E-RD-01 |
+| OA-56 | 2026-12-26 | Medium (UX) | A failed run showed visitors an operator's message about the key | Says the problem is on our side | E2E-RD-05 |
+| OA-57 | 2026-12-26 | Medium (UX) | Text under 13 px | One type scale | Checked by hand |
+| OA-58 | 2026-12-26 | Medium (UX) | Background graphic behind text, gradients, all-caps labels, nested boxes | Removed | TC-DS-01, TC-UI-10 |
+| OA-59 | 2026-12-26 | Low (UX) | 15 minutes was shown as "0.3" hours | "15 min" | E2E-RD-11, checked by hand |
+| OA-60 | 2026-12-26 | Low (UX) | The loading placeholder's label wasn't announced | Real status text | E2E-RD-01 |
+| OA-61 | 2026-12-26 | Low (UX) | Time and daily limit were stated more than once | Once, on the form | Checked by hand |
+| OA-62 | 2026-12-26 | Low (UX) | Run pages scrolled sideways by 22 px on a 320 px screen where the system font is wide. Found by CI on the release pull request; Mac fonts are narrower and hid it | The gate drawing moves under the title when both don't fit | E2E-RD-01, now also with a wide font |
 
 ### Fixed in v1.4.2 (2026-12-26)
 
@@ -44,7 +70,7 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 |---|---|---|---|---|---|
 | OA-43 | 2026-12-10 | Low in practice (CodeQL rates the rule high) | **CodeQL alert #2, `js/regex-injection`**: `scripts/add-logo.mjs` built a regex from the command-line slug when replacing a SOURCES row. Not exploitable (slug validated to `[a-z0-9-]`; maintainer-only script, not deployed) | Compare the slug cell as text; the Markdown export's backtick counter is a loop too | TC-LOGO-08 |
 | OA-25 | 2026-12-08 | Medium (ops) | The production deploy command was `npx wrangler deploy`, which doesn't apply D1 migrations (migration 0002 had to be applied by hand for v1.4.0) | Owner set the production deploy command to `npm run deploy:ci` (migrations, then deploy) and gave the build token *Account → D1 → Edit* (confirmed by the owner 2026-12-10). Proven when the v1.4.1 push deploys: with `deploy:ci`, a missing D1 permission would fail the deploy | v1.4.1 deploy |
-| OA-22 | 2026-12-08 | Low (ops) | Branch previews ran `npx wrangler preview`, so the PR check failed | Owner set the non-production deploy command to `npx wrangler versions upload` (confirmed 2026-12-10) | next pull request |
+| OA-22 | 2026-12-08 | Low (ops) | Branch previews ran `npx wrangler preview`, so the PR check failed | Owner set the non-production deploy command to `npx wrangler versions upload` (confirmed 2026-12-10). **This didn't work**: every branch build kept failing. Replaced by OA-63 | v2.0.0 pull request |
 | OA-40 | 2026-12-10 | Low (CI) | CodeQL alert #1 (OA-28) stayed open until scanning re-ran on main | Closed by the v1.4.0 scan of `af22dc1` | code scanning |
 
 ### Fixed in v1.4.0 (2026-12-10)

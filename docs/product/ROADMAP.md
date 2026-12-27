@@ -1,6 +1,6 @@
 # Product roadmap
 
-_Owner: product · Last reviewed: 2026-12-26 (v1.4.2, documentation only) · Review cadence: every release and at least monthly_
+_Owner: product · Last reviewed: 2026-12-26 (v2.0.0) · Review cadence: every release and at least monthly_
 
 This roadmap says **what we're building next, why, and how we'll know it worked**. Shipped work lives in [VERSION-HISTORY.md](../engineering/VERSION-HISTORY.md); defects and limitations are tracked in [ISSUES.md](../engineering/ISSUES.md); design choices in [DECISIONS.md](DECISIONS.md). Items move between horizons as evidence comes in; dates are targets, not promises.
 
@@ -17,10 +17,10 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 
 ## 2. Outcomes and success metrics
 
-| Metric (north star in bold) | Today (v1.4.0) | Target | How it's measured |
+| Metric (north star in bold) | Today (v2.0.0) | Target | How it's measured |
 |---|---|---|---|
 | **Guides a visitor trusts enough to act on** (share of guides verified ≤ 90 days ago with no open "wrong/outdated" feedback) | 9/9 curated, verified 2026-12-08; now checked automatically every 7 days | ≥ 90% of library, always | `last_verified` + open items in `recheck_queue` |
-| Library coverage | 9 providers | 25 by v1.6, 100 long-term | `/api/guides` count |
+| Library coverage | 9 providers | 25 by v2.2, 100 long-term | `/api/guides` count |
 | Claim accuracy (spot-check error rate) | 3 corrections in v1.0 spot-check, 0 since | < 2% of sampled claims | [VERIFICATION.md](../engineering/VERIFICATION.md) each release |
 | Generation success rate (live runs that publish) | not yet measured in production (OA-13) | ≥ 85% | `runs` table status |
 | Cost per generated guide | capped by `RUN_TOKEN_BUDGET` (500k tokens) | ≤ budget on 100% of runs; median measured after N9 | `meta.tokens_used`, `budget_exceeded` count |
@@ -29,14 +29,17 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 | Accessibility | 0 serious/critical (WCAG 2.1 AA), dark and light themes | 0, always | axe in CI |
 | Reliability | smoke 33/33 after each deploy and daily | 99.9% monthly | smoke workflow + Workers observability |
 
-## 3. Now: v1.5 "Owner-ready and durable" (target: January 2027)
+## 3. Now: v2.1 "Owner-ready and durable" (target: January 2027)
+
+**Shipped in v2.0.0 (2026-12-26), "Know in a minute, then follow the route":** the redesigned interface and a free key check, so generation is offered only when it works. See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#200--know-in-a-minute-then-follow-the-route).
 
 v1.4 made freshness automatic and costs bounded. What stands between us and wider promotion now is mostly owner setup (one verified live run, a deploy that applies migrations) and runs that survive a closed tab.
 
 | # | Item | Type | Problem → outcome | Priority | Effort | Status |
 |---|---|---|---|---|---|---|
 | N9 | One verified live generation (TC-M-05) | Quality | Generation (and now the token budget) has only been tested with a scripted model → run one guide end to end in production, record cost and result in VERIFICATION.md, and set `RUN_TOKEN_BUDGET` from it | **P0** | XS | Needs owner (spend approval, ~$1–3) |
-| N7 | Remove or replace the unintended API key (OA-13) | Bug / ops | Generation looks enabled but fails → delete the secret, or set a real key with a provider spend limit | P1 | XS | Needs owner |
+| N7 | Remove or replace the unintended API key (OA-13) | Bug / ops | Visitors no longer see an offer that fails (v2.0.0), but the key is still there → delete the secret, or set a real key with a provider spend limit | P1 | XS | Needs owner |
+| N11 | Portfolio preview image and case study for the new interface | Go-to-market | The portfolio still shows the old screens → new preview image, screenshots and wording | P1 | XS | After the v2.0.0 deploy |
 | N8 | Required status checks on the ruleset | Process | CI can't block a direct push to main → require the `ci.yml` jobs | P1 | XS | Needs owner |
 | X1 | **Durable runs** on Cloudflare Workflows or Queues | Feature | Closing the tab can stop a run (OA-L1) → runs survive disconnects, retry failed stages and resume | P0 | L | Design; N3 shipped |
 | N10 | **Re-check queue view for the owner** | Enhancement | Queue review is SQL today → a read-only, access-protected page listing open items with one-click dismiss | P2 | S | Idea |
@@ -45,7 +48,7 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 
 **Shipped in v1.3.1 (2026-12-09):** listed on jayantgoswami.com; post-deploy live browser suite; rollback plan for every release; review-period run caps; Web Analytics CSP fix (OA-27).
 
-## 4. Next: v1.6 "Open and bigger" (target: Q1 2027)
+## 4. Next: v2.2 "Open and bigger" (target: Q1 2027)
 
 | # | Item | Type | Why it matters | Priority | Effort | Depends on |
 |---|---|---|---|---|---|---|
@@ -68,11 +71,9 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 
 ## 6. Enhancements backlog (unscheduled, ranked)
 
-1. Guide page: sticky mini-header with the provider logo and progress on long guides.
-2. Library: "recently viewed" row from local history (no server storage).
-3. Compare two providers side by side (difficulty, wait, gate).
-4. Printable one-page summary per guide.
-5. Keyboard navigation between steps (`j`/`k`).
+1. Library: "recently viewed" row from local history (no server storage).
+2. Printable one-page summary per guide.
+3. Keyboard navigation between steps (`j`/`k`).
 
 ## 7. Bug fixes and technical debt
 
@@ -80,9 +81,9 @@ Full detail, including everything fixed, is in [ISSUES.md](../engineering/ISSUES
 
 | ID | Item | Severity | Plan | Target |
 |---|---|---|---|---|
-| OA-13 | Unintended `ANTHROPIC_API_KEY` in production | Medium | Owner action (N7) | v1.5 |
+| OA-13 | Unintended `ANTHROPIC_API_KEY` in production | Low since v2.0.0 | Owner action (N7) | v2.1 |
 | OA-26 | Cloudflare bot-detection snippet blocked by CSP (console only) | Low | Accepted; revisit with X5 | Watch |
-| OA-L1 | Runs tied to the open connection | Limitation | Durable runs (X1) | v1.5 |
+| OA-L1 | Runs tied to the open connection | Limitation | Durable runs (X1) | v2.1 |
 | OA-L3 | Slack OIDC authorize can't be verified unauthenticated | Limitation | Accept; revisit with a browser-based probe | Later |
 | OA-L4 | Policy claims can only be `sourced` | By design | Human spot-check each release | Ongoing |
 | DEP-001 | Dev-only Lighthouse CI advisories | Accepted | Upgrade when `@lhci/cli` updates | Watch |
@@ -98,6 +99,7 @@ Full detail, including everything fixed, is in [ISSUES.md](../engineering/ISSUES
 | Model or API cost spikes from abuse | Medium | Medium | Daily caps, per-run token budget (shipped), links can't start runs (shipped); Turnstile (X5) |
 | Migration not applied in production | Low (deploy runs `deploy:ci` since v1.4.1) | Low: freshness and queue stay off; pages unaffected | `deploy:ci` applies migrations before deploying; code tolerates a missing table (TC-MIG-01) |
 | A brand asks for its logo to be removed | Low | Low | `PROVIDER_LOGOS` switch and per-file removal; the monogram fallback is automatic |
+| The key check says the key works but the account has no credit | Medium | Low: the run fails and is refunded | The failed run says so; provider spend limit and balance alerts |
 | Cloudflare platform changes (Workers Builds, previews) | Medium | Low | Manual deploy workflow as a fallback; smoke test on every deploy |
 
 ## 9. Not doing (and why)

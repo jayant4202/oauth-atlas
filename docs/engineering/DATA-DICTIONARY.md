@@ -1,6 +1,6 @@
 # Data dictionary
 
-Database: Cloudflare D1 (SQLite). Schema: `migrations/0001_init.sql` (v1.0.0) and `migrations/0002_freshness_and_recheck.sql` (v1.4.0, additive).
+Database: Cloudflare D1 (SQLite). Schema: `migrations/0001_init.sql` (v1.0.0) `migrations/0002_freshness_and_recheck.sql` (v1.4.0, additive) and `migrations/0003_service_status.sql` (v2.0.0, additive).
 
 ## Conventions (stable, so the schema can grow without breaking them)
 
@@ -44,7 +44,7 @@ Immutable guide versions. Exactly one `published` version per app is the convent
 | gate_type | TEXT | no | self_serve, optional_review, required_review, security_assessment, partner_approval |
 | wait_days_min/max | REAL | no | Approval wait, days |
 | hands_on_hours_min/max | REAL | no | Developer effort, hours |
-| claims_tested/sourced/uncertain | INTEGER | no | Denormalised counts for library cards |
+| claims_tested/sourced/uncertain | INTEGER | no | Denormalised counts for the library |
 | content_json | TEXT | no | Full guide (see ARCHITECTURE §5). `json_valid` |
 | run_id | TEXT FK→generation_runs | yes | Set null on run purge |
 | last_verified | TEXT | no | Date the evidence was last checked |
@@ -166,3 +166,16 @@ Guides that need someone to look again (ROADMAP N2). A guide shows a **Needs re-
 | opened_at / updated_at / resolved_at | TEXT | no / no / yes | |
 
 Constraint: partial unique index `uq_recheck_open (app_id, reason) WHERE status = 'open'`: at most one open item per guide and reason, so `openRecheck` is an UPSERT. Index `(status, opened_at)` for the operator query.
+
+## service_status (v2.0.0)
+
+Whether a service the site depends on works. One row today, written by `src/agents/keycheck.js`. Holds no key and no visitor data.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | TEXT PK | no | `model_key` (CHECK) |
+| status | TEXT | no | `ok` \| `failed` \| `unknown` |
+| reason | TEXT | yes | Error code such as `llm_auth`; never a provider message |
+| last_ok_at | TEXT | yes | Last successful check. Older than `KEY_CHECK_GRACE_HOURS` counts as unavailable |
+| attempted_at | TEXT | no | Claimed atomically, so many visitors cause one check |
+| updated_at | TEXT | no | |

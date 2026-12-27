@@ -11,7 +11,7 @@ Before your users can connect an app to your product or agent, you need an OAuth
 - **Evidence on every claim**: `tested` (a live probe passed), `sourced` (a retrieved page says so) or `uncertain`.
 - **Kept fresh**: a daily job re-runs each guide's live checks every 7 days, and reader reports of "wrong" or "outdated" put a **Needs re-check** notice on the guide until it is re-researched.
 
-Type any app name or website and a multi-agent pipeline researches the provider, probes its OAuth endpoints, writes the guide, checks it, and publishes a shareable page. You watch each step as it happens.
+When generation is available, type any provider and a multi-agent pipeline researches the provider, probes its OAuth endpoints, writes the guide, checks it, and publishes a shareable page. You watch each step as it happens.
 
 - **Live:** https://oauth-atlas.apps.jayantgoswami.com (part of [jayantgoswami.com](https://jayantgoswami.com) prototypes; case study at [jayantgoswami.com/case-studies/oauth-atlas](https://jayantgoswami.com/case-studies/oauth-atlas))
 - **Library:** 9 curated guides covering every difficulty level and five gate types: GitHub, Google Workspace (Gmail), HubSpot, LinkedIn, Microsoft 365, Notion, Salesforce, Slack and Zoom.
@@ -26,7 +26,7 @@ Requirements: Node 20+ (tested on 26) and npm. No Cloudflare account is needed t
 
 ```bash
 npm ci
-npm test                    # 77 tests: schema, evidence rules, pipeline, API, DB, UI
+npm test                    # 113 tests: schema, evidence rules, pipeline, API, DB, UI
 npm run db:migrate:local    # create the local D1 (SQLite) database
 npm run db:seed:local       # load the curated library
 npm run dev                 # http://localhost:8787
@@ -82,17 +82,17 @@ More in [docs/product/DECISIONS.md](docs/product/DECISIONS.md).
 
 ## Devices, browsers and slow connections
 
-- **Responsive** from 320 px phones to desktop. Touch targets are at least 44 px on touch screens. The header stays on one line on small phones, and tables scroll horizontally with a scroll hint.
+- **Responsive** from 320 px phones to desktop. Touch targets are at least 44 px on touch screens. The header stays on one line on small phones and moves its links behind a menu button.
 - **Browsers:** current Chrome, Edge, Firefox and Safari (desktop and iOS), Samsung Internet, and other ES2020 browsers. Older browsers see a fallback message that links to the plain-Markdown guides (`/g/<app>.md`).
 - **Low connectivity:** a service worker caches the app shell and every guide you open, so guides you've seen open offline, marked as a saved copy. API calls have timeouts and retry with backoff. A dropped live-generation stream falls back to polling the run's status. An offline banner explains what still works. Pages weigh about 40–60 KB uncompressed (HTML, CSS, JS and small bundled SVG logos), with no web fonts or third-party requests.
 - **Errors:** timeouts, no response, dropped connections, rate limits, Cloudflare error pages and database outages each get a clear message, a *Try again* button and a reference id; failures are reported (PII-redacted) to the Worker's logs.
-- **Cards:** every provider card has the same layout and the provider's logo; anything cut off opens in full with *See more*.
+- **Comparing:** one line per provider with difficulty, your time, what blocks you and the provider's wait. On a phone the longest guide is under five screens, with everything else one tap away.
 - **Speed:** Lighthouse 100 for performance, accessibility, best practices and SEO on every page; about 40 KB per page; guides prefetch on hover.
 - **Accessibility:** WCAG 2.1 AA checked with axe on every release; skip link, landmarks, visible focus, `prefers-reduced-motion`, `forced-colors` (Windows high contrast). **Themes:** Dark (default), Light or System, chosen from the header and remembered on the device; axe runs in both.
 
 ## Deployment
 
-Releases are committed from GitHub Desktop (a pre-commit hook checks for secrets and runs the tests). Cloudflare Workers Builds deploys `oauth-atlas-main`; GitHub Actions runs the CI gates (secrets scan, Semgrep, audit, unit, Playwright on 5 browser projects with accessibility and security checks, Lighthouse) and a smoke test against the deployed commit. Step by step: [docs/engineering/OPERATIONS.md](docs/engineering/OPERATIONS.md#releases-github-desktop--cloudflare). Testing policy: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
+Releases are committed from GitHub Desktop (a pre-commit hook checks for secrets and runs the tests). Cloudflare Workers Builds deploys `oauth-atlas-main`; GitHub Actions runs the CI gates (secrets scan, Semgrep, audit, unit, Playwright on 6 browser projects with accessibility and security checks, Lighthouse) and a smoke test against the deployed commit. Step by step: [docs/engineering/OPERATIONS.md](docs/engineering/OPERATIONS.md#releases-github-desktop--cloudflare). Testing policy: [docs/engineering/TESTING.md](docs/engineering/TESTING.md).
 
 ## Repository layout
 
@@ -104,7 +104,7 @@ migrations/        D1 schema (numbered, additive)
 seed/guides/       curated guides (JSON) → seed/seed.sql
 scripts/           build-assets, build-seed (validates), probe-seed (live probes), add-logo (logo:add), smoke.sh (production checks)
 tests/             vitest suites (TC-* ids map to docs/engineering/TESTING.md → Part 2)
-tests/e2e/         Playwright: pages, features, resilience, security, v1.4.0 themes/re-check (E2E-* ids)
+tests/e2e/         Playwright: pages, features, resilience, security, themes/re-check, redesign (E2E-* ids)
 .githooks/         pre-commit hook (secrets + tests), enabled with git config core.hooksPath .githooks
 .github/workflows/ ci.yml (gates), smoke.yml (post-deploy + daily), deploy-manual.yml (fallback)
 docs/              product/ and engineering/ documentation

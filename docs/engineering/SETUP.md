@@ -94,6 +94,11 @@ All settings are Worker **vars** (`wrangler.jsonc → vars`) read only through `
 | `FRESHNESS_GUIDES_PER_RUN` | 3 | 1–25 | Guides checked per daily cron run |
 | `FRESHNESS_PROBES_PER_GUIDE` | 8 | 1–20 | Live checks re-run per guide |
 | `FEEDBACK_RECHECK_THRESHOLD` | 1 | 1–100 | Distinct visitors reporting "wrong"/"outdated" on one version before it is queued for re-check |
+| `KEY_CHECK_ENABLED` | true | | Offer generation only after a free check that the model key works. Off: a key that exists counts as working |
+| `KEY_CHECK_INTERVAL_HOURS` | 24 | 1–168 | Check again when the last good answer is older than this |
+| `KEY_CHECK_RETRY_MINUTES` | 60 | 10–1440 | Least time between checks while the key isn't known to work |
+| `KEY_CHECK_GRACE_HOURS` | 48 | 2–336 | How long a good answer stands when Anthropic can't be reached |
+| `KEY_CHECK_TIMEOUT_MS` | 10000 | 1000–30000 | Timeout of the check |
 | `RELEASE_NOTES_URL` | GitHub `docs/engineering/VERSION-HISTORY.md` | https only | Where the footer version links |
 
 **Secrets** (never vars): `ANTHROPIC_API_KEY`, `VISITOR_HASH_KEY`, `TURNSTILE_SECRET`.

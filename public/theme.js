@@ -9,5 +9,5 @@
   root.setAttribute("data-theme", t);
   var dark = t === "dark" || (t === "system" && !(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches));
   var metas = document.querySelectorAll('meta[name="theme-color"]');
-  for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", dark ? "#0d1017" : "#ffffff");
+  for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", dark ? "#111822" : "#f5f8fa");
 })();

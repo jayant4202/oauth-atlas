@@ -1,40 +1,38 @@
-// User journeys: search, filter, sort, cards, guide navigation, progress, feedback, generation UI.
+// User journeys: search, filter, sort, comparison rows, guide navigation, progress, feedback, generation UI.
 import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { watch, jsonBody } from "./helpers.js";
 
 test.describe("library", () => {
-  test("E2E-FT-01 cards show the key facts and open the guide", async ({ page }) => {
+  test("E2E-FT-01 rows show the key facts and open the guide", async ({ page }) => {
     const w = watch(page);
     await page.goto("/");
-    const cards = page.locator(".app-card");
+    const cards = page.locator(".row");
     await expect(cards).toHaveCount(9);
     const gh = cards.filter({ hasText: "GitHub" });
-    await expect(gh.locator(".badge")).toHaveText("Easy");
-    await expect(gh.locator(".facts")).toContainText("Hands-on time");
-    await expect(gh.locator(".facts")).toContainText("Approval wait");
-    await expect(gh.locator(".facts")).toContainText("Self-serve");
+    await expect(gh.locator(".level .v")).toHaveText("Easy");
+    await expect(gh.locator(".yours")).toContainText("Your time");
+    await expect(gh.locator(".theirs")).toContainText("Provider’s wait");
+    await expect(gh.locator(".block .v")).toHaveText("No provider review");
     await gh.click();
     await expect(page).toHaveURL(/\/g\/github$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("GitHub");
     w.assertClean();
   });
 
-  test("E2E-FT-02 search, difficulty filter (with counts) and sort update the grid and the URL", async ({ page }) => {
+  test("E2E-FT-02 search, difficulty filter and sort update the list and the URL", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("searchbox", { name: "App name or website" }).fill("slack");
-    await expect(page.locator(".app-card")).toHaveCount(1);
+    await page.getByRole("searchbox", { name: "Search providers" }).fill("slack");
+    await expect(page.locator(".row")).toHaveCount(1);
     await expect(page).toHaveURL(/\?q=slack/);
-    await page.getByRole("searchbox", { name: "App name or website" }).fill("");
-    await page.getByRole("button", { name: /^Very hard/ }).click();
-    await expect(page.locator(".app-card")).toHaveCount(2);
-    await expect(page.getByRole("button", { name: /^Very hard/ })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("searchbox", { name: "Search providers" }).fill("");
+    await page.getByLabel("Difficulty", { exact: true }).selectOption("very_hard");
+    await expect(page.locator(".row")).toHaveCount(2);
     await expect(page).toHaveURL(/level=very_hard/);
-    await page.getByRole("button", { name: /^All/ }).click();
-    await page.getByLabel("Sort guides").selectOption("easiest");
-    await expect(page.locator(".app-card .badge").first()).toHaveText("Easy");
+    await page.getByLabel("Difficulty", { exact: true }).selectOption("");
+    await expect(page.getByLabel("Sort guides")).toHaveValue("easiest"); // the default
+    await expect(page.locator(".row .level .v").first()).toHaveText("Easy");
     await page.getByLabel("Sort guides").selectOption("hardest");
-    await expect(page.locator(".app-card .badge").first()).toHaveText("Very hard");
+    await expect(page.locator(".row .level .v").first()).toHaveText("Very hard");
     // State survives a reload (it lives in the URL).
     await page.reload();
     await expect(page.getByLabel("Sort guides")).toHaveValue("hardest");
@@ -42,16 +40,17 @@ test.describe("library", () => {
 
   test("E2E-FT-03 no match offers a clear next step", async ({ page }) => {
     await page.goto("/?q=definitely-not-a-provider");
-    await expect(page.locator(".empty-card")).toContainText("No guide for “definitely-not-a-provider” yet");
-    await expect(page.locator(".empty-card")).toContainText("Live generation is off");
+    await expect(page.locator(".uncovered")).toContainText("No guide for definitely-not-a-provider yet");
+    await expect(page.locator(".uncovered")).toContainText("new guides can’t be generated right now");
+    await expect(page.locator(".row")).toHaveCount(9); // the guides we do have
   });
 
   test("E2E-FT-04 pressing / focuses search; submitting an exact name opens its guide", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name.startsWith("mobile"), "keyboard shortcut is for desktop");
     await page.goto("/");
-    await expect(page.locator(".app-card").first()).toBeVisible();
+    await expect(page.locator(".row").first()).toBeVisible();
     await page.locator("body").press("/");
-    await expect(page.getByRole("searchbox", { name: "App name or website" })).toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Search providers" })).toBeFocused();
     await page.keyboard.type("zoom.us");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/g\/zoom$/);
@@ -63,20 +62,25 @@ test.describe("guide", () => {
     await page.goto("/g/github");
     const first = page.locator(".step input[type=checkbox]").first();
     await first.check();
-    await expect(page.locator(".progress-row")).toContainText(/^1 of \d+ steps done|1 of \d+ steps done/);
+    await expect(page.locator(".steps-head")).toContainText(/1 of \d+ steps done/);
     await page.reload();
     await expect(page.locator(".step input[type=checkbox]").first()).toBeChecked();
   });
 
-  test("E2E-FT-06 on-this-page links and evidence badges jump to their sections", async ({ page }) => {
+  test("E2E-FT-06 section navigation opens and shows the section; evidence opens in place", async ({ page }) => {
     await page.goto("/g/zoom");
-    await page.locator(".toc").getByRole("link", { name: "Evidence" }).click();
+    await expect(page.locator("#evidence")).toBeVisible();
+    const jump = page.getByLabel("Jump to a section");
+    if (await jump.isVisible()) await jump.selectOption("evidence"); // phones and tablets
+    else await page.getByRole("navigation", { name: "On this page" }).getByRole("link", { name: "Evidence and sources" }).click();
     await expect(page).toHaveURL(/#evidence$/);
+    await expect(page.locator("#evidence")).toHaveAttribute("open", "");
     await expect(page.locator("#evidence")).toBeInViewport();
-    const badge = page.locator(".step .ev-link").first();
-    const target = (await badge.getAttribute("href")).slice(1);
-    await badge.click();
-    await expect(page.locator(`[id="${target}"]`)).toBeInViewport();
+    const step = page.locator(".step").nth(1);
+    const evidence = step.locator(".ev-btn");
+    await evidence.click();
+    await expect(evidence).toHaveAttribute("aria-expanded", "true");
+    await expect(step.locator(".panel .claim .ev").first()).toHaveText(/^(Tested|Sourced|Uncertain)$/);
   });
 
   test("E2E-FT-07 feedback is recorded once and remembered", async ({ page }) => {
@@ -109,8 +113,8 @@ test.describe("generation (mocked API: no model calls)", () => {
     ].map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
     await page.route("**/api/generate", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", headers: { "x-run-id": "run_abc123def456" }, body: sse }));
     await page.goto("/new");
-    await page.getByLabel("App name or website").fill("Acme");
-    await page.getByRole("button", { name: "Research and write the guide" }).click();
+    await page.getByLabel("Provider name or website").fill("Acme");
+    await page.getByRole("button", { name: "Generate guide" }).click();
     await expect(page).toHaveURL(/\/g\/github$/);
     await expect(page.locator(".toast")).toContainText("Guide published");
   });
@@ -121,84 +125,57 @@ test.describe("generation (mocked API: no model calls)", () => {
       `event: error\ndata: ${JSON.stringify({ code: "llm_overloaded", message: "The model provider is overloaded right now.", retryable: true, refunded: true, run_id: "run_x1" })}\n\n`;
     await page.route("**/api/generate", (r) => r.fulfill({ status: 200, contentType: "text/event-stream", body: sse }));
     await page.goto("/new?q=Acme"); // a link only fills in the form (v1.4.0); the visitor starts the run
-    await page.getByRole("button", { name: "Research and write the guide" }).click();
+    await page.getByRole("button", { name: "Generate guide" }).click();
     await expect(page.locator(".run-status")).toContainText("overloaded");
     await expect(page.locator(".run-status")).toContainText("didn’t count toward your daily limit");
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.getByRole("link", { name: "View run log" })).toHaveAttribute("href", "/runs/run_x1");
   });
 
-  test("E2E-FT-11 generation disabled: the form explains why and can't submit", async ({ page }) => {
+  test("E2E-FT-11 generation unavailable: the page says so, shows the guides and has no form", async ({ page }) => {
     await page.goto("/new");
-    await expect(page.locator(".callout.warn")).toContainText(/switched off|isn’t configured/);
-    await expect(page.getByRole("button", { name: "Research and write the guide" })).toBeDisabled();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("New guides can’t be generated right now");
+    await expect(page.locator(".row")).toHaveCount(9);
+    await expect(page.locator("main form")).toHaveCount(0);
   });
 });
 
-test.describe("cards, logos and footer (v1.3.0)", () => {
-  test("E2E-FT-12 every card shows its provider logo, and cards in a row line up", async ({ page }, testInfo) => {
+test.describe("rows, logos and footer", () => {
+  test("E2E-FT-12 every row shows its provider logo, and the columns line up", async ({ page }, testInfo) => {
     const w = watch(page);
     await page.goto("/");
-    const cards = page.locator(".app-card");
+    const cards = page.locator(".row");
     await expect(cards).toHaveCount(9);
-    const logos = page.locator(".app-card .logo-tile img");
+    const logos = page.locator(".row .logo-tile img");
     await expect(logos).toHaveCount(9);
     for (let i = 0; i < 9; i++) { // logos are lazy-loaded, so bring each into view first
       await logos.nth(i).scrollIntoViewIfNeeded();
       await expect.poll(() => logos.nth(i).evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
     }
     if (!testInfo.project.name.startsWith("mobile")) {
-      // Same row → same height, and the facts block starts at the same offset in every card.
-      const boxes = await cards.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), h: Math.round(r.height), facts: Math.round(el.querySelector(".facts").getBoundingClientRect().top - r.top) }; }));
-      const rows = Object.values(boxes.reduce((m, b) => ((m[b.top] ||= []).push(b), m), {}));
-      expect(rows.length).toBeGreaterThan(1);
-      const spread = (xs) => Math.max(...xs) - Math.min(...xs); // ≤ 1px allows sub-pixel rounding
-      for (const row of rows) {
-        expect(spread(row.map((b) => b.h)), JSON.stringify(row)).toBeLessThanOrEqual(1);
-        expect(spread(row.map((b) => b.facts)), JSON.stringify(row)).toBeLessThanOrEqual(1);
+      // Every fact starts at the same place in every row, so the eye can scan down.
+      for (const col of [".level", ".yours", ".block .v", ".theirs"]) {
+        const lefts = await page.locator(`.row ${col}`).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+        expect(Math.max(...lefts) - Math.min(...lefts), col).toBeLessThanOrEqual(1);
       }
     }
     w.assertClean();
   });
 
-  test("E2E-FT-13 'See more' opens the whole card in a dialog; Esc, the close button and the backdrop close it", async ({ page }, testInfo) => {
+  test("E2E-FT-13 the whole row opens the guide, and nothing in it is cut off", async ({ page }) => {
     await page.goto("/");
-    const card = page.locator(".app-card").filter({ hasText: "Microsoft 365" });
-    const more = card.getByRole("button", { name: /^See more/ });
-    await expect(more).toBeVisible();
-    const summary = await card.locator(".card-summary").textContent();
-    await more.click();
-    const dlg = page.getByRole("dialog", { name: /Microsoft 365/ });
-    await expect(dlg).toBeVisible();
-    await expect(dlg.locator(".dialog-summary")).toHaveText(summary);
-    expect(await dlg.locator(".dialog-summary").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1); // nothing cut off
-    await expect(dlg).toContainText("Hands-on time");
-    await expect(dlg.getByRole("link", { name: "View guide" })).toHaveAttribute("href", "/g/microsoft-365");
-    if (!testInfo.project.name.startsWith("mobile")) {
-      const results = await new AxeBuilder({ page }).include("#card-dialog").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-      expect(results.violations.filter((v) => ["serious", "critical"].includes(v.impact)).map((v) => v.id)).toEqual([]);
-    }
-    await page.keyboard.press("Escape");
-    await expect(dlg).toHaveCount(0);
-    await expect(more).toBeFocused();
-    await more.click();
-    await page.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator("#card-dialog")).toHaveCount(0);
-    await more.click();
-    await page.mouse.click(5, 5); // backdrop
-    await expect(page.locator("#card-dialog")).toHaveCount(0);
-    // View guide inside the dialog navigates and the dialog goes away.
-    await more.click();
-    await page.getByRole("dialog").getByRole("link", { name: "View guide" }).click();
+    const row = page.locator(".row").filter({ hasText: "Microsoft 365" });
+    expect(await row.locator("h2, .v").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).length)).toBe(0);
+    const box = await row.boundingBox();
+    await row.click({ position: { x: box.width - 12, y: box.height - 12 } }); // far from the name
     await expect(page).toHaveURL(/\/g\/microsoft-365$/);
-    await expect(page.locator("#card-dialog")).toHaveCount(0);
     await expect(page.locator(".guide-head .logo-tile img")).toBeVisible();
   });
 
   test("E2E-FT-14 a logo that fails to load falls back to the monogram", async ({ page }) => {
     await page.route("**/logos/github.svg*", (r) => r.abort("failed"));
     await page.goto("/");
-    const gh = page.locator(".app-card").filter({ hasText: "GitHub" });
+    const gh = page.locator(".row").filter({ hasText: "GitHub" });
     await expect(gh.locator(".mono")).toHaveText("G");
     await expect(gh.locator(".logo-tile")).toHaveCount(0);
   });
