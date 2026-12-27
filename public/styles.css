@@ -262,7 +262,9 @@ main { min-height: calc(100dvh - var(--top)); padding-block: var(--s5) var(--s8)
 /* ---------- generate, runs, how it works ---------- */
 .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); }
 label { font-weight: 600; }
-.run-head { display: flex; justify-content: space-between; align-items: end; gap: var(--s4); }
+/* The drawing moves under the title when a long word and a wide font leave no room for both. */
+.run-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--s4); }
+.run-head h1 { flex: 1 1 0; }
 .run-head .gate { flex: none; width: 10rem; height: 4rem; }
 .run-top { display: grid; gap: var(--s4); }
 .run-line, .run-status { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-weight: 600; }

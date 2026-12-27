@@ -216,7 +216,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-FT-16 | Footer version is semver only; the build is in the tooltip |
 | E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, icon); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
 
-| E2E-RD-01 | 22 states × 2 themes: no sideways scrolling at 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px, phone landscape and 200% zoom; menu always reachable; no axe violations of any severity at 375 and 1280 px (WCAG 2.2 AA) |
+| E2E-RD-01 | 22 states × 2 themes: no sideways scrolling at 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px, phone landscape and 200% zoom, and at 320 px with a wide font; menu always reachable; no axe violations of any severity at 375 and 1280 px (WCAG 2.2 AA) |
 | E2E-RD-02..03 | Generation unavailable, or no answer about it: nothing on any page offers it, and guides still work |
 | E2E-RD-04..06 | Generation available: a quiet, separate action. A failure on the key offers no retry and removes the offer. Progress shows only reported steps |
 | E2E-RD-07..10 | First guides visible without scrolling; pasted addresses; grouped by gate; phone menu |
@@ -267,11 +267,12 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 |---|---|
 | Unit + regression | **113 / 113 passed**, through an adapter because Vitest can't start under the stand-in. New: TC-KEY-01..10, TC-NF-01, TC-DS-01..03 |
 | End-to-end (Playwright, 6 projects) | **432 passed, 330 skipped, 0 failed**. New: E2E-RD-01..18 and the tablet project. Skips are single-engine checks |
+| First CI run (Linux) | Pull request 13: 428 passed, **4 failed** (E2E-RD-01, run pages 22 px too wide at 320 px, OA-62). Reproduced on the Mac with a wide font, fixed, and all six projects run again. Every other GitHub check passed, including Vitest, the dependency audit and Lighthouse |
 | Accessibility | No axe violations in 22 states, both themes, at 375 and 1280 px |
 | Lighthouse | 100 in every category on `/`, a guide, `/new` and `/about`, phone and desktop; layout shift 0; largest paint 1.2 to 1.5 s on a phone, 0.3 to 0.4 s on desktop |
 | Documents | `check:docs` passes |
 | Looked at | Screenshots of every page and state on phone and desktop, and a printed guide |
-| Not run | `npm audit` and Vitest itself (need Node); real phones; a live run (TC-M-05); the key check against Anthropic (tested with a scripted client); the live suite (after your push) |
+| Not run | On the Mac: `npm audit` and Vitest itself (need Node; both passed in CI). Anywhere: real phones; a live run (TC-M-05); the key check against Anthropic (tested with a scripted client); the live suite (after your push) |
 
 **Tests changed because the design changed.** None was removed or weakened without a replacement.
 

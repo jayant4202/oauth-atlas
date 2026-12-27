@@ -26,6 +26,7 @@ Redesigned interface, and the site no longer offers to generate guides when it c
 
 ### Fixed
 - The 18 issues of the interface audit (OA-45 to OA-61, and OA-13's invitations).
+- Run pages no longer scroll sideways on a 320 px screen with a wide system font (OA-62).
 
 ## [1.4.2] - 2026-12-26
 

@@ -29,6 +29,7 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 | OA-L3 | Limitation | Slack's OIDC authorize endpoint can't be verified with an unauthenticated probe | Accept; revisit with a browser-based probe | Later |
 | OA-L4 | By design | Policy claims can only be `sourced`, never `tested` (a probe proves endpoints, not policy) | Human spot-check each release ([VERIFICATION.md](VERIFICATION.md)) | Ongoing |
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
+| OA-63 | Open, owner setting | Cloudflare fails every branch build with "The name in your wrangler.jsonc file must match the name of your Worker". The name is right. With Previews on, each branch has its own Worker ID, but `wrangler versions upload` targets the main Worker, so the IDs never match. Production builds aren't affected | Turn off preview builds ([OPERATIONS → One-time setup](OPERATIONS.md#one-time-setup)). GitHub Actions already tests every pull request. Branch previews would need their own database, so they don't touch production data | Next pull request without a Cloudflare check |
 
 ## 3. Fixed
 
@@ -55,6 +56,7 @@ Found by the interface audit of v1.4.2 at eight widths, phone landscape and 200%
 | OA-59 | 2026-12-26 | Low (UX) | 15 minutes was shown as "0.3" hours | "15 min" | E2E-RD-11, checked by hand |
 | OA-60 | 2026-12-26 | Low (UX) | The loading placeholder's label wasn't announced | Real status text | E2E-RD-01 |
 | OA-61 | 2026-12-26 | Low (UX) | Time and daily limit were stated more than once | Once, on the form | Checked by hand |
+| OA-62 | 2026-12-26 | Low (UX) | Run pages scrolled sideways by 22 px on a 320 px screen where the system font is wide. Found by CI on the release pull request; Mac fonts are narrower and hid it | The gate drawing moves under the title when both don't fit | E2E-RD-01, now also with a wide font |
 
 ### Fixed in v1.4.2 (2026-12-26)
 
@@ -68,7 +70,7 @@ Found by the interface audit of v1.4.2 at eight widths, phone landscape and 200%
 |---|---|---|---|---|---|
 | OA-43 | 2026-12-10 | Low in practice (CodeQL rates the rule high) | **CodeQL alert #2, `js/regex-injection`**: `scripts/add-logo.mjs` built a regex from the command-line slug when replacing a SOURCES row. Not exploitable (slug validated to `[a-z0-9-]`; maintainer-only script, not deployed) | Compare the slug cell as text; the Markdown export's backtick counter is a loop too | TC-LOGO-08 |
 | OA-25 | 2026-12-08 | Medium (ops) | The production deploy command was `npx wrangler deploy`, which doesn't apply D1 migrations (migration 0002 had to be applied by hand for v1.4.0) | Owner set the production deploy command to `npm run deploy:ci` (migrations, then deploy) and gave the build token *Account → D1 → Edit* (confirmed by the owner 2026-12-10). Proven when the v1.4.1 push deploys: with `deploy:ci`, a missing D1 permission would fail the deploy | v1.4.1 deploy |
-| OA-22 | 2026-12-08 | Low (ops) | Branch previews ran `npx wrangler preview`, so the PR check failed | Owner set the non-production deploy command to `npx wrangler versions upload` (confirmed 2026-12-10) | next pull request |
+| OA-22 | 2026-12-08 | Low (ops) | Branch previews ran `npx wrangler preview`, so the PR check failed | Owner set the non-production deploy command to `npx wrangler versions upload` (confirmed 2026-12-10). **This didn't work**: every branch build kept failing. Replaced by OA-63 | v2.0.0 pull request |
 | OA-40 | 2026-12-10 | Low (CI) | CodeQL alert #1 (OA-28) stayed open until scanning re-ran on main | Closed by the v1.4.0 scan of `af22dc1` | code scanning |
 
 ### Fixed in v1.4.0 (2026-12-10)

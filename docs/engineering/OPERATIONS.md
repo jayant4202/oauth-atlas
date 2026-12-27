@@ -75,13 +75,13 @@ The same pipeline as the portfolio site: **you commit in GitHub Desktop, Cloudfl
 |---|---|---|
 | Commit | GitHub Desktop | `.githooks/pre-commit` blocks `.dev.vars`/`.env` files, staged secrets (gitleaks) and failing unit/regression tests |
 | Push / pull request | GitHub Actions `ci.yml` | Build gate + gitleaks (full history) + `npm audit` + bundle check · Semgrep · unit · Playwright (5 browser projects, accessibility, resilience, security) · Lighthouse budgets |
-| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then the deploy command. `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Non-production branches: `npx wrangler versions upload` (a preview version, no deploy). Other branches upload a preview version without deploying |
+| Deploy | Cloudflare **Workers Builds** | On every commit to `oauth-atlas-main`: `npm ci`, `npm run build`, then the deploy command. `npm run deploy:ci` (additive D1 migrations, then `wrangler deploy`). Other branches aren't built: preview builds are off (OA-63) |
 | Verify | GitHub Actions `smoke.yml` | Waits until `/api/health` reports the pushed commit, then runs `scripts/smoke.sh` (34 checks). Also daily at 08:47 IST |
 
 ### Making a release
 
 1. In GitHub Desktop: **Current branch → New branch** (for example `release/1.2.0`). Review the changes, write the summary (`v1.2.0: …`) and **Commit**. The pre-commit hook runs; fix anything it reports.
-2. **Publish branch**, then **Create Pull Request**. CI runs every gate on the pull request; Cloudflare uploads a preview version of the branch.
+2. **Publish branch**, then **Create Pull Request**. CI runs every gate on the pull request.
 3. When every check is green, **Merge** the pull request on GitHub. Workers Builds deploys `oauth-atlas-main`, and `smoke.yml` confirms production runs that commit.
 4. Tag the release: GitHub → **Releases → Draft a new release → tag `vX.Y.Z` on `oauth-atlas-main`**, with the CHANGELOG section as notes.
 5. Record the results at the top of [TESTING.md → Part 3](TESTING.md#part-3-test-results-by-release) (see the [release testing policy](TESTING.md#release-testing-policy)), and add the release to [VERSION-HISTORY.md](VERSION-HISTORY.md).
@@ -95,7 +95,7 @@ Small fixes can be committed straight to `oauth-atlas-main` from GitHub Desktop,
    - Production branch: `oauth-atlas-main`
    - Build command: `npm run build`
    - Deploy command: `npm run deploy:ci`
-   - Non-production branch deploy command: `npx wrangler versions upload`
+   - Previews Base → *Builds for Preview branches*: **off** (OA-63). To use previews later, add a `previews` block to `wrangler.jsonc` with a separate D1 database, and set the preview command to `npx wrangler preview`
    - Root directory: `/`
    If the migrations step fails with an authentication error, edit the build token (**Settings → Build → API token**) and add **Account · D1 · Edit**.
 3. **Repository ruleset** (GitHub → Settings → Rules → Rulesets → `oauth-atlas-protection`): match the portfolio. Keep *Restrict deletions* and *Block force pushes*. **Turn off _Require signed commits_**: GitHub Desktop commits aren't signed, so the ruleset would reject them. To make CI a real gate, add *Require a pull request before merging* and *Require status checks to pass* with the `ci.yml` jobs.

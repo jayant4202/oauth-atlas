@@ -46,7 +46,7 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 
 | | v1.4.2 | v2.0.0 |
 |---|---|---|
-| CSS | 38,604 bytes (9,318 compressed) | 25,930 bytes (6,341 compressed) |
+| CSS | 38,604 bytes (9,318 compressed) | 26,074 bytes (6,417 compressed) |
 | JavaScript | 72,988 bytes (23,589 compressed) | 76,849 bytes (25,873 compressed) |
 | Library on a 375 px phone | 5,347 px, 6.6 screens | 2,968 px, 3.7 screens |
 | Google Workspace guide on a 375 px phone | 14,856 px, 18.3 screens | 3,790 px, 4.7 screens |
@@ -56,7 +56,7 @@ JavaScript grew because it now covers nine more states; CSS shrank by a third an
 
 **Quality.** See [TESTING.md → v2.0.0](TESTING.md#v200-2026-12-26). Not tested: real phones and a live run.
 
-**Known issues at release.** OA-13 stays open until the owner removes or replaces the key; visitors are no longer affected. OA-L1, OA-26 and DEP-001 as before.
+**Known issues at release.** OA-13 stays open until the owner removes or replaces the key; visitors are no longer affected. Cloudflare's branch builds fail until preview builds are turned off; production builds are not affected (OA-63). OA-L1, OA-26 and DEP-001 as before.
 
 **Rollback.** Return to **1.4.2** (Deployments → the 1.4.2 version, commit `70e13ea` → Rollback), then revert the 2.0.0 commit. Effects: the old interface returns and invites visitors to generate again, so set `GENERATION_ENABLED` to `false` if the key still doesn't work. Leave migration `0003` in place: 1.4.2 never reads it. Progress, theme and feedback in visitors' browsers keep working in both directions. Returning visitors get the old files on their next load. The portfolio needs no rollback.
 

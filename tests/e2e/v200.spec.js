@@ -75,6 +75,11 @@ test.describe("every state, width and theme", () => {
           // Every destination is reachable: in the bar, or behind the menu button.
           expect(await page.locator("#nav a[href='/about'], #nav-btn").evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth; }).length), `${width}px`).toBe(1);
         }
+        // Fonts differ by device: the narrowest screen must also hold with a wide one (CI's Linux font is wider than a Mac's).
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.evaluate(() => document.documentElement.style.setProperty("--font", "Verdana, 'DejaVu Sans', sans-serif"));
+        await noHorizontalOverflow(page);
+        await page.evaluate(() => document.documentElement.style.removeProperty("--font"));
         for (const width of [375, 1280]) {
           await page.setViewportSize({ width, height: 800 });
           const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
