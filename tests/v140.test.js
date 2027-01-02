@@ -111,7 +111,8 @@ describe("TC-FR: freshness job (N1)", () => {
 });
 
 describe("TC-FB: feedback → re-check queue (N2)", () => {
-  it("TC-FB-01 'wrong' or 'outdated' queues the guide (threshold 1 by default); 'helpful' doesn't", async () => {
+  it("TC-FB-01 'wrong' or 'outdated' queues the guide at the threshold; 'helpful' doesn't", async () => {
+    env.FEEDBACK_RECHECK_THRESHOLD = "1";
     expect(await (await fb("slack", "helpful")).json()).toMatchObject({ ok: true, queued: false });
     expect((await (await call("/api/guides/slack")).json()).recheck).toBeNull();
     expect(await (await fb("slack", "outdated")).json()).toMatchObject({ ok: true, queued: true });
@@ -130,7 +131,37 @@ describe("TC-FB: feedback → re-check queue (N2)", () => {
     expect((await (await fb("zoom", "outdated", "198.51.100.7")).json()).queued).toBe(true);
   });
 
+  it("TC-FB-04 by default one visitor can't put a notice on a guide, and one IPv6 network counts once", async () => {
+    expect((await (await fb("zoom", "wrong", "2001:db8:1:2::1")).json()).queued).toBe(false);
+    expect((await (await fb("zoom", "wrong", "2001:db8:1:2:ffff::9")).json()).queued).toBe(false);
+    expect((await (await fb("zoom", "wrong", "198.51.100.7")).json()).queued).toBe(false);
+    expect((await (await fb("zoom", "wrong", "198.51.100.8")).json()).queued).toBe(true);
+  });
+
+  it("TC-FB-05 feedback on an older version is kept with it and never flags the current guide", async () => {
+    env.FEEDBACK_RECHECK_THRESHOLD = "1";
+    const { guide } = await repo.getGuide("notion");
+    await repo.publishGuide({ ...guide, meta: { ...guide.meta, origin: "generated" } }, { origin: "generated" });
+    const send = (version) => call("/api/guides/notion/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "wrong", version }) });
+    expect((await (await send(1)).json()).queued).toBe(false);
+    expect((await send(99)).status).toBe(404);
+    expect((await (await send(2)).json()).queued).toBe(true);
+  });
+
+  it("TC-ADR-01 untidy addresses, other names and missing versions lead to the right place", async () => {
+    for (const [from, to] of [["/g/Slack", "/g/slack"], ["/g/slack/?version=1", "/g/slack?version=1"], ["/about/", "/about"], ["/g/gmail", "/g/google-gmail"], ["/g/gmail.md", "/g/google-gmail.md"]]) {
+      const res = await call(from);
+      expect([301, 302]).toContain(res.status);
+      expect(res.headers.get("location")).toBe(to);
+    }
+    const page = await (await call("/g/slack")).text();
+    expect(page).toContain("<title>Slack OAuth app setup — OAuth Atlas</title>");
+    expect((await (await call("/api/guides/slack?version=99")).json()).error.code).toBe("version_not_found");
+    expect((await call("/g/slack.md?version=99")).status).toBe(404);
+  });
+
   it("TC-FB-03 publishing a new version resolves the guide's open items and clears the notice", async () => {
+    env.FEEDBACK_RECHECK_THRESHOLD = "1";
     await fb("notion", "wrong");
     const { guide } = await repo.getGuide("notion");
     await repo.publishGuide({ ...guide, meta: { ...guide.meta, origin: "generated" } }, { origin: "generated" });

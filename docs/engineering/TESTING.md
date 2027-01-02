@@ -130,7 +130,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-KEY-01..10 | Reliability / cost | Key check: free call only; working, failed, unreachable and stale results; one check for many visitors; storage failure; never blocks a page; a run failing on the key switches generation off | v200 |
 | TC-NF-01 | Routing | Unknown pages answer 404 with the site's page to browsers and JSON to other clients | v200 |
 | TC-DS-01..03 | UI | No gradients, all-caps labels, coloured left borders or remote files; all three evidence labels explained; new cache names | v200 |
-| TC-CFG-05 | Config / security | `RELEASE_NOTES_URL` is configurable, https-only (falls back to the default), exposed as `links.releaseNotes` | brand |
+| TC-CFG-05 | UI | The footer's version is plain text: no link, tooltip or release-notes setting | brand |
 | TC-REL-01 | Release | `/api/health` and `/api/config` report the build version and commit | release |
 | TC-ERR-03 | Errors / privacy | Client error reports are accepted, PII-redacted and logged | release |
 | TC-ERR-04 | Errors / security | Client error endpoint refuses bad kinds, non-JSON, oversized and cross-site posts; 405 on GET | release |
@@ -172,7 +172,10 @@ Every automated test name starts with its ID, so a failing test points straight 
 | TC-FR-03 | Freshness | Only due guides are checked, a few per run, oldest first | v140 |
 | TC-FR-04 | Freshness / SSRF | Probes per guide are capped; unsafe stored targets are never fetched | v140 |
 | TC-FR-05 | Freshness / cron | The cron runs the purge then the job; `FRESHNESS_ENABLED=false` skips it | v140 |
-| TC-FB-01 | Feedback queue (N2) | "wrong"/"outdated" queue the guide (threshold 1); "helpful" doesn't | v140 |
+| TC-FB-01 | Feedback queue (N2) | "wrong"/"outdated" queue the guide at the threshold; "helpful" doesn't | v140 |
+| TC-FB-04 | Security | By default one visitor can't flag a guide, and one IPv6 network counts once | v140 |
+| TC-FB-05 | Feedback | Feedback stays with the version that was read and never flags the current one from an old one | v140 |
+| TC-ADR-01 | Addresses | Capitals, a final slash and other names redirect; a missing version is a 404 of its own; the page carries the guide's title | v140 |
 | TC-FB-02 | Feedback queue | A higher threshold needs that many distinct visitors | v140 |
 | TC-FB-03 | Feedback queue | Publishing a new version resolves open items and clears the notice | v140 |
 | TC-BUD-01 | Cost (N3) | The run stops before the next model call once the budget is used; refunded | v140 |
@@ -195,7 +198,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-PG-01 | Each page renders with no console errors, CSP violations or horizontal overflow (Chromium, Firefox, WebKit, iPad Mini, Pixel 7, iPhone 14) |
 | E2E-PG-02/03 | Unknown guide shows a helpful view; footer shows the build version |
 | E2E-A11Y-01 | No serious/critical axe (WCAG 2.1 AA) violations on any page |
-| E2E-FT-01..04 | Rows show key facts and open guides; search, difficulty, sort and address; no match; `/` shortcut and Enter on a single match |
+| E2E-FT-01..04 | Rows show key facts and open guides; search, difficulty, sort and address; no match; Enter on a single match |
 | E2E-FT-05..08 | Step progress persists; section navigation opens its section and evidence opens in place; feedback once; Markdown export |
 | E2E-FT-09..11 | Generation (mocked): live progress → published guide; provider failure with refund note and retry; unavailable page without a form |
 | E2E-RS-01..06 | 503 retry, persistent 500 with reference + Try again + client error report, network failure, hung request timeout, 429, Cloudflare HTML 502 |
@@ -205,7 +208,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-FT-12 | Every row shows its provider logo (loaded); every column starts at the same place (desktop and tablet) |
 | E2E-FT-13 | The whole row opens the guide and nothing in it is cut off |
 | E2E-FT-14 | A logo that fails to load falls back to the monogram |
-| E2E-FT-15 | The footer is compact, its links share one row at every size and open their pages, and the version opens the release notes in a new tab safely |
+| E2E-FT-15 | The footer is compact, its links share one row at every size and open their pages, and the version is plain text |
 | E2E-TH-01 | Dark is the default whatever the OS prefers, with no console errors |
 | E2E-TH-02 | Choosing Light applies at once, persists across reload, and is applied before the app script runs (no flash) |
 | E2E-TH-03 | System follows the OS, including a live change; `theme-color` follows |
@@ -214,7 +217,7 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-GN-01 | A pasted `/new?q=` link fills the form but never starts a run (also after reload); neither does searching; the Generate button in the app does (OA-29) |
 | E2E-RC-01 | A guide with an open re-check shows the notice with both reasons; only its library row is tagged |
 | E2E-LY-01 | Main content has ≥ 24 px under the header and ≥ 48 px above the footer (OA-30) |
-| E2E-FT-16 | Footer version is semver only; the build is in the tooltip |
+| E2E-FT-16 | Footer version is the number only |
 | E2E-SEC-01..05 | Headers + trace ids everywhere (pages, API, Markdown, logos, icon); cross-site/content-type/size/method refusals; injection attempts inert; agent markup inert, unsafe links never created and the only images are bundled logos (all engines); external links safe |
 
 | E2E-RD-01 | 25 states × 2 themes: no sideways scrolling at 320, 375, 430, 768, 1024, 1280, 1440 and 1920 px, phone landscape and 200% zoom, and at 320 px with a wide font; menu always reachable; no axe violations of any severity at 375 and 1280 px (WCAG 2.2 AA) |
@@ -225,6 +228,13 @@ Every automated test name starts with its ID, so a failing test points straight 
 | E2E-RD-12..15 | Keyboard; progress saved by earlier versions; complete printed guide; reduced motion and forced colours |
 | E2E-RD-16..17 | Old addresses, section and claim links, versions, Markdown, 404; Back and Forward |
 | E2E-RD-18 | For each of the nine guides: every fact, claim, label, note, source, step owner and link in the guide file is on the page |
+| E2E-PS-01/02 | Search by other names, addresses, spacing and sentences; suggestions for mistakes, none for a real miss |
+| E2E-PS-03/04 | Untidy addresses open the guide; a missing version opens the current one and says so |
+| E2E-PS-05..08 | Progress survives a new version and a second tab, tolerates damaged data, admits when it isn't saved, and can be cleared |
+| E2E-PS-14..16 | The library doesn't wait for settings; *Generate* waits for the human check; blocked storage is admitted from the start |
+| E2E-PS-09/10/17 | A Wi-Fi sign-in page is explained and recoverable; Markdown never replaces saved pages; a saved guide opens instead of the sign-in page; the first guide works offline |
+| E2E-PS-11 | A run that was left can be found; a refused run has a way forward and keeps focus |
+| E2E-PS-12/13 | Focus is never lost; fields have an edge in every contrast mode; dots agree with the word |
 
 ### Post-deploy live suite (Playwright, `tests/live/`, 6 profiles + slow network)
 
@@ -259,6 +269,31 @@ Runs against the deployed Worker (`LIVE_BASE_URL`; CI uses the workers.dev addre
 | TC-M-09 | Cross-browser | Automated since v1.2.0 (E2E, five projects). By hand: Safari on a real iPhone and Samsung Internet |
 
 ## Part 3: Test results by release
+
+### v2.2.0 (2027-01-02)
+
+**Scope:** footer, a security review, and testing by personas. **Environment:** as v2.0.0. Generation was always mocked; no paid call was made.
+
+| Layer | Result |
+|---|---|
+| Unit + regression | **117 / 117 passed**, through the same adapter (114 in v2.1.1). New: TC-FB-04, TC-FB-05, TC-ADR-01 |
+| End-to-end (Playwright, 6 projects) | **553 passed, 383 skipped, 0 failed**. New: E2E-PS-01..17. Skips are single-engine checks |
+| Live suite against the local build | **89 passed, 20 skipped, 0 failed** |
+| Regression proof | With the old service worker put back, E2E-PS-10 fails; with the fix it passes |
+| Dependencies | 456 packages checked against the npm advisory list: no high or critical left (four high fixed, `ws`); moderate and low ones are in development tools only |
+| Not run | Lighthouse and Vitest itself (CI runs them); real phones; a real sign-in network; a real human check; a live run (TC-M-05) |
+
+**Personas.** Agents, each acting as one person on a local copy. They use browsers, not real devices.
+
+| Persona | What they tried | What came of it |
+|---|---|---|
+| Point-and-click beginner | Find Gmail, tick steps, give feedback, large text | OA-68, OA-70, OA-71, OA-76 |
+| Product manager on a deadline | Compare times and reviews, search, share, the Markdown copy | OA-68, OA-73, OA-74, OA-77, OA-79 (open) |
+| Keyboard and low-vision user | Every control without a mouse, high contrast | OA-75 |
+| Senior engineer, power user | Tabs, versions, damaged data, offline, a fake Wi-Fi sign-in page, runs; then a second round on the fixed build | OA-69, OA-71, OA-72, OA-74, OA-76; the second round found ten more, all fixed |
+| Attacker | Script and SQL injection, server-side requests, cross-site posts, limits, feedback | OA-70, OA-78. The injection, request and cross-site defences held |
+
+**Tests changed because the behaviour changed.** TC-FB-01/03 set their own threshold. TC-DS-03 expects the new page cache. TC-CFG-05 and E2E-FT-15/16 expect a plain version. E2E-FT-04 no longer uses the `/` shortcut. TC-UI-06 also accepts `AbortSignal.timeout`.
 
 ### v2.1.1 (2026-12-27)
 

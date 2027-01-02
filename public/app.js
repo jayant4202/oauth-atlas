@@ -13,7 +13,7 @@ const $view = document.getElementById("view");
 /** Replaces the main view; nested arrays from conditional sections are flattened and empties skipped. */
 const showNow = (...kids) => $view.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
 // `page` is aborted when the view changes, which removes that view's own listeners and observers.
-const state = { config: null, library: null, guides: new Map(), fresh: new Set(), page: new AbortController(), at: "", scroll: new Map() };
+const state = { config: null, library: null, guides: new Map(), fresh: new Set(), page: new AbortController(), at: "", scroll: new Map(), left: new Map(), waiting: false };
 
 // ---------- tiny DOM helpers ----------
 function h(tag, attrs = {}, ...kids) {
@@ -49,8 +49,13 @@ function toast(msg, kind = "") {
 }
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode or full */ } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } /* private mode or full */ },
+  /** Whether this browser keeps anything at all. */
+  works() { try { localStorage.setItem("oa-test", "1"); localStorage.removeItem("oa-test"); return true; } catch { return false; } },
 };
+
+/** Says something to screen readers without moving the visitor. */
+const say = (text) => { document.getElementById("say").textContent = text; };
 
 const SVGNS = "http://www.w3.org/2000/svg";
 function svg(tag, attrs = {}, ...kids) {
@@ -85,16 +90,17 @@ const icon = (name, cls = "") => svg("svg", { class: `icon ${cls}`.trim(), viewB
 
 // ---------- words (one name per idea, used on every page) ----------
 const LEVEL = { easy: "Easy", moderate: "Moderate", hard: "Hard", very_hard: "Very hard" };
+const LEVELS = Object.keys(LEVEL);
 const GATE = {
   self_serve: ["No provider review", "The provider doesn’t review your OAuth app."],
-  optional_review: ["Review only to be listed", "It works without a review. You need one only for the provider’s directory."],
+  optional_review: ["Review not always needed", "You can start without one."],
   required_review: ["Provider review", "The provider must approve your OAuth app before outside users can connect."],
   security_assessment: ["Review and security assessment", "The provider reviews you, then an independent assessor tests your security."],
   partner_approval: ["Partner approval", "The provider decides who gets access to the API."],
 };
 const GATES = Object.keys(GATE);
 const gateName = (t) => GATE[t]?.[0] || String(t).replace(/_/g, " ");
-const OWNER = { you: "You", agent: "An agent can do this", provider: "The provider" };
+const OWNER = { you: "You", agent: "An AI agent can do this", provider: "The provider" };
 const EV = {
   tested: ["Tested", "An automated check got this result from the provider’s own site."],
   sourced: ["Sourced", "A page we retrieved says this."],
@@ -127,7 +133,8 @@ const prose = (t) => String(t ?? "").split(/(https?:\/\/[^\s,;)]+)/).map((x, i) 
 
 // ---------- shared pieces ----------
 const notice = (ic, ...kids) => h("div", { class: "notice", role: "note" }, icon(ic), h("div", {}, ...kids));
-const pips = (score) => h("span", { class: "pips", role: "img", "aria-label": `${score} of 5` }, [1, 2, 3, 4, 5].map((i) => h("i", { class: i <= score ? "on" : "" })));
+/** One dot per level, so the dots always agree with the word beside them. */
+const pips = (level) => { const n = LEVELS.indexOf(level) + 1; return h("span", { class: "pips", role: "img", "aria-label": `${n} of ${LEVELS.length}` }, LEVELS.map((_, i) => h("i", { class: i < n ? "on" : "" }))); };
 const evLabel = (status) => h("span", { class: "ev" }, icon(status), EV[status]?.[0] || status);
 const legend = () => h("dl", { class: "legend" }, Object.keys(EV).map((k) => h("div", {}, h("dt", {}, evLabel(k)), h("dd", {}, EV[k][1]))));
 const monogram = (name, cls = "") => h("span", { class: `mono ${cls}`.trim(), "aria-hidden": "true" }, String(name).replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?");
@@ -243,9 +250,11 @@ function toggleNav(open) {
   $nav.classList.toggle("open", open);
   $burger.setAttribute("aria-expanded", String(open));
   $burger.replaceChildren(icon(open ? "close" : "menu"));
+  if (open) $nav.querySelector("a").focus();
 }
 $burger.addEventListener("click", () => toggleNav(!$nav.classList.contains("open")));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $nav.classList.contains("open")) { toggleNav(false); $burger.focus(); } });
+$nav.addEventListener("focusout", (e) => { if (e.relatedTarget && !e.relatedTarget.closest(".topbar")) toggleNav(false); });
 document.addEventListener("pointerdown", (e) => { if ($nav.classList.contains("open") && !e.target.closest(".topbar")) toggleNav(false); });
 toggleNav(false);
 
@@ -258,12 +267,15 @@ function classifyStatus(status, data) {
   const server = data?.error;
   if (server?.code === "offline") return { code: "offline", message: server.message };
   if (status === 429) return { code: "rate_limited", message: server?.message || "Too many requests right now. Wait a moment and try again." };
-  if (status === 404) return { code: "not_found", message: server?.message || "We couldn’t find that." };
+  if (status === 404) return { code: server?.code || "not_found", message: server?.message || "We couldn’t find that." };
   if (status === 408 || status === 504 || status === 524) return { code: "timeout", message: "The server took too long to respond. Please try again." };
   if ([502, 503, 520, 521, 522, 523, 530].includes(status)) return { code: server?.code || "unavailable", message: server?.message || "The service is temporarily unavailable. Please try again in a moment." };
   if (status >= 500) return { code: server?.code || "server", message: server?.message || "Something went wrong on our side. Please try again." };
   return { code: server?.code || `http_${status}`, message: server?.message || `The request failed (${status}).` };
 }
+
+/** An answer that isn't this site's data: a Wi-Fi sign-in page, a cut-off reply. Worth another try. */
+const unexpected = () => Object.assign(new Error("We got an answer we didn’t expect. If you’re on public Wi-Fi, sign in to it first, then try again."), { code: "unexpected", retryable: true });
 
 /**
  * JSON fetch with a timeout. GETs are retried twice with backoff (or the server's Retry-After, up to
@@ -283,9 +295,10 @@ async function api(path, opts = {}) {
       const res = await fetch(path, { method, body: opts.body, signal: ctrl.signal, cache: opts.fresh ? "no-cache" : "default", headers: { accept: "application/json", ...(opts.body ? { "content-type": "application/json" } : {}) } });
       const trace = res.headers.get("x-trace-id") || undefined;
       const isJson = (res.headers.get("content-type") || "").includes("json");
-      const data = isJson ? await res.json().catch(() => ({})) : {};
+      const data = isJson ? await res.json().catch(() => null) : null;
       if (res.ok) {
-        if (data && typeof data === "object") Object.defineProperty(data, "__offline", { value: res.headers.get("x-oa-offline") === "1" });
+        if (!data || typeof data !== "object") throw unexpected();
+        Object.defineProperty(data, "__offline", { value: res.headers.get("x-oa-offline") === "1" });
         return data;
       }
       const { code, message } = classifyStatus(res.status, data);
@@ -293,6 +306,7 @@ async function api(path, opts = {}) {
       lastErr = Object.assign(new Error(message), { status: res.status, code, trace, retryable: RETRYABLE.has(res.status) && code !== "offline", retryAfterMs: ra > 0 && ra <= 8 ? ra * 1000 : undefined });
       if (!lastErr.retryable || (res.status === 429 && !(ra > 0 && ra <= 8))) break;
     } catch (e) {
+      if (e?.code === "unexpected") { lastErr = e; continue; }
       const offline = navigator.onLine === false;
       const timedOut = e?.name === "AbortError";
       lastErr = Object.assign(new Error(offline ? "You’re offline. Reconnect and try again." : timedOut ? "The server took too long to respond. Your connection may be slow." : "Couldn’t reach the server. Check your connection."),
@@ -321,6 +335,7 @@ async function config() {
 async function library(force = false) {
   if (!state.library || force) {
     const data = await api("/api/guides");
+    if (!Array.isArray(data.guides)) throw unexpected();
     state.library = { guides: data.guides, offline: data.__offline };
   }
   return state.library;
@@ -332,7 +347,8 @@ function fetchGuide(slug, version) {
   if (hit && Date.now() - hit.at < 60000) return hit.promise;
   // After this visitor changed the guide (feedback queued a re-check), skip the 60 s HTTP cache once.
   const fresh = state.fresh.delete(slug);
-  const promise = api(`/api/guides/${encodeURIComponent(slug)}${version ? `?version=${encodeURIComponent(version)}` : ""}`, { fresh });
+  const promise = api(`/api/guides/${encodeURIComponent(slug)}${version ? `?version=${encodeURIComponent(version)}` : ""}`, { fresh })
+    .then((data) => { if (!data.guide?.app || !Array.isArray(data.guide.phases)) throw unexpected(); return data; });
   state.guides.set(key, { at: Date.now(), promise });
   promise.catch(() => state.guides.delete(key));
   return promise;
@@ -346,16 +362,28 @@ function updateNet() {
   $net.hidden = !offline;
   $net.replaceChildren(...(offline ? [icon("offline"), h("span", {}, "You’re offline. Guides you’ve opened before still work.")] : []));
 }
-window.addEventListener("online", () => { updateNet(); toast("Back online", "ok"); });
+window.addEventListener("online", () => {
+  updateNet();
+  toast("Back online", "ok");
+  if (state.library?.offline) state.library = null;
+  if (state.waiting) render(); // this page was only missing a connection
+});
 window.addEventListener("offline", updateNet);
 updateNet();
 if ("serviceWorker" in navigator && window.isSecureContext) {
+  // The first visit loads before the service worker is running, so ask for the page's data once more:
+  // "guides you've opened before still work" is then true for the first guide too.
+  if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const slug = /^\/g\/([a-z0-9-]+)$/.exec(location.pathname)?.[1];
+    for (const url of ["/api/config", "/api/guides", slug && `/api/guides/${slug}`].filter(Boolean)) fetch(url, { signal: AbortSignal.timeout(15000) }).catch(() => {});
+  }, { once: true });
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => { /* optional enhancement */ }));
 }
 
 /** Full-page error with a retry button and the request's trace reference (for support). */
 function errorView(e, retry) {
-  const heading = { offline: "You’re offline", network: "Connection problem", timeout: "This is taking too long", rate_limited: "Slow down a little", not_found: "Page not found" }[e.code]
+  state.waiting = e.code !== "not_found";
+  const heading = { offline: "You’re offline", network: "Connection problem", timeout: "This is taking too long", rate_limited: "Slow down a little", unexpected: "Connection problem", not_found: "Page not found" }[e.code]
     || (e.status >= 500 || e.code === "unavailable" ? "Service hiccup" : "Something went wrong");
   const again = retry && e.code !== "not_found";
   return h("div", { class: "narrow stack" },
@@ -392,6 +420,7 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("a[href^='/']");
   if (!a || a.target === "_blank" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.hasAttribute("download")) return;
   const href = a.getAttribute("href");
+  state.left.set(state.at, href);
   if (/\.md$/.test(href)) return;
   e.preventDefault();
   toggleNav(false);
@@ -401,13 +430,9 @@ document.addEventListener("click", (e) => {
 // Back and Forward. A link inside the page only changes the #part, which the page itself handles.
 window.addEventListener("popstate", () => {
   if (here() === state.at) return;
+  toggleNav(false);
   state.scroll.set(state.at, window.scrollY);
   render({ restore: true });
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key !== "/" || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
-  const s = document.querySelector("input[type=search]");
-  if (s) { e.preventDefault(); s.focus(); }
 });
 
 async function render(opts = {}) {
@@ -418,6 +443,7 @@ async function render(opts = {}) {
   const quiet = opts.quiet === true; // background refresh: no loading placeholder, keep scroll and focus
   const path = location.pathname;
   state.quiet = quiet;
+  state.waiting = false;
   state.at = here();
   state.page.abort();
   state.page = new AbortController();
@@ -442,20 +468,24 @@ async function render(opts = {}) {
     else { document.title = "Page not found — OAuth Atlas"; show(errorView({ code: "not_found", message: "There’s no page at this address." })); }
   } catch (e) {
     if (!current()) return;
-    if (e.code !== "network" && e.code !== "offline" && e.code !== "timeout" && !e.status) report("render", { message: e.message });
+    if (e.code !== "network" && e.code !== "offline" && e.code !== "timeout" && e.code !== "unexpected" && !e.status) report("render", { message: e.message });
     show(errorView(e, () => render()));
   }
   if (quiet || !current()) return;
   // Move focus to the new page for screen readers, unless the visitor is using the theme menu while the
   // page loaded (taking focus from it would close what they were working in).
-  if (!document.activeElement?.closest?.(".pick")) $view.focus({ preventScroll: true });
+  // On the first page the browser's own starting point is right (Tab goes to "Skip to content"). Back
+  // returns to the link that was followed.
+  const followed = opts.restore && state.left.has(state.at) ? [...$view.querySelectorAll("a")].find((a) => a.getAttribute("href") === state.left.get(state.at)) : null;
+  if (followed) followed.focus({ preventScroll: true });
+  else if (my > 1 && !document.activeElement?.closest?.(".pick")) $view.focus({ preventScroll: true });
   if (!location.hash) window.scrollTo(0, (opts.restore && state.scroll.get(state.at)) || 0);
 }
 
 // ---------- library ----------
 const byName = (a, b) => a.name.localeCompare(b.name);
 const byWait = (a, b) => (a.wait_days_max - b.wait_days_max) || (a.wait_days_min - b.wait_days_min);
-const byLevel = (a, b) => (a.difficulty_score - b.difficulty_score) || byWait(a, b);
+const byLevel = (a, b) => (LEVELS.indexOf(a.difficulty) - LEVELS.indexOf(b.difficulty)) || byWait(a, b);
 const SORTS = {
   easiest: ["Easiest first", (a, b) => byLevel(a, b) || byName(a, b)],
   hardest: ["Hardest first", (a, b) => byLevel(b, a) || byName(a, b)],
@@ -468,7 +498,7 @@ const DEFAULT_SORT = "easiest";
 
 const libraryIntro = () => h("div", { class: "intro" },
   h("h1", {}, "How hard is your OAuth approval?"),
-  h("p", { class: "lede" }, "Your work, the gate and the wait for each provider, with evidence for every claim."));
+  h("p", { class: "lede" }, "See what each provider asks for before your users can connect their accounts: your work, the approval and the wait. Every claim is labelled with its evidence."));
 
 const fact = (cls, name, value, ...more) => h("div", { class: `fact ${cls}` }, h("span", { class: "k" }, name), h("span", { class: "v" }, value), more);
 /** One provider as one line: who, how hard, your work, the gate, their wait. The whole row is the link. */
@@ -478,7 +508,7 @@ function row(g, heading = "h2") {
   return h("li", { class: "row", onpointerenter: prefetch },
     h("div", { class: "who" }, brandMark(g.name, g.logo),
       h("div", {}, h(heading, {}, h("a", { href: `/g/${g.slug}`, onfocus: prefetch }, g.name)), tag ? h("p", { class: "tag" }, tag) : null)),
-    fact("level", "Difficulty", LEVEL[g.difficulty] || g.difficulty, pips(g.difficulty_score)),
+    fact("level", "Difficulty", LEVEL[g.difficulty] || g.difficulty, pips(g.difficulty)),
     fact("yours", "Your time", yourTime(g.hands_on_hours_min, g.hands_on_hours_max), bar(g.hands_on_hours_min, g.hands_on_hours_max, HOURS, "you")),
     fact("block", "What blocks you", gateName(g.gate_type), gate(g.gate_type)),
     fact("theirs", "Provider’s wait", theirWait(g.wait_days_min, g.wait_days_max), bar(g.wait_days_min, g.wait_days_max, DAYS, "them")));
@@ -501,16 +531,58 @@ function comparison(list, sort, heading) {
 }
 const gatesExplained = () => h("details", { class: "tip" }, h("summary", {}, "What the five gates mean", icon("down")), h("div", { class: "gates" }, GATES.map((t) => gateCard(t, "h3"))));
 
+/** Lower-case words without accents or punctuation: "G-Mail!" → "g mail". */
+const plain = (s) => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const squash = (s) => s.replace(/ /g, "");
+// Words that don't say which provider is meant.
+const FILLER = new Set("a access account accounts an and any api apis app apps approval approve approved client connect connection data do does for from get getting guide have how i in integration is it login me my need of on or our please read review scopes send setup sign signin sso the their to us use user users using verification verified want we with you your oauth oauth2".split(" "));
+/** Small typing mistakes: how many letters differ, counting no further than it needs to. */
+function typos(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+/**
+ * Guides for what someone typed: `exact` matches a name, another name for it, a category or a web address,
+ * word by word; `near` is filled only when nothing matches ("gogle", "Google Calendar") and is a suggestion.
+ */
+function search(guides, typed) {
+  const raw = typed.trim().toLowerCase(), t = plain(raw);
+  if (!raw) return { exact: guides, near: [] };
+  if (!t || (raw.length > 1 && squash(t).length < 2)) return { exact: [], near: [] }; // "c++" isn't a search for "c"
+  const host = /^\S+\.\S+$/.test(raw) ? hostOf(/^https?:/.test(raw) ? raw : `https://${raw}`) : "";
+  const words = t.split(" ").filter((w) => !FILLER.has(w));
+  const all = guides.map((g) => {
+    const names = [g.name, g.slug, ...(g.aliases?.names || [])].map(plain), site = hostOf(g.website || ""), sites = [site, ...(g.aliases?.sites || [])].filter(Boolean);
+    return { g, names, site, sites, fields: [...names, plain(g.category), ...sites.map(plain)] };
+  });
+  let exact = all.filter((x) => (host ? x.sites.includes(host) || (x.site && host.endsWith(`.${x.site}`)) : false)
+    || x.fields.some((f) => f.includes(t) || (squash(t).length > 3 && squash(f).includes(squash(t)))));
+  if (!exact.length && !host && words.length) exact = all.filter((x) => { const has = x.fields.join(" ").split(" "); return words.every((w) => has.some((f) => f.startsWith(w))); });
+  const near = exact.length ? [] : all.filter((x) => {
+    if (host && x.sites.some((s) => host.endsWith(`.${s}`))) return true;
+    const known = x.names.flatMap((n) => [squash(n), ...n.split(" ")]).filter((w) => w.length > 3 && !FILLER.has(w));
+    return [...words, squash(words.join(" "))].some((w) => (w.length > 3 || (w.length === 3 && words.length === 1)) && known.some((k) => typos(w, k) <= (Math.min(w.length, k.length) > 6 ? 2 : 1)));
+  });
+  return { exact: exact.map((x) => x.g), near: near.map((x) => x.g).slice(0, 3) };
+}
+
 const perDay = (cfg) => (cfg.generation.perVisitorPerDay ? `, and you can generate ${count(cfg.generation.perVisitorPerDay, "guide")} a day` : "");
 const TAKES = "about 2 to 4 minutes";
 /** Capitalises a name typed in lower case; leaves "HubSpot" or "airtable.com" as they are. */
 const asName = (s) => (/^[a-z][a-z ]*$/.test(s) ? s.replace(/^./, (c) => c.toUpperCase()) : s);
 /** No guide for this provider. When generation is off, its button is shown switched off. */
-function notCovered(name, cfg, tag = "h2") {
-  const on = cfg.generation.enabled;
+function notCovered(name, cfg, near = [], tag = "h2") {
+  const on = cfg?.generation.enabled;
   return h("div", { class: "narrow stack uncovered" }, h(tag, {}, `No guide for ${asName(name)} yet`),
+    near.length ? h("p", { class: "near" }, "Did you mean ", near.map((g, i) => [i ? " or " : "", h("a", { href: `/g/${g.slug}` }, g.name)]), "?") : null,
     on ? h("p", {}, `AI agents can research it now. It takes ${TAKES}${perDay(cfg)}.`)
-      : h("p", {}, "Live generation is switched off right now, so agents can’t research it yet. You can use the guides below today."),
+      : h("p", {}, cfg ? "Live generation is switched off right now, so agents can’t research it yet. You can use the guides below today." : "Checking whether AI agents can research it now."),
     h("div", { class: "actions" }, on ? h("a", { class: "btn primary", href: `/new?q=${encodeURIComponent(name)}`, "data-autostart": true }, `Generate a guide for ${asName(name)}`)
       : h("button", { class: "btn", type: "button", disabled: true }, `Generate a guide for ${asName(name)}`)));
 }
@@ -518,36 +590,31 @@ const savedLibrary = (lib) => (lib.offline ? notice("offline", "You’re seeing 
 
 async function viewHome(show) {
   document.title = "OAuth Atlas — how hard is your OAuth approval?";
-  const [lib, cfg] = await Promise.all([library(), config()]);
+  // The guides don't wait for the settings: only the offer to generate one needs them.
+  let cfg = state.config;
+  const settings = config(), lib = await library();
   const guides = lib.guides;
   const params = new URLSearchParams(location.search);
   let level = LEVEL[params.get("level")] ? params.get("level") : "";
   let sort = SORTS[params.get("sort")] ? params.get("sort") : DEFAULT_SORT;
   let q = params.get("q") || "";
 
-  const input = h("input", { type: "search", id: "q", placeholder: "Search providers", "aria-label": "Search providers", "aria-keyshortcuts": "/", value: q, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
+  const input = h("input", { type: "search", id: "q", placeholder: "Search providers", "aria-label": "Search providers", value: q, maxlength: cfg?.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
   const status = h("p", { class: "sr", role: "status" });
   const results = h("div", { id: "library" });
-  /** Matches a name, category or website; a pasted address is compared by its host. */
-  const matches = (g, t) => {
-    if (!t) return true;
-    const host = /[./]/.test(t) ? hostOf(/^https?:/.test(t) ? t : `https://${t}`) : "";
-    const site = hostOf(g.website || "");
-    return [g.name, g.slug.replace(/-/g, " "), g.slug, g.category, site].some((x) => String(x || "").toLowerCase().includes(t)) || Boolean(host && site && (host === site || host.endsWith(`.${site}`)));
-  };
-  const found = () => { const t = q.trim().toLowerCase(); return guides.filter((g) => (!level || g.difficulty === level) && matches(g, t)).sort(SORTS[sort][1]); };
+  const found = () => { const { exact, near } = search(guides, q); return { any: exact.length > 0, near, list: exact.filter((g) => !level || g.difficulty === level).sort(SORTS[sort][1]) }; };
   const draw = () => {
     const p = new URLSearchParams();
     if (q.trim()) p.set("q", q.trim());
     if (level) p.set("level", level);
     if (sort !== DEFAULT_SORT) p.set("sort", sort);
     readdress(`/${p.size ? `?${p}` : ""}`);
-    const list = found(), name = q.trim();
+    const { list, near, any } = found(), name = q.trim();
     // A search that misses only because of the difficulty filter isn't a provider we don't cover.
-    const missing = !list.length && name && !guides.some((g) => matches(g, name.toLowerCase()));
-    status.textContent = list.length ? count(list.length, "guide") : missing ? `No guide for ${name} yet` : "No guides match";
+    const missing = Boolean(name) && !any;
+    status.textContent = list.length ? count(list.length, "guide") : missing ? `No guide for ${name} yet.${near.length ? ` Did you mean ${near.map((g) => g.name).join(" or ")}?` : ""}` : "No guides match";
     results.replaceChildren(...[
-      missing ? notCovered(name, cfg) : null,
+      missing ? notCovered(name, cfg, near) : null,
       !list.length && !missing ? h("div", { class: "narrow stack uncovered" }, h("h2", {}, "No guides match"), h("div", { class: "actions" }, h("button", { class: "btn", type: "button", onclick: () => { level = ""; levels.value = ""; draw(); levels.focus(); } }, "Show every difficulty"))) : null,
       list.length || missing ? comparison(list.length ? list : [...guides].sort(SORTS[sort][1]), sort, "h2") : null,
     ].flat(Infinity).filter(Boolean));
@@ -557,10 +624,11 @@ async function viewHome(show) {
   const sorts = pick("Sort guides", Object.entries(SORTS).map(([k, [t]]) => [k, t]), sort, (v) => { sort = v; draw(); });
   input.addEventListener("input", () => { q = input.value; draw(); });
   // Enter opens the guide when the search leaves exactly one. It never starts a new one.
-  const form = h("form", { class: "search", role: "search", onsubmit: (e) => { e.preventDefault(); const list = found(); if (q.trim() && list.length === 1) navigate(`/g/${list[0].slug}`); else input.blur(); } }, icon("search"), input);
+  const form = h("form", { class: "search", role: "search", onsubmit: (e) => { e.preventDefault(); const { list } = found(); if (q.trim() && list.length === 1) navigate(`/g/${list[0].slug}`); else if (matchMedia("(pointer: coarse)").matches) input.blur(); /* puts the phone keyboard away */ } }, icon("search"), input);
 
   show(savedLibrary(lib), libraryIntro(), h("div", { class: "tools" }, form, levels, sorts), status, results, gatesExplained());
   draw();
+  if (!cfg) settings.then((c) => { cfg = c; if (results.isConnected && results.querySelector(".uncovered")) draw(); });
 }
 
 // ---------- guide ----------
@@ -572,31 +640,32 @@ function claimBlock(g, c, id) {
     from.length ? h("div", { class: "links" }, from.map((s) => ext(s.url, s.kind === "probe" ? "What the live check opened" : s.title))) : h("p", { class: "small muted" }, "No source found yet"));
 }
 /** "Evidence: 1 sourced, 1 uncertain": says the labels, and opens the claims in place. Returns [button, panel]. */
-function evidence(g, ids) {
+function evidence(g, ids, about) {
   const claims = (ids || []).map((i) => g.claims.find((c) => c.id === i)).filter(Boolean);
   if (!claims.length) return [];
   const kinds = Object.keys(EV).filter((s) => claims.some((c) => c.status === s));
   const words = kinds.map((s) => (claims.length > 1 ? `${claims.filter((c) => c.status === s).length} ${s}` : s)).join(", ");
   const panel = h("div", { class: "panel", hidden: true });
-  const btn = h("button", { type: "button", class: "ev-btn", "aria-expanded": "false", onclick: () => btn.setOpen(panel.hidden) }, icon(kinds.at(-1)), h("span", {}, `Evidence: ${words}`), icon("down", "chev"));
+  const btn = h("button", { type: "button", class: "ev-btn", "aria-expanded": "false", onclick: () => btn.setOpen(panel.hidden) }, icon(kinds.at(-1)), h("span", {}, `Evidence: ${words}`), h("span", { class: "sr" }, ` for ${about}`), icon("down", "chev"));
   btn.setOpen = (open) => { if (open && !panel.firstChild) panel.append(...claims.map((c) => claimBlock(g, c))); panel.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
   return [btn, panel];
 }
 
 /** Everything after the steps: [id, name, how many, build]. Closed until asked for; nothing is left out. */
 function laterSections(g) {
-  const item = (title, ...kids) => h("li", { class: "item" }, h("h4", {}, title), ...kids);
+  const entry = (tag) => (title, ...kids) => h("li", { class: "item" }, h(tag, {}, title), ...kids);
+  const item = entry("h4"), top = entry("h3"); // directly under a section, or inside one of its parts
   const list = (items) => h("ul", { class: "items" }, items);
   const part = (title, id, ...kids) => h("section", { class: "part", id }, h("h3", {}, title), ...kids);
   const review = [...(g.open_questions || []), ...(g.review?.open_issues || []).map((i) => `${asName(String(i.severity))}: ${i.problem}`)];
   const pages = g.sources.filter((s) => s.kind !== "probe");
   const CHECK = { discovery: "Published OAuth settings", authorize_endpoint: "Sign-in address", link: "Link" };
   return [
-    ["requirements", "Requirements", g.requirements?.length, () => list(g.requirements.map((r) => item(r.item, h("p", { class: "small muted" }, FOR[r.required_for] || r.required_for), h("p", {}, prose(r.detail)), evidence(g, r.claim_ids))))],
-    ["scopes", "Scopes", g.scopes?.tiers?.length, () => [h("p", {}, prose(g.scopes.notes)), list(g.scopes.tiers.map((t) => item(t.tier, h("p", { class: "scopes" }, t.examples.map((x) => [h("code", {}, x), " "])), h("p", {}, prose(t.review_impact)))))]],
+    ["requirements", "Requirements", g.requirements?.length, () => list(g.requirements.map((r) => top(r.item, h("p", { class: "small muted" }, FOR[r.required_for] || r.required_for), h("p", {}, prose(r.detail)), evidence(g, r.claim_ids, r.item))))],
+    ["scopes", "Scopes", g.scopes?.tiers?.length, () => [h("p", {}, prose(g.scopes.notes)), list(g.scopes.tiers.map((t) => top(t.tier, h("p", { class: "scopes" }, t.examples.map((x) => [h("code", {}, x), " "])), h("p", {}, prose(t.review_impact)))))]],
     ["troubleshooting", "Common problems", (g.blockers?.length || 0) + (g.nuances?.length || 0), () => [
-      g.nuances?.length ? part("Know before you plan", "nuances", list(g.nuances.map((x) => item(x.title, h("p", {}, prose(x.detail)), evidence(g, x.claim_ids))))) : null,
-      g.blockers?.length ? part("If you get stuck", "stuck", list(g.blockers.map((b) => item(b.symptom, h("dl", { class: "pairs" }, h("dt", {}, "Likely cause"), h("dd", {}, prose(b.cause)), h("dt", {}, "What to do"), h("dd", {}, prose(b.fix))), evidence(g, b.claim_ids))))) : null]],
+      g.nuances?.length ? part("Know before you plan", "nuances", list(g.nuances.map((x) => item(x.title, h("p", {}, prose(x.detail)), evidence(g, x.claim_ids, x.title))))) : null,
+      g.blockers?.length ? part("If you get stuck", "stuck", list(g.blockers.map((b) => item(b.symptom, h("dl", { class: "pairs" }, h("dt", {}, "Likely cause"), h("dd", {}, prose(b.cause)), h("dt", {}, "What to do"), h("dd", {}, prose(b.fix))), evidence(g, b.claim_ids, b.symptom))))) : null]],
     ["agent", "What an agent can do", g.agent_assist.can_do.length, () => [
       part("An agent can", "agent-can", h("ul", { class: "bullets" }, g.agent_assist.can_do.map((x) => h("li", {}, x)))),
       part("You must", "you-must", h("ul", { class: "bullets" }, g.agent_assist.you_must.map((x) => h("li", {}, x)))),
@@ -620,12 +689,12 @@ const why = (g) => h("details", { class: "why" }, h("summary", {}, "Why these an
 async function copyText(text, done) {
   try { await navigator.clipboard.writeText(text); toast(done, "ok"); return true; } catch { return false; }
 }
-/** Link, Markdown (copy or file) and print, in one menu. */
-function shareMenu(slug) {
-  const link = `${location.origin}/g/${slug}`, md = `/g/${slug}.md`;
+/** Link, Markdown (copy or file) and print, in one menu. An older version shares itself, not the current one. */
+function shareMenu(slug, old) {
+  const which = old ? `?version=${old}` : "", md = `/g/${slug}.md${which}`;
   const entry = (tag, label, attrs) => h(tag, { ...attrs, type: tag === "button" ? "button" : null, role: "menuitem", tabindex: "-1" }, label);
   const items = [
-    entry("button", "Copy link", { onclick: async () => { if (!(await copyText(link, "Link copied"))) toast(link); } }),
+    entry("button", "Copy link", { onclick: async () => { const link = `${location.origin}/g/${slug}${which}${location.hash}`; if (!(await copyText(link, "Link copied"))) toast(link); } }),
     entry("button", "Copy as Markdown", { onclick: async () => {
       const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 10000);
       try {
@@ -654,35 +723,52 @@ window.addEventListener("afterprint", () => { openedForPrint.forEach((d) => { d.
  */
 function stepRoute(g, slug, version) {
   const key = `progress:${slug}:v${version}`;
-  const done = new Set(store.get(key, []));
+  const known = new Set(g.phases.flatMap((p) => p.steps.map((s) => `${p.id}:${s.id}`)));
+  const read = (k) => { const v = store.get(k, null); return Array.isArray(v) ? v.filter((x) => known.has(x)) : null; };
+  let done = new Set(read(key) || []), carried = 0, kept = store.works();
+  // A new version of the guide keeps the ticks for the steps it still has.
+  if (!read(key)) for (let v = version - 1; v > 0 && !carried; v--) { const old = read(`progress:${slug}:v${v}`); if (old?.length) { done = new Set(old); carried = v; } }
   const text = h("p", { class: "muted small", role: "status" });
   const steps = [];
   const next = () => steps.find((x) => !done.has(x.key));
   const refresh = () => {
     const n = steps.filter((x) => done.has(x.key)).length, cur = next();
-    text.textContent = cur ? `${n} of ${count(steps.length, "step")} done, saved in this browser. Times are estimates.` : `All ${count(steps.length, "step")} done`;
+    const where = kept ? "saved in this browser" : "but this browser isn’t saving it, so it’s lost when you leave";
+    text.textContent = `${cur ? `${n} of ${count(steps.length, "step")} done` : `All ${count(steps.length, "step")} done`}${n || cur ? `, ${where}` : ""}.${carried ? ` Carried over from version ${carried}.` : ""}${cur ? " Times are estimates." : ""}`;
+    again.hidden = !n;
     for (const x of steps) {
       const d = done.has(x.key);
       x.li.classList.toggle("done", d);
       x.li.classList.toggle("current", x === cur);
       x.box.checked = d;
-      x.act.textContent = d ? "Mark as not done" : "Mark as done";
+      x.act.replaceChildren(d ? "Mark as not done" : "Mark as done", h("span", { class: "sr" }, `: ${x.title}`));
       x.act.classList.toggle("primary", x === cur);
     }
   };
   const mark = (x, value, focus) => {
     const wasCurrent = x === next();
+    done = new Set(read(key) || done); // another tab may have changed it
     if (value) done.add(x.key); else done.delete(x.key);
-    store.set(key, [...done]);
+    kept = store.set(key, [...done]);
     refresh();
     x.open(!value, !value);
     const cur = next();
     if (value && wasCurrent && cur) { cur.open(true, true); if (focus) { cur.toggle.focus({ preventScroll: true }); const y = cur.toggle.getBoundingClientRect().top; if (y < 150 || y > window.innerHeight / 2) cur.li.scrollIntoView(); } }
     else if (value && focus) x.toggle.focus();
   };
+  const again = h("button", { type: "button", class: "btn", onclick: () => {
+    if (!window.confirm("Clear your progress on this guide?")) return;
+    done = new Set();
+    carried = 0;
+    kept = store.set(key, []);
+    refresh();
+    steps.forEach((x) => x.open(x === next(), x === next()));
+    steps[0].toggle.focus();
+  } }, "Clear progress");
+  window.addEventListener("storage", (e) => { if (e.key === key) { done = new Set(read(key) || []); refresh(); } }, { signal: state.page.signal });
   const phases = g.phases.map((p) => h("section", { class: "phase" }, h("h3", {}, p.name), h("p", { class: "muted" }, prose(p.goal)), h("ol", {}, p.steps.map((s) => {
-    const x = { key: `${p.id}:${s.id}` }, id = `step-${p.id}-${s.id}`;
-    const [evBtn, evPanel] = evidence(g, s.claim_ids);
+    const x = { key: `${p.id}:${s.id}`, title: s.title }, id = `step-${p.id}-${s.id}`;
+    const [evBtn, evPanel] = evidence(g, s.claim_ids, s.title);
     x.box = h("input", { type: "checkbox", class: "check", id, "aria-label": `Done: ${s.title}`, onchange: () => mark(x, x.box.checked, false) });
     x.act = h("button", { type: "button", class: "btn", onclick: () => mark(x, !done.has(x.key), true) });
     x.toggle = h("button", { type: "button", class: "step-title", "aria-expanded": "false", "aria-controls": `${id}-detail`, onclick: () => x.open(x.toggle.getAttribute("aria-expanded") !== "true") }, h("span", {}, `${steps.length + 1}. ${s.title}`), icon("down", "chev"));
@@ -702,7 +788,7 @@ function stepRoute(g, slug, version) {
     all.setAttribute("aria-pressed", String(on));
     steps.forEach((x) => x.open(on || x === next()));
   } }, "Show every step in full");
-  return { phases, text, all, reveal: (el) => steps.find((x) => x.li.contains(el))?.open(true) };
+  return { phases, text, tools: h("div", { class: "actions" }, again, all), reveal: (el) => steps.find((x) => x.li.contains(el))?.open(true) };
 }
 
 const RECHECK_REASON = {
@@ -718,18 +804,25 @@ function recheckNotice(r) {
   return el;
 }
 /** An older version says so, and links to the current one. */
+const currentOf = (data) => (data.versions || []).find((v) => v.status === "published")?.version;
+const isOld = (data) => Boolean(currentOf(data)) && currentOf(data) !== data.version;
 function versionNotice(data, slug) {
-  const current = (data.versions || []).find((v) => v.status === "published")?.version;
-  return current && current !== data.version ? notice("alert", h("strong", {}, `This is version ${data.version}, not the current one. `), h("a", { href: `/g/${slug}` }, `Open version ${current}`)) : null;
+  const current = currentOf(data);
+  return isOld(data) ? notice("alert", h("strong", {}, `This is version ${data.version}, not the current one. `), h("a", { href: `/g/${slug}` }, `Open version ${current}`)) : null;
 }
 
 async function viewGuide(slug, show) {
   const ver = new URLSearchParams(location.search).get("version");
-  const data = await fetchGuide(slug, ver).catch((e) => { if (e.status === 404) return null; throw e; });
-  if (!data) {
+  const data = await fetchGuide(slug, ver).catch((e) => { if (e.status === 404) return e; throw e; });
+  if (data.code === "version_not_found") {
+    readdress(`/g/${slug}${location.hash}`);
+    toast("That version doesn’t exist. This is the current one.", "warn");
+    return viewGuide(slug, show);
+  }
+  if (data instanceof Error) {
     document.title = "No guide yet — OAuth Atlas";
     const [lib, cfg] = await Promise.all([library(), config()]);
-    show(savedLibrary(lib), notCovered(slug.replace(/-/g, " "), cfg, "h1"), comparison([...lib.guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
+    show(savedLibrary(lib), notCovered(slug.replace(/-/g, " "), cfg, (({ exact, near }) => [...exact, ...near].slice(0, 3))(search(lib.guides, slug.replace(/-/g, " "))), "h1"), comparison([...lib.guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
     return;
   }
   const g = data.guide, hands = g.time.hands_on, wait = g.time.approval_wait;
@@ -738,7 +831,7 @@ async function viewGuide(slug, show) {
   const later = laterSections(g).map(([id, name, n, build]) => [id, name, h("details", { id, class: "later" }, h("summary", {}, h("h2", {}, name), h("span", { class: "muted" }, String(n)), icon("down")), h("div", { class: "later-body" }, build()))]);
   const parts = [["steps", "Steps"], ...later.map(([id, name]) => [id, name])];
   const side = h("nav", { class: "side", "aria-label": "On this page" }, parts.map(([id, t]) => h("a", { href: `#${id}`, onclick: (e) => { if (location.hash === e.currentTarget.hash) goTo(); } }, t)));
-  const jump = h("select", { class: "jump", "aria-label": "Jump to a section", onchange: () => { if (location.hash === `#${jump.value}`) goTo(); else location.hash = jump.value; } }, parts.map(([id, t]) => h("option", { value: id }, t)));
+  const jump = h("select", { class: "jump", "aria-label": "Jump to a section", onchange: () => { if (location.hash !== `#${jump.value}`) history.pushState({}, "", `#${jump.value}`); goTo(false); } }, parts.map(([id, t]) => h("option", { value: id }, t)));
   const again = h("span", {});
   config().then((cfg) => again.append(cfg.generation.enabled ? h("a", { class: "text-link", href: `/new?q=${encodeURIComponent(g.app.name)}&force=1` }, "Research this provider again")
     : h("button", { class: "btn", type: "button", disabled: true }, "Research again (switched off)")));
@@ -746,31 +839,31 @@ async function viewGuide(slug, show) {
   show(
     h("header", { class: "guide-head" }, brandMark(g.app.name, data.logo, "big"),
       h("div", {}, h("h1", {}, g.app.name), h("p", { class: "small muted" }, `Verified ${dateLabel(g.meta?.last_verified)}. ${g.meta?.origin === "generated" ? "Written by agents, not reviewed by a person." : "Curated and spot-checked."}`)),
-      shareMenu(slug)),
+      shareMenu(slug, isOld(data) ? data.version : null)),
     data.__offline ? notice("offline", "You’re reading a copy saved on this device because the network is unavailable or slow. It may be out of date.") : null,
     versionNotice(data, slug),
     recheckNotice(data.recheck),
     h("div", { class: "decision" },
-      fact("block", "What blocks you", gateName(g.gate.type), h("p", { class: "small muted" }, GATE[g.gate.type]?.[1]), gate(g.gate.type)),
-      fact("level", "Difficulty", LEVEL[g.difficulty.level] || g.difficulty.level, pips(g.difficulty.score)),
+      fact("block", "What blocks you", gateName(g.gate.type), h("p", { class: "small muted" }, GATE[g.gate.type]?.[1], g.gate.needed_when ? [" ", h("strong", {}, "When it applies: "), g.gate.needed_when] : null), gate(g.gate.type)),
+      fact("level", "Difficulty", LEVEL[g.difficulty.level] || g.difficulty.level, pips(g.difficulty.level)),
       fact("yours", "Your time", about(yourTime(hands.min_hours, hands.max_hours)), bar(hands.min_hours, hands.max_hours, HOURS, "you")),
       fact("theirs", "Provider’s wait", about(theirWait(wait.min_days, wait.max_days)), bar(wait.min_days, wait.max_days, DAYS, "them")),
       fact("without", "Start without your own OAuth app", START[g.managed_option.available] || g.managed_option.available)),
     why(g),
     h("div", { class: "columns" }, h("div", { class: "rail" }, side, jump), h("div", { class: "flow" },
       h("section", { id: "steps" },
-        h("div", { class: "steps-head" }, h("div", {}, h("h2", {}, "Steps"), route.text), route.all),
+        h("div", { class: "steps-head" }, h("div", {}, h("h2", {}, "Steps"), route.text), route.tools),
         h("details", { class: "tip" }, h("summary", {}, "What tested, sourced and uncertain mean", icon("down")), legend()),
         route.phases),
       later.map(([, , el]) => el),
-      h("footer", { class: "guide-foot" }, feedbackBox(slug),
+      h("footer", { class: "guide-foot" }, feedbackBox(slug, data.version),
         h("p", { class: "small muted" }, [g.app.category, `Version ${data.version}`].filter(Boolean).join(". "), ". ", g.app.website ? ext(g.app.website) : null),
         data.versions?.length > 1 ? h("p", { class: "small muted" }, "All versions: ", data.versions.map((v, i) => [i ? ", " : "", h("a", { href: `/g/${slug}?version=${v.version}` }, `version ${v.version}`), ` (${v.origin}, ${dateLabel(v.created_at)})`])) : null,
         h("div", { class: "actions" }, h("button", { type: "button", class: "btn", onclick: () => { window.scrollTo(0, 0); $view.focus({ preventScroll: true }); } }, "Back to top"), again)))),
   );
 
   /** Opens whatever holds the #part in the address and brings it into view (sections, claims, steps). */
-  function goTo() {
+  function goTo(focusIt = true) {
     const el = document.getElementById(decode(location.hash.slice(1)) || "");
     if (!el || !$view.contains(el) || el === $view) return;
     for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
@@ -778,12 +871,13 @@ async function viewGuide(slug, show) {
     $view.querySelector(".target")?.classList.remove("target");
     if (el.matches(".claim")) el.classList.add("target");
     (el.closest(".step") || el).scrollIntoView();
+    if (!focusIt) return; // choosing from the list keeps you in the list
     const focus = el.matches("details") ? el.querySelector("summary") : el;
     if (!focus.matches("summary, input")) focus.tabIndex = -1;
     focus.focus({ preventScroll: true });
   }
   if (!$view.contains(side)) return; // a newer page took over
-  window.addEventListener("hashchange", goTo, { signal: state.page.signal });
+  window.addEventListener("hashchange", () => goTo(), { signal: state.page.signal });
   const mark = () => {
     const at = parts.filter(([id]) => document.getElementById(id)?.getBoundingClientRect().top < window.innerHeight * 0.35).at(-1)?.[0] || "steps";
     side.querySelectorAll("a").forEach((a) => { if (a.hash === `#${at}`) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
@@ -795,34 +889,39 @@ async function viewGuide(slug, show) {
   mark();
 }
 
-function feedbackBox(slug) {
+function feedbackBox(slug, version) {
   const sentKey = `feedback:${slug}`;
   const already = store.get(sentKey, null);
   const box = h("div", { class: "feedback" }, h("h2", {}, "Was this guide right for you?"));
+  const thanks = () => h("p", { class: "small muted thanks", tabindex: "-1" }, "Thanks, you’ve sent feedback on this guide.");
   const row = h("div", { class: "actions" });
   const labels = { helpful: "Helpful", outdated: "Outdated", wrong: "Something’s wrong", missing: "Missing info" };
   for (const kind of Object.keys(labels)) {
     row.append(h("button", { class: "btn", type: "button", "aria-pressed": String(already === kind), disabled: already ? true : null, onclick: async (e) => {
       const btn = e.currentTarget;
       if (navigator.onLine === false) return toast("You’re offline. Send feedback when you reconnect.", "warn");
-      row.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      if (row.hasAttribute("aria-busy")) return;
+      row.setAttribute("aria-busy", "true"); // not disabled yet: that would drop the keyboard's place
       try {
-        const res = await api(`/api/guides/${encodeURIComponent(slug)}/feedback`, { method: "POST", body: JSON.stringify({ kind }), retries: 2 });
+        const res = await api(`/api/guides/${encodeURIComponent(slug)}/feedback`, { method: "POST", body: JSON.stringify({ kind, version }), retries: 2 });
         store.set(sentKey, kind);
         btn.setAttribute("aria-pressed", "true");
+        box.append(thanks());
+        box.querySelector(".thanks").focus({ preventScroll: true });
+        row.querySelectorAll("button").forEach((b) => { b.disabled = true; });
         toast(res?.queued ? "Thanks: this guide is now queued for a re-check" : "Thanks: feedback recorded", "ok");
         if (res?.queued) {
           state.guides.clear(); state.library = null; state.fresh.add(slug);
-          render({ quiet: true }); // shows the "Needs re-check" notice without moving the page
+          await render({ quiet: true }); // shows the "Needs re-check" notice without moving the page
+          $view.querySelector(".thanks")?.focus({ preventScroll: true });
         }
       } catch (err) {
-        row.querySelectorAll("button").forEach((b) => { b.disabled = false; });
         toast(err.message, "warn");
-      }
+      } finally { row.removeAttribute("aria-busy"); }
     } }, labels[kind]));
   }
   box.append(row);
-  if (already) box.append(h("p", { class: "small muted" }, "Thanks, you’ve already sent feedback on this guide."));
+  if (already) box.append(thanks());
   return box;
 }
 
@@ -866,12 +965,17 @@ const SWITCHED_OFF = {
   unreachable: "We couldn’t check whether live generation is on. Check your connection and reload.",
   default: "Live generation is switched off right now. The guides below are ready to use.",
 };
+const LAST_RUN = "run:last";
 async function viewNew(show) {
   document.title = "Generate a guide — OAuth Atlas";
   const cfg = await config();
   const params = new URLSearchParams(location.search);
   const asked = params.get("q") || "", force = params.get("force") === "1";
   const on = cfg.generation.enabled;
+  state.waiting = cfg.generation.reason === "unreachable";
+  const last = store.get(LAST_RUN, null); // a run this visitor left; the agents keep going without the page
+  const unfinished = /^run_[a-z0-9]{1,40}$/.test(last?.id || "") && Date.now() - last.at < 600000
+    ? notice("agent", `You left while ${asName(String(last.query))} was being researched. `, h("a", { href: `/runs/${last.id}` }, "See how it’s going")) : null;
   const input = h("input", { type: "text", id: "gen-q", value: asked, maxlength: cfg.maxQueryLength || 120, autocomplete: "off", spellcheck: "false", required: true, disabled: !on });
   const btn = h("button", { class: "btn primary", type: "submit", disabled: !on }, "Generate guide");
   const form = h("form", { class: "stack", onsubmit: (e) => { e.preventDefault(); start(); } }, h("label", { for: "gen-q" }, "Provider name or website"), h("div", { class: "ask" }, input, btn));
@@ -879,7 +983,7 @@ async function viewNew(show) {
     h("h1", {}, force ? "Research a provider again" : "Generate a guide"),
     h("p", { class: "lede" }, `AI agents read the provider’s documentation, check its OAuth addresses and write the guide. A second agent reviews it. It takes ${TAKES}${on ? perDay(cfg) : ""}.${force ? " The current version stays available." : ""}`),
     on ? null : notice("alert", SWITCHED_OFF[cfg.generation.reason] || SWITCHED_OFF.default),
-    form);
+    unfinished, form);
   if (!on) { // the form shows what the product does; nothing here can start a run
     show(intro, comparison([...(await library()).guides].sort(SORTS[DEFAULT_SORT][1]), DEFAULT_SORT, "h2"));
     return;
@@ -888,7 +992,8 @@ async function viewNew(show) {
   show(intro, out);
   let human = null;
   if (cfg.generation.turnstileSiteKey) {
-    human = await mountTurnstile(form, cfg.generation.turnstileSiteKey);
+    btn.disabled = true; // until the check is passed, and again each time its answer has been used
+    human = await mountTurnstile(form, cfg.generation.turnstileSiteKey, (passed) => { btn.disabled = !passed; });
     if (!human) out.replaceChildren(notice("alert", "The human check couldn’t load. A content blocker or a network filter may be stopping challenges.cloudflare.com. Allow it and reload to generate a guide."));
   }
   // Start straight away only when this visitor asked for it inside the app (a "Generate" button). A
@@ -912,6 +1017,9 @@ async function viewNew(show) {
     const note = h("p", { class: "lede" }, `The guide opens here when it’s ready, usually in ${TAKES}. Keep this page open.`);
     const head = h("div", { class: "run-top" }, runHead(`Researching ${asName(query)}`, "required_review"), note, h("div", { class: "run-line" }, statusLine, clock), actions);
     out.replaceChildren(head, steps.el);
+    const title = head.querySelector("h1");
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     const t0 = Date.now();
     let runId = null, finished = false;
@@ -920,28 +1028,31 @@ async function viewNew(show) {
 
     const fail = (message, { retryable = false, refunded = false, code } = {}) => {
       finished = true;
+      store.set(LAST_RUN, null);
       clearInterval(tick);
       steps.end("failed");
       if (code === "llm_auth") state.config = null; // ask the server again: generation is now off
       const limit = /limit$/.test(code || "");
-      head.querySelector("h1").textContent = limit ? "Today’s limit is reached" : "The guide wasn’t finished";
+      title.textContent = limit ? "Today’s limit is reached" : "The guide wasn’t finished";
       note.remove();
       statusLine.replaceChildren(icon("alert"), h("span", {}, forVisitors(code, message), refunded ? " This didn’t count toward your daily limit." : ""));
       const retry = retryable && code !== "llm_auth";
       actions.replaceChildren(...[
         retry ? h("button", { class: "btn primary", type: "button", onclick: () => { if (human) edit(); else start(); } }, "Try again") : null,
         h("a", { class: retry ? "btn" : "btn primary", href: "/" }, "Back to the library"),
-        retry ? h("button", { class: "btn", type: "button", onclick: edit }, "Change the provider") : null,
+        limit || code === "llm_auth" ? null : h("button", { class: "btn", type: "button", onclick: edit }, "Change the provider"),
         runId ? h("a", { class: "text-link", href: `/runs/${runId}` }, "View run log") : null].filter(Boolean));
+      if (out.isConnected) title.focus({ preventScroll: true });
     };
     const edit = () => { intro.hidden = false; out.replaceChildren(); input.focus(); };
     // The visitor may have moved to another page meanwhile; the finished guide must not pull them back.
-    const succeed = (slug) => { finished = true; state.library = null; state.guides.clear(); toast("Guide published", "ok"); if (out.isConnected) navigate(`/g/${slug}`, true); };
+    const succeed = (slug) => { if (!slug) return fail("The run ended without a guide. Please try again.", { retryable: true }); finished = true; store.set(LAST_RUN, null); state.library = null; state.guides.clear(); toast("Guide published", "ok"); if (out.isConnected) navigate(`/g/${slug}`, true); };
     const onEvent = (event, data) => {
-      if (event === "run") { runId = data.run_id; setLive("Agents are working"); }
-      if (event === "step") steps.add(data);
+      if (event === "run") { runId = data.run_id; store.set(LAST_RUN, { id: runId, query, at: Date.now() }); setLive("Agents are working"); }
+      if (event === "step") { steps.add(data); if (data.status === "started" && RUN_STEP[data.phase]) setLive(RUN_STEP[data.phase]); }
       if (event === "done") succeed(data.slug);
       if (event === "error") fail(`The agents couldn’t finish: ${data.message}`, data);
+      return finished; // stop reading, even if the connection stays open
     };
 
     // Until the server answers, a stalled connection must not hang the page: abort after 30 s.
@@ -977,7 +1088,7 @@ async function viewNew(show) {
       if (!finished && runId) await pollRun(runId, steps, { succeed, fail, setLive });
       else if (!finished) fail(navigator.onLine === false ? "You went offline before the run started. Reconnect and try again." : "The server didn’t respond in time, so the run may not have started. Check your connection and try again.", { retryable: true });
       clearInterval(tick);
-      btn.disabled = false;
+      btn.disabled = Boolean(human);
       human?.reset();
     }
   }
@@ -1005,7 +1116,7 @@ async function pollRun(runId, steps, { succeed, fail, setLive }) {
   fail("Still waiting on this run. Open the run log to check later.");
 }
 
-/** Minimal SSE reader over a fetch body. Throws if nothing (not even a heartbeat) arrives for idleMs. */
+/** Minimal SSE reader over a fetch body, until it ends or `onEvent` returns true. Throws if nothing (not even a heartbeat) arrives for idleMs. */
 async function readSse(body, onEvent, { idleMs = 45000 } = {}) {
   const reader = body.getReader();
   const dec = new TextDecoder();
@@ -1029,12 +1140,12 @@ async function readSse(body, onEvent, { idleMs = 45000 } = {}) {
         if (line.startsWith("event: ")) event = line.slice(7);
         else if (line.startsWith("data: ")) data += line.slice(6);
       }
-      if (data) { try { onEvent(event, JSON.parse(data)); } catch { /* ignore malformed */ } }
+      if (data) { try { if (onEvent(event, JSON.parse(data)) === true) { reader.cancel().catch(() => {}); return; } } catch { /* ignore malformed */ } }
     }
   }
 }
 
-function mountTurnstile(form, siteKey) {
+function mountTurnstile(form, siteKey, onChange) {
   return new Promise((resolve) => {
     const box = h("div", {});
     form.after(box);
@@ -1045,7 +1156,7 @@ function mountTurnstile(form, siteKey) {
     s.onload = () => {
       clearTimeout(giveUp);
       try {
-        const id = window.turnstile.render(box, { sitekey: siteKey });
+        const id = window.turnstile.render(box, { sitekey: siteKey, callback: () => onChange(true), "expired-callback": () => onChange(false), "error-callback": () => onChange(false) });
         resolve({ token: () => window.turnstile.getResponse(id), reset: () => window.turnstile.reset(id) });
       } catch { resolve(null); }
     };
@@ -1063,6 +1174,7 @@ async function viewRun(id, show) {
   const steps = runRoute();
   run.steps.forEach((s) => steps.add(s));
   const live = run.status === "running";
+  if (!live && store.get(LAST_RUN, null)?.id === id) store.set(LAST_RUN, null); // seen: no need to offer it again
   if (!live) steps.end(run.status === "succeeded" ? "done" : "failed");
   const took = run.finished_at ? elapsed(Date.parse(run.finished_at) - Date.parse(run.started_at)) : null;
   show(h("div", { class: "narrow stack" }, runHead(title, type),
@@ -1071,7 +1183,19 @@ async function viewRun(id, show) {
     run.result_slug ? h("div", { class: "actions" }, h("a", { class: "btn primary", href: `/g/${run.result_slug}` }, "Open the guide")) : null,
     steps.el,
     h("p", { class: "small muted" }, [took && `Took ${took}`, `${(run.tokens_input + run.tokens_output).toLocaleString()} tokens`, count(run.web_searches, "search").replace("searchs", "searches"), `${count(run.web_fetches, "page")} read`].filter(Boolean).join(", "), ". Reference: ", h("code", {}, run.trace_id))));
-  if (live) setTimeout(() => { if (location.pathname === `/runs/${id}`) render({ quiet: true }); }, 5000);
+  if (!live) return;
+  // New steps are added in place, so a reader's position is kept; the page is rebuilt once, at the end.
+  const { signal } = state.page;
+  const check = async () => {
+    if (signal.aborted) return;
+    const now = await api(`/api/runs/${encodeURIComponent(id)}`, { retries: 1 }).catch(() => null);
+    if (signal.aborted) return;
+    now?.steps.forEach((s) => steps.add(s));
+    if (!now || now.status === "running") { setTimeout(check, 5000); return; }
+    await render({ quiet: true });
+    say($view.querySelector("h1")?.textContent || "The run has finished");
+  };
+  setTimeout(check, 5000);
 }
 
 // ---------- how it works, licence, privacy, disclaimer ----------
@@ -1128,7 +1252,7 @@ const LEGAL = {
       "Feedback on a guide, to find guides that need checking again. It’s linked only to that daily ID and kept with the guide.",
       "Each visit: time, page, result, country and browser type, to keep the site working. Kept for 30 days."),
     h("h2", {}, "What stays in your browser"),
-    h("p", {}, "Your step progress, your theme choice and the guides you’ve opened, until you clear them."),
+    h("p", {}, "Your step progress, your theme choice, the guides you’ve opened and the last guide you asked for, until you clear them."),
     h("h2", {}, "Visitor counts"),
     h("p", {}, "Cloudflare Web Analytics counts visits without cookies."),
     h("h2", {}, "What you can do"),
@@ -1147,18 +1271,10 @@ function viewLegal(path, show) {
   show(h("article", { class: "article narrow" }, h("h1", {}, title), ...body()));
 }
 
-// Footer: the semantic version only, linking to the release notes. The commit stays out of sight but in
-// the tooltip and /api/health, so a report can still be matched to an exact build.
+// Footer: the version number only, as plain text. The exact build is in /api/health.
 config().then((cfg) => {
   const el = document.getElementById("build");
-  const version = /^\d+\.\d+\.\d+$/.test(cfg.build?.version || "") ? `v${cfg.build.version}` : null;
-  if (el && version) el.textContent = version;
-  const notes = safeHref(cfg.links?.releaseNotes || "");
-  if (el && notes) {
-    el.setAttribute("href", notes);
-    el.setAttribute("title", `Release notes for ${version || "this version"}${cfg.build?.commit && cfg.build.commit !== "dev" ? ` (build ${cfg.build.commit})` : ""}`);
-    if (/^https:/.test(notes)) { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener noreferrer"); }
-  }
+  if (el && /^\d+\.\d+\.\d+$/.test(cfg.build?.version || "")) el.textContent = `v${cfg.build.version}`;
 });
 const year = document.getElementById("year");
 if (year) year.textContent = String(new Date().getFullYear());

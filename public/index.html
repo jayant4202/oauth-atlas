@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OAuth Atlas</title>
-  <meta name="description" content="Agent-researched guides for creating a provider OAuth app and getting it approved: difficulty, time, gates, and evidence for every claim.">
+  <meta name="description" content="Agent-researched guides for creating a provider OAuth app and getting it approved: difficulty, time and approval, with every claim labelled with its evidence.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111822" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111822" media="(prefers-color-scheme: dark)">
@@ -21,6 +21,7 @@
 </head>
 <body>
   <a class="skip" href="#view">Skip to content</a>
+  <p id="say" class="sr" aria-live="polite"></p>
   <div id="netbar" class="netbar" role="status" aria-live="polite" hidden></div>
   <header class="topbar">
     <div class="wrap bar">
@@ -52,12 +53,12 @@
   </main>
   <footer class="footer">
     <div class="wrap">
-      <p>© <span id="year">2026</span> Jayant Goswami. Guides are researched by AI agents. Confirm with the provider before you submit.</p>
+      <p>© <span id="year">2026</span> Jayant Goswami</p>
       <ul class="footer-links">
         <li><a href="/licence">Licence</a></li>
         <li><a href="/privacy">Privacy</a></li>
         <li><a href="/disclaimer">Disclaimer</a></li>
-        <li><a id="build" href="/about">version</a></li>
+        <li id="build"></li>
       </ul>
     </div>
   </footer>

@@ -97,8 +97,7 @@ describe("TC-UI: rows, gates and footer", () => {
 
   it("TC-UI-09 the footer links the licence, privacy and disclaimer pages, which keep every disclosure", async () => {
     const footer = /<footer[\s\S]*?<\/footer>/.exec(ASSETS["/index.html"].body)[0];
-    expect([...footer.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/licence", "/privacy", "/disclaimer", "/about"]);
-    expect(footer).toContain("AI agents");
+    expect([...footer.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/licence", "/privacy", "/disclaimer"]);
     for (const text of ["every claim is labelled with its evidence", "affiliated with or endorsed by any provider", "trademarks of their owners", "hashed visitor ID", "without cookies", "never stored"]) expect(app).toContain(text);
     // The licence page carries the LICENSE file word for word.
     const { readFileSync } = await import("node:fs");
@@ -123,10 +122,11 @@ describe("TC-UI: rows, gates and footer", () => {
     expect(ASSETS["/bg-agents.svg"]).toBeUndefined();
   });
 
-  it("TC-CFG-05 release notes link is configurable, https only, and exposed to the browser", () => {
-    expect(publicConfig(loadConfig({})).links.releaseNotes).toMatch(/^https:\/\/github\.com\/.+VERSION-HISTORY\.md$/);
-    expect(loadConfig({ RELEASE_NOTES_URL: "https://example.com/notes" }).releaseNotesUrl).toBe("https://example.com/notes");
-    expect(loadConfig({ RELEASE_NOTES_URL: "javascript:alert(1)" }).releaseNotesUrl).toMatch(/^https:\/\/github\.com/);
-    expect(loadConfig({ RELEASE_NOTES_URL: "http://example.com" }).releaseNotesUrl).toMatch(/^https:\/\/github\.com/);
+  it("TC-CFG-05 the footer is the copyright line, three legal links and the version as plain text", () => {
+    const foot = /<footer[\s\S]*<\/footer>/.exec(ASSETS["/index.html"].body)[0];
+    expect([...foot.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/licence", "/privacy", "/disclaimer"]);
+    expect(foot).toContain('<li id="build"></li>');
+    expect(foot).not.toMatch(/researched by|Confirm with/);
+    expect(publicConfig(loadConfig({})).links).toBeUndefined(); // no release notes address is sent any more
   });
 });

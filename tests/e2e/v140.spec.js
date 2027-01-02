@@ -146,10 +146,11 @@ test.describe("layout and footer", () => {
     expect(gap).toBeGreaterThanOrEqual(24);
   });
 
-  test("E2E-FT-16 the footer version is the semantic version only; the build is in the tooltip", async ({ page }) => {
+  test("E2E-FT-16 the footer shows the version number only: no link, no tooltip", async ({ page }) => {
     await page.goto("/about");
     const v = page.locator("#build");
     await expect(v).toHaveText(/^v\d+\.\d+\.\d+$/);
-    await expect(v).toHaveAttribute("title", /^Release notes for v\d+\.\d+\.\d+/);
+    await expect(v).not.toHaveAttribute("title");
+    await expect(v.locator("a")).toHaveCount(0);
   });
 });

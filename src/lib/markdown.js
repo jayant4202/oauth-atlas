@@ -46,13 +46,23 @@ export function mdUrl(u) {
 }
 const link = (label, url) => { const d = mdUrl(url); return d ? `[${esc(label)}](${d})` : esc(label); };
 
+// The same words as the page (public/app.js), so a pasted guide never shows the data's own codes.
+const LEVEL = { easy: "Easy", moderate: "Moderate", hard: "Hard", very_hard: "Very hard" };
+const GATE = { self_serve: "No provider review", optional_review: "Review not always needed", required_review: "Provider review", security_assessment: "Review and security assessment", partner_approval: "Partner approval" };
+const START = { yes: "Yes", no: "No", unknown: "Not known" };
+const FOR = { development: "Developing", production: "Production", listing: "Being listed" };
+const words = (map, v) => map[v] || String(v ?? "").replace(/_/g, " ");
+const count = (n, unit) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+const hours = (x) => (x < 1 ? `${Math.round(x * 60)} min` : count(Number(x.toFixed(1)), "hour"));
+const days = (d) => count(d, "day");
+/** "None", "Up to 10 days", "15 min to 2 hours" or a single value. */
 export function range(min, max, unit) {
-  if (min === 0 && max === 0) return `none`;
-  const f = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
-  return min === max ? `${f(min)} ${unit}` : `${f(min)}–${f(max)} ${unit}`;
+  if (!max) return "None";
+  if (!min) return `Up to ${unit(max)}`;
+  return min === max ? unit(max) : `${unit(min)} to ${unit(max)}`;
 }
 
-export function toMarkdown(g, { url = "" } = {}) {
+export function toMarkdown(g, { url = "", version = null, old = false } = {}) {
   const claims = new Map((g.claims || []).map((c) => [c.id, c]));
   const sources = new Map((g.sources || []).map((s) => [s.id, s]));
   const refs = (ids) => {
@@ -64,14 +74,15 @@ export function toMarkdown(g, { url = "" } = {}) {
   const L = [];
   L.push(`# ${esc(g.app.name)}: OAuth app setup and approval`, "");
   if (mdUrl(url)) L.push(`Live guide: ${mdUrl(url)}`, "");
+  if (version != null) L.push(`Version ${version}${old ? ", which is not the current one" : ""}.`, "");
   L.push(`> ${esc(g.summary)}`, "");
   L.push("| | |", "|---|---|");
-  L.push(`| Difficulty | **${esc(String(g.difficulty.level).replace(/_/g, " "))}** (${g.difficulty.score}/5) — ${esc(g.difficulty.rationale)} |`);
-  L.push(`| Your hands-on time | ${range(g.time.hands_on.min_hours, g.time.hands_on.max_hours, "hours")} — ${esc(g.time.hands_on.note)} |`);
-  L.push(`| Waiting on the provider | ${range(g.time.approval_wait.min_days, g.time.approval_wait.max_days, "days")} — ${esc(g.time.approval_wait.note)} |`);
+  L.push(`| Difficulty | **${esc(words(LEVEL, g.difficulty.level))}** — ${esc(g.difficulty.rationale)} |`);
+  L.push(`| Your hands-on time | ${range(g.time.hands_on.min_hours, g.time.hands_on.max_hours, hours)} — ${esc(g.time.hands_on.note)} |`);
+  L.push(`| Waiting on the provider | ${range(g.time.approval_wait.min_days, g.time.approval_wait.max_days, days)} — ${esc(g.time.approval_wait.note)} |`);
   L.push(`| Total to production | ${esc(g.time.total_to_production)} |`);
-  L.push(`| Approval gate | ${code(g.gate.type)} — ${esc(g.gate.description)} |`);
-  L.push(`| Skip it for now? | Managed/shared app: ${esc(g.managed_option.available)} — ${esc(g.managed_option.note)} |`);
+  L.push(`| What blocks you | ${esc(words(GATE, g.gate.type))} — ${esc(g.gate.description)}${g.gate.needed_when ? ` Needed when: ${esc(g.gate.needed_when)}` : ""} |`);
+  L.push(`| Start without your own OAuth app | ${esc(words(START, g.managed_option.available))} — ${esc(g.managed_option.note)} |`);
   L.push(`| Last verified | ${esc(g.meta?.last_verified || "unknown")} (${esc(g.meta?.origin || "unknown")}) |`, "");
 
   for (const p of g.phases || []) {
@@ -84,7 +95,7 @@ export function toMarkdown(g, { url = "" } = {}) {
   }
   if (g.requirements?.length) {
     L.push("## Requirements", "", "| Requirement | Needed for | Detail |", "|---|---|---|");
-    for (const r of g.requirements) L.push(`| ${esc(r.item)} | ${esc(r.required_for)} | ${esc(r.detail)}${refs(r.claim_ids)} |`);
+    for (const r of g.requirements) L.push(`| ${esc(r.item)} | ${esc(words(FOR, r.required_for))} | ${esc(r.detail)}${refs(r.claim_ids)} |`);
     L.push("");
   }
   if (g.scopes?.tiers?.length) {
@@ -93,7 +104,7 @@ export function toMarkdown(g, { url = "" } = {}) {
     L.push("");
   }
   if (g.nuances?.length) {
-    L.push("## Nuances", "");
+    L.push("## Know before you plan", "");
     for (const n of g.nuances) L.push(`- **${esc(n.title)}** — ${esc(n.detail)}${refs(n.claim_ids)}`);
     L.push("");
   }

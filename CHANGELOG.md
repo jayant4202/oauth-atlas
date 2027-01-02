@@ -4,6 +4,34 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [2.2.0] - 2027-01-02
+
+Fixes from five persona testers, one of them an attacker. Ready-made guides only: no guide fact changed.
+
+### Security
+- One visitor could put a public *Needs re-check* notice on any guide. It now takes three (`FEEDBACK_RECHECK_THRESHOLD`, was 1), and one IPv6 network counts as one visitor, also for daily run limits (OA-70).
+- CI runs exact, checked versions of its actions, the Semgrep image and gitleaks. `ws` 8.23.4 removes four high-severity advisories in development tools (OA-78).
+
+### Added
+- Search understands other names and addresses ("Gmail API", "Microsoft Teams", `mail.google.com`), spacing and sentences, and suggests a guide after a typing mistake. The list is in `src/aliases.js` (OA-68).
+- *Clear progress* on a guide. A link back to a run you left.
+- Each guide link has its own title and description when shared.
+
+### Changed
+- Footer: copyright, legal links and the version number only. `RELEASE_NOTES_URL` is gone.
+- "Review only to be listed" is now "Review not always needed", with when it applies. Difficulty has four dots, one per level (OA-73).
+- The `/` shortcut is gone: a single-key shortcut that can't be turned off fails WCAG 2.1.4.
+- The offline page cache is now `oa-shell-v4`. Saved guides are kept.
+
+### Fixed
+- Opening a guide's Markdown, or a Wi-Fi sign-in page, could replace every saved page (OA-69).
+- Step progress was lost on a new guide version or with two tabs open, and damaged data stopped the page (OA-71).
+- Feedback on an older version counted against the current one. *Generate* worked before the human check was passed (OA-76).
+- The library waited up to 17 seconds for a slow settings request (OA-72).
+- An answer that isn't the site's data showed a code error that *Try again* couldn't clear (OA-72).
+- Addresses with capitals, a final slash or a missing version said "No guide". Sharing an older version shared the current one (OA-74).
+- Keyboard focus, high contrast and heading problems (OA-75). Dead ends after a failed run (OA-76). Codes in the Markdown copy (OA-77).
+
 ## [2.1.1] - 2026-12-27
 
 ### Changed

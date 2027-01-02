@@ -45,13 +45,10 @@ test.describe("library", () => {
     await expect(page.locator(".row")).toHaveCount(9); // the guides we do have
   });
 
-  test("E2E-FT-04 pressing / focuses search; submitting an exact name opens its guide", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name.startsWith("mobile"), "keyboard shortcut is for desktop");
+  test("E2E-FT-04 submitting an exact address opens its guide", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".row").first()).toBeVisible();
-    await page.locator("body").press("/");
-    await expect(page.getByRole("searchbox", { name: "Search providers" })).toBeFocused();
-    await page.keyboard.type("zoom.us");
+    await page.getByRole("searchbox", { name: "Search providers" }).fill("zoom.us");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/g\/zoom$/);
   });
@@ -185,8 +182,8 @@ test.describe("rows, logos and footer", () => {
   test("E2E-FT-15 the footer is compact: licence, privacy and disclaimer side by side, then the version", async ({ page }) => {
     await page.goto("/about");
     const footer = page.locator("footer");
-    await expect(footer).toContainText("researched by AI agents");
-    await expect(footer.getByRole("link")).toHaveText(["Licence", "Privacy", "Disclaimer", /^v\d+\.\d+\.\d+/]);
+    await expect(footer).toHaveText(/^\s*© \d{4} Jayant Goswami\s*Licence\s*Privacy\s*Disclaimer\s*v\d+\.\d+\.\d+\s*$/);
+    await expect(footer.getByRole("link")).toHaveText(["Licence", "Privacy", "Disclaimer"]);
     const tops = await footer.getByRole("link").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
     expect((await footer.boundingBox()).height).toBeLessThanOrEqual(page.viewportSize().width >= 1200 ? 64 : 130);
@@ -194,10 +191,5 @@ test.describe("rows, logos and footer", () => {
       await footer.getByRole("link", { name }).click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     }
-    const v = footer.locator("#build");
-    await expect(v).toHaveText(/^v\d+\.\d+\.\d+/);
-    await expect(v).toHaveAttribute("href", /^https:\/\/.+VERSION-HISTORY\.md$/);
-    await expect(v).toHaveAttribute("target", "_blank");
-    await expect(v).toHaveAttribute("rel", /noopener/);
   });
 });

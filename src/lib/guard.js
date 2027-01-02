@@ -18,11 +18,23 @@ async function visitorKey(env) {
 }
 
 /**
+ * The address a visitor is counted by. One IPv6 customer gets at least a /64 (the first four groups), so
+ * counting single IPv6 addresses would let one person appear as any number of visitors.
+ */
+export function visitorAddress(ip) {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [left, right] = ip.toLowerCase().split("::");
+  const a = left ? left.split(":") : [], b = right ? right.split(":") : [];
+  const all = right === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b];
+  return `${all.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
  * Daily-rotating pseudonym for a visitor: HMAC(key, date | ip). The raw IP is never stored or
  * logged, and pseudonyms can't be linked across days.
  */
 export async function visitorHash(request, env) {
-  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  const ip = visitorAddress(request.headers.get("cf-connecting-ip") || "unknown");
   return pseudonymize(`${day()}|${ip}`, await visitorKey(env));
 }
 

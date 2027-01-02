@@ -1,6 +1,6 @@
 {
   "name": "oauth-atlas",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "description": "Agent-researched, evidence-labelled guides for creating and getting approval for provider OAuth apps.",
   "type": "module",
@@ -12,7 +12,7 @@
     "check:docs": "node scripts/check-docs.mjs",
     "build": "node scripts/build-assets.mjs && node scripts/build-seed.mjs",
     "dev": "npm run build && wrangler dev",
-    "dev:e2e": "node -e \"require('fs').rmSync('.wrangler/e2e',{recursive:true,force:true})\" && npm run build && wrangler d1 migrations apply oauth-atlas --local --persist-to .wrangler/e2e && wrangler d1 execute oauth-atlas --local --persist-to .wrangler/e2e --file seed/seed.sql && wrangler dev --port 8799 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var GENERATION_ENABLED:false --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000",
+    "dev:e2e": "node -e \"require('fs').rmSync('.wrangler/e2e',{recursive:true,force:true})\" && npm run build && wrangler d1 migrations apply oauth-atlas --local --persist-to .wrangler/e2e && wrangler d1 execute oauth-atlas --local --persist-to .wrangler/e2e --file seed/seed.sql && wrangler dev --port 8799 --persist-to .wrangler/e2e --var ENVIRONMENT:test --var GENERATION_ENABLED:false --var API_REQUESTS_PER_VISITOR_PER_MINUTE:10000 --var FEEDBACK_RECHECK_THRESHOLD:1",
     "test": "npm run test:unit",
     "test:unit": "npm run build && vitest run",
     "test:e2e": "playwright test",
@@ -40,5 +40,8 @@
     "@playwright/test": "1.65.2",
     "vitest": "5.1.2",
     "wrangler": "4.171.1"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

@@ -14,20 +14,20 @@
   color-scheme: dark;
   --bg: #111822; --surface: #1b2431; --surface-2: #263242; --surface-3: #33425a; --line: #33425a;
   --text: #f3f1ea; --muted: #b0b9c4; --accent: #ffb45e; --accent-hover: #ffc685; --on-accent: #2b1700;
-  --rest: #8593a3; --road: #4a5b73; --them: #ffb45e; --booth: #2c4659; --lamp: #ffe2b0;
+  --rest: #8593a3; --road: #4a5b73; --them: #ffb45e; --booth: #2c4659; --lamp: #ffe2b0; --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23b0b9c4' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
 }
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f5f8fa; --surface: #e8eef2; --surface-2: #dae3e9; --surface-3: #c9d5dd; --line: #c9d5dd;
   --text: #16212c; --muted: #4c5a67; --accent: #9c4400; --accent-hover: #7d3600; --on-accent: #fff;
-  --rest: #6a7885; --road: #a9b8c4; --them: #c25a0a; --booth: #bccdd2;
+  --rest: #6a7885; --road: #a9b8c4; --them: #c25a0a; --booth: #bccdd2; --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234c5a67' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] {
     color-scheme: light;
     --bg: #f5f8fa; --surface: #e8eef2; --surface-2: #dae3e9; --surface-3: #c9d5dd; --line: #c9d5dd;
     --text: #16212c; --muted: #4c5a67; --accent: #9c4400; --accent-hover: #7d3600; --on-accent: #fff;
-    --rest: #6a7885; --road: #a9b8c4; --them: #c25a0a; --booth: #bccdd2;
+    --rest: #6a7885; --road: #a9b8c4; --them: #c25a0a; --booth: #bccdd2; --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234c5a67' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   }
 }
 @media (min-width: 44rem) { :root { --gutter: 2rem; } }
@@ -68,6 +68,8 @@ pre { margin: 0; padding: var(--s4); border-radius: var(--r); background: var(--
 /* ---------- controls ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.875rem; padding: .5rem 1.125rem; border: 0; border-radius: var(--r); background: var(--surface); font: 600 var(--t-s)/1.3 var(--font); text-decoration: none; cursor: pointer; }
 .btn:hover, .btn[aria-pressed="true"] { background: var(--surface-2); }
+.btn[aria-pressed="true"]::before { content: "✓"; }
+.btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--rest); }
 .btn:active, .btn[aria-expanded="true"] { background: var(--surface-3); }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
 .btn.primary:is(:hover, :active) { background: var(--accent-hover); }
@@ -82,13 +84,13 @@ pre { margin: 0; padding: var(--s4); border-radius: var(--r); background: var(--
 .menu > :focus-visible { outline-offset: -3px; }
 .menu [aria-checked="true"] { font-weight: 700; }
 .menu [aria-checked="true"]::after { content: "✓"; margin-left: auto; }
-input:is([type="search"], [type="text"]) { width: 100%; min-height: 3.25rem; padding: 0 var(--s4); border: 0; border-radius: var(--r); background: var(--surface-2); appearance: none; }
+input:is([type="search"], [type="text"]) { width: 100%; min-height: 3.25rem; padding: 0 var(--s4); border: 1px solid var(--rest); border-radius: var(--r); background: var(--surface-2); appearance: none; }
 input:disabled { opacity: .6; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .search { position: relative; }
 .search .icon { position: absolute; left: .875rem; top: 1rem; color: var(--muted); }
 .search input { padding-left: 2.75rem; }
-select { min-width: 0; min-height: 3.25rem; padding: 0 2rem 0 .875rem; border: 0; border-radius: var(--r); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238593a3' stroke-width='2'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right .625rem center; appearance: none; font-size: var(--t-s); font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
+select { min-width: 0; min-height: 3.25rem; padding: 0 2rem 0 .875rem; border: 1px solid var(--rest); border-radius: var(--r); background: var(--surface) var(--chev) no-repeat right .625rem center; appearance: none; font-size: var(--t-s); font-weight: 600; text-overflow: ellipsis; cursor: pointer; }
 select:hover { background-color: var(--surface-2); }
 .check { appearance: none; position: relative; flex: none; width: 1.75rem; height: 1.75rem; margin: 0; border: 2px solid var(--rest); border-radius: .5rem; background: var(--bg); cursor: pointer; }
 .check::before { content: ""; position: absolute; inset: -.625rem; }
@@ -254,6 +256,7 @@ main { min-height: calc(100dvh - var(--top)); padding-block: var(--s5) var(--s8)
 .part { display: grid; gap: var(--s3); }
 .items { display: grid; gap: var(--s5); max-width: 46rem; }
 .item { display: grid; gap: var(--s1); }
+.item > h3 { font-size: var(--t-m); line-height: 1.4; font-weight: 600; letter-spacing: 0; }
 .pairs dt { font-size: var(--t-s); color: var(--muted); }
 .scopes code { display: inline-block; margin-right: var(--s3); }
 .guide-foot { display: grid; gap: var(--s3); padding-top: var(--s5); border-top: 1px solid var(--line); }
@@ -306,7 +309,7 @@ label { font-weight: 600; }
   .nav a { padding: 0 .5rem; font-size: var(--t-m); }
   .lede { font-size: var(--t-m); }
   .intro { margin-bottom: var(--s4); }
-  .tools { grid-template-columns: 1fr 1fr; }
+  .tools { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr)); }
   .tools .search { grid-column: 1 / -1; }
   .heads { display: none; }
   .row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); padding-block: var(--s4); }
@@ -362,5 +365,6 @@ label { font-weight: 600; }
   .btn, .icon-btn, .panel, .menu, .notice, .check, select, input { border: 1px solid CanvasText; }
   .check:checked, .pips i.on { forced-color-adjust: none; background-color: CanvasText; }
   .gate path, .track path { stroke: CanvasText; }
+  .logo-tile { forced-color-adjust: none; }
   .nav a[aria-current], .menu [aria-checked="true"] { color: Highlight; }
 }

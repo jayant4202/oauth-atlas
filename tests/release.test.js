@@ -174,7 +174,7 @@ describe("TC-UI: front-end resilience (static checks)", () => {
   it("TC-UI-06 every network call in the UI has a timeout", () => {
     const src = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
     const fetches = [...src.matchAll(/\bfetch\(/g)].length;
-    const guarded = [...src.matchAll(/signal: ctrl\.signal|keepalive: true/g)].length;
+    const guarded = [...src.matchAll(/signal: (?:ctrl\.signal|AbortSignal\.timeout\()|keepalive: true/g)].length;
     expect(guarded).toBeGreaterThanOrEqual(fetches);
   });
 });

@@ -5,16 +5,22 @@
 //  - Live generation (POST) and run status are never served from cache.
 // Same-origin GET only. No third-party requests are touched.
 
-const SHELL = "oa-shell-v3";
-const DATA = "oa-data-v3";
+const SHELL = "oa-shell-v4";
+const DATA = "oa-data-v3"; // rename only when the saved format changes: a new name deletes visitors' saved guides
 const MAX_DATA_ENTRIES = 60;
 const NET_TIMEOUT_MS = 4500;
+
+/**
+ * Only this site's own answers are saved: the Worker puts a trace ID on every response and a Wi-Fi sign-in
+ * page doesn't have one. The type must fit too, so a guide's Markdown can't replace the page shell (OA-69).
+ */
+const ours = (res, type) => res.ok && !res.redirected && res.headers.has("x-trace-id") && (res.headers.get("content-type") || "").includes(type);
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
     const res = await fetch("/", { cache: "no-cache" });
-    if (!res.ok) return;
+    if (!ours(res, "text/html")) return;
     const html = await res.clone().text();
     await cache.put("/", res);
     // Precache the hashed assets the shell references (e.g. /app.js?v=abc).
@@ -38,12 +44,13 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/runs/") || url.pathname === "/sw.js") return; // live state
 
-  if (req.mode === "navigate") {
-    event.respondWith(networkFirst(req, SHELL, { fallbackKey: "/", navigation: true }));
+  const markdown = /^\/g\/[a-z0-9-]+\.md$/.test(url.pathname);
+  if (req.mode === "navigate" && !markdown) {
+    event.respondWith(networkFirst(req, SHELL, { type: "text/html", fallbackKey: "/", navigation: true }));
   } else if (url.searchParams.has("v")) {
     event.respondWith(cacheFirstVersioned(req));
-  } else if (url.pathname.startsWith("/api/guides") || url.pathname === "/api/config" || /^\/g\/[a-z0-9-]+\.md$/.test(url.pathname)) {
-    event.respondWith(networkFirst(req, DATA, { markOffline: true }));
+  } else if (url.pathname.startsWith("/api/guides") || url.pathname === "/api/config" || markdown) {
+    event.respondWith(networkFirst(req, DATA, { type: markdown ? "text/markdown" : "json", markOffline: true }));
   }
 });
 
@@ -59,21 +66,24 @@ function withTimeout(promise, ms) {
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Offline — OAuth Atlas</title></head>
 <body><main><h1>You’re offline</h1><p>OAuth Atlas couldn’t load because there’s no connection, and this device hasn’t saved a copy yet.</p><p>Reconnect and reload the page. Once you’ve opened a guide, it stays readable offline.</p></main></body></html>`;
 
-async function networkFirst(req, cacheName, { fallbackKey, markOffline, navigation } = {}) {
+async function networkFirst(req, cacheName, { type, fallbackKey, markOffline, navigation } = {}) {
   const cache = await caches.open(cacheName);
   const network = fetch(req);
   try {
     const res = await withTimeout(network, NET_TIMEOUT_MS);
-    if (res.ok) {
+    // Data that isn't from this site (a Wi-Fi sign-in page) counts as no connection: use the saved copy.
+    // Pages are let through, because visitors need to see the sign-in page to sign in.
+    if (markOffline && !res.headers.has("x-trace-id")) throw new Error("not ours");
+    if (ours(res, type)) {
       await cache.put(fallbackKey || req, res.clone());
       if (cacheName === DATA) trim(cache);
     }
     return res;
   } catch {
     const cached = await cache.match(fallbackKey || req);
-    if (cached) {
+    if (cached && ours(cached, type)) {
       // Keep updating in the background if the slow request eventually succeeds.
-      network.then((res) => { if (res.ok) cache.put(fallbackKey || req, res); }).catch(() => {});
+      network.then((res) => { if (ours(res, type)) cache.put(fallbackKey || req, res); }).catch(() => {});
       if (!markOffline) return cached;
       const headers = new Headers(cached.headers);
       headers.set("x-oa-offline", "1");
@@ -92,7 +102,7 @@ async function cacheFirstVersioned(req) {
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) {
+  if (ours(res, "")) {
     await cache.put(req, res.clone());
     // Drop older versions of the same asset.
     const path = new URL(req.url).pathname;

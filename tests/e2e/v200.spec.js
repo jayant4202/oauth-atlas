@@ -363,7 +363,7 @@ test.describe("nothing was lost", () => {
       const hrefs = await page.locator("main a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
       for (const s of g.sources) expect(hrefs).toContain(new URL(s.url).href);
       // Steps: who does each one, its link, and its evidence.
-      const OWNER = { you: "You", agent: "An agent can do this", provider: "The provider" };
+      const OWNER = { you: "You", agent: "An AI agent can do this", provider: "The provider" };
       for (const p of g.phases) for (const s of p.steps) {
         const li = page.locator(".step").filter({ has: page.locator(`[id="step-${p.id}-${s.id}"]`) });
         expect(await li.locator(".owner").textContent()).toBe(OWNER[s.owner]);
@@ -373,7 +373,7 @@ test.describe("nothing was lost", () => {
       // The decision, the verified date and who wrote it.
       const head = await page.locator(".guide-head, .decision").allTextContents();
       expect(head.join(" ")).toMatch(/Verified .*(Curated and spot-checked|Written by agents)/);
-      expect(await page.locator(".decision .pips").getAttribute("aria-label")).toBe(`${g.difficulty.score} of 5`);
+      expect(await page.locator(".decision .pips").getAttribute("aria-label")).toBe(`${["easy", "moderate", "hard", "very_hard"].indexOf(g.difficulty.level) + 1} of 4`);
       if (g.oauth_metadata) expect(text).toContain(flat(JSON.stringify(g.oauth_metadata, null, 2)));
     });
   }

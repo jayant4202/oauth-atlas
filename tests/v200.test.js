@@ -155,8 +155,8 @@ describe("TC-DS: design rules that a stylesheet can break silently", () => {
   it("TC-DS-02 only three evidence labels exist, each explained in words", () => {
     for (const s of ["tested", "sourced", "uncertain"]) expect(app).toMatch(new RegExp(`${s}: \\["[A-Z][a-z]+", "[^"]{20,}"\\]`));
   });
-  it("TC-DS-03 the offline cache has a new name, so returning visitors don't mix old and new files", () => {
-    expect(ASSETS["/sw.js"].body).toMatch(/SHELL = "oa-shell-v3"/);
+  it("TC-DS-03 the saved pages have a new name, so old and new files don't mix; saved guides keep theirs", () => {
+    expect(ASSETS["/sw.js"].body).toMatch(/SHELL = "oa-shell-v4"/);
     expect(ASSETS["/sw.js"].body).toMatch(/DATA = "oa-data-v3"/);
   });
 });

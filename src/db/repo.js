@@ -72,6 +72,15 @@ export function makeRepo(db) {
       return { ...row, guide: JSON.parse(row.content_json), versions: versions.results, rechecks };
     },
 
+    /** Name, summary and current version of a guide, or null. One small read, for the page's title. */
+    async guideHead(slug) {
+      return db.prepare(
+        `SELECT a.name, g.version, json_extract(g.content_json, '$.summary') AS summary
+           FROM apps a JOIN guide_versions g ON g.app_id = a.id AND g.status = 'published'
+          WHERE a.slug = ? AND a.deleted_at IS NULL LIMIT 1`,
+      ).bind(slug).first();
+    },
+
     async guideAgeDays(slug) {
       const row = await db.prepare(
         `SELECT g.created_at FROM apps a JOIN guide_versions g ON g.app_id = a.id

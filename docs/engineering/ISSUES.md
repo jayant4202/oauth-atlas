@@ -1,12 +1,12 @@
 # Issues log
 
-_Last updated: 2026-12-27 (v2.1.1). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
+_Last updated: 2027-01-02 (v2.2.0). Every defect, limitation and accepted risk has one ID and one row. A row moves between sections when its status changes; it never disappears._
 
 | Section | What's in it | Count |
 |---|---|---|
-| [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 1 |
-| [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](../product/ROADMAP.md) or watched | 5 |
-| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 68 |
+| [1. Open](#1-open) | Not fixed yet, with an owner and a plan | 2 |
+| [2. Planned fixes](#2-planned-fixes) | Known limitations and accepted risks, scheduled on the [roadmap](../product/ROADMAP.md) or watched | 6 |
+| [3. Fixed](#3-fixed) | Resolved, newest release first, with the test that guards it | 79 |
 
 Severity: **High** = wrong guidance, data loss, outage or a security hole · **Medium** = a feature misbehaves or costs more than it should · **Low** = cosmetic, console noise, ops friction. Test IDs are in [TESTING.md](TESTING.md).
 
@@ -17,6 +17,7 @@ Severity: **High** = wrong guidance, data loss, outage or a security hole · **M
 | ID | Found | Severity | Summary | Owner | Next step |
 |---|---|---|---|---|---|
 | OA-13 | 2026-12-08 | Low (ops) since v2.0.0, was Medium | An `ANTHROPIC_API_KEY` secret that doesn't work exists in production. Until v2.0.0 the site offered runs that all failed. It now checks the key for free and shows generation switched off while it doesn't work (TC-KEY-01..10, E2E-RD-02, E2E-RD-05) | Owner | Delete the secret, or replace it with a real key that has a provider spend limit (ROADMAP N7) |
+| OA-79 | 2027-01-02 | Medium (content) | Some headline times don't fit their steps or each other. Gmail's steps add up to 1 to 4 weeks of work for restricted scopes against a headline of 4 to 40 hours. "Provider's wait" includes the listing review for HubSpot and Slack but not for Notion or Salesforce. HubSpot is "moderate" with score 2 and Notion "easy" with score 2. Each guide's notes explain its own range, but rows can't be compared fairly | Product | Decide one rule for what the times include, research the nine guides again, and ship the corrections as a migration (ROADMAP N12) |
 
 ## 2. Planned fixes
 
@@ -26,11 +27,30 @@ Known limitations and accepted risks. They are not bugs in the shipped behaviour
 |---|---|---|---|---|
 | OA-L1 | Limitation | A run is tied to the open connection; closing the tab may stop it (marked `abandoned` by the cron after an hour) | Durable runs on Cloudflare Workflows or Queues (ROADMAP X1) | v2.1 |
 | OA-26 | Accepted risk (console noise) | On the custom domain, Cloudflare's Bot Fight Mode injects an inline script whose content changes per request; the strict CSP blocks it and the browser logs a CSP error. No visible effect. Can't be allowed by hash; `unsafe-inline` would weaken the CSP for everyone. The live suite tolerates exactly this message | Revisit when Bot Fight Mode is replaced by Turnstile + rate limits (ROADMAP X5). Same as portfolio OPS-008 | Watch |
+| OA-L5 | Accepted risk | If the counter store fails, the 60-a-minute limit on reading lets requests through, so guides stay available. Starting a run fails closed, so no money is at risk | Accept | Watch |
 | OA-L3 | Limitation | Slack's OIDC authorize endpoint can't be verified with an unauthenticated probe | Accept; revisit with a browser-based probe | Later |
 | OA-L4 | By design | Policy claims can only be `sourced`, never `tested` (a probe proves endpoints, not policy) | Human spot-check each release ([VERIFICATION.md](VERIFICATION.md)) | Ongoing |
 | DEP-001 | Accepted risk | 4 moderate advisories in Lighthouse CI's dev-only dependency tree (`glob` via `rimraf`); nothing ships to visitors (`npm audit --omit=dev`: 0, re-checked 2026-12-10) | Upgrade when `@lhci/cli` updates. Same as portfolio DEP-002 | Watch |
 
 ## 3. Fixed
+
+### Fixed in v2.2.0 (2027-01-02)
+
+Found by the persona testers ([TESTING → v2.2.0](TESTING.md#v220-2027-01-02)).
+
+| ID | Found | Severity | Summary | Fix | Guarded by |
+|---|---|---|---|---|---|
+| OA-68 | 2027-01-02 | High (UX) | Search said "No guide" for "gmail.com", "Microsoft Teams", "git hub", "gogle" and most sentences, although the guides exist. With generation on, that invites a paid run for a guide we have | Word-by-word matching, other names and addresses, and suggestions. A run for another name of a covered provider opens the guide | E2E-PS-01/02 |
+| OA-69 | 2027-01-02 | High (offline) | The service worker saved any page it was given as the site's shell. After opening a guide's Markdown, or a Wi-Fi sign-in page, every page showed that content when offline or slower than 4.5 s. The first guide opened wasn't saved at all | Only this site's own answers of the right type are saved; the first page's data is asked for again once the worker runs | E2E-PS-10 |
+| OA-70 | 2027-01-02 | Medium (security) | One visitor could put a public notice on every guide, and one IPv6 user could count as many visitors. Feedback on an old version also counted against the current one | Threshold 3; IPv6 counted per /64; feedback is stored with the version that was read | TC-FB-01/02/04/05 |
+| OA-71 | 2027-01-02 | Medium (data loss) | Step progress vanished on a new guide version, a second tab overwrote the first, damaged data stopped the page, and a full or blocked store was reported as saved | Ticks carried over by step; read again before each save; validated; the text says when nothing is saved | E2E-PS-05..08 |
+| OA-72 | 2027-01-02 | Medium (errors) | A sign-in page or cut-off reply instead of data showed a raw code error, and *Try again* kept failing. A slow settings request held the library back for up to 17 seconds | Recognised, explained, retried and never remembered; a saved copy is used when there is one; the library doesn't wait for settings | E2E-PS-09/14 |
+| OA-73 | 2027-01-02 | Medium (content) | "Review only to be listed" contradicted the Microsoft 365 and Slack guides; dots and words for difficulty disagreed; "evidence for every claim" wasn't true of uncertain claims | New wording with the guide's own "when it applies"; dots follow the word; "every claim is labelled with its evidence" | E2E-PS-13, E2E-RD-18 |
+| OA-74 | 2027-01-02 | Medium (UX) | `/g/Slack`, `/g/slack/`, `/g/gmail` and `?version=99` said "No guide". Sharing an older version shared the current one | Redirects to the right address; a missing version opens the current one and says so; older versions share themselves | TC-ADR-01, E2E-PS-03/04 |
+| OA-75 | 2027-01-02 | Medium (accessibility) | Fields invisible in high contrast and faint otherwise; focus lost after feedback, generating, search, the section list and Back; the phone menu opened behind the keyboard; runs ended silently; headings skipped a level; a single-key shortcut | Each fixed; the shortcut is removed | E2E-PS-12/13 |
+| OA-76 | 2027-01-02 | Medium (UX) | Leaving a run lost it, some failures offered only the library, and *Generate* worked before the human check was passed | The last run is remembered for ten minutes; *Change the provider* after every failure except a limit; the button waits for the check | E2E-PS-11/15 |
+| OA-77 | 2027-01-02 | Low (UX) | The Markdown copy showed codes ("security_assessment", "0–60 days"), and every shared guide link had the same title | Words; a title and description per guide | TC-ADR-01, TC-MD-02 |
+| OA-78 | 2027-01-02 | Low (supply chain) | CI used movable action tags, an unpinned Semgrep image and an unchecked gitleaks download; `ws` had four high-severity advisories (development only) | Pinned as on the portfolio, checksum verified; `ws` 8.23.4 | CI |
 
 ### Fixed in v2.1.1 (2026-12-27)
 
@@ -149,6 +169,6 @@ Found by the interface audit of v1.4.2 at eight widths, phone landscape and 200%
 
 ## How to log an issue
 
-1. Take the next free ID (`OA-<n>`; limitations `OA-L<n>`; dependency advisories `DEP-<n>`). The next free IDs are **OA-44** and **OA-L5**.
+1. Take the next free ID (`OA-<n>`; limitations `OA-L<n>`; dependency advisories `DEP-<n>`). The next free IDs are **OA-80** and **OA-L6**.
 2. Add it to **Open** with severity, owner and next step. If it's a limitation or an accepted risk, put it in **Planned fixes** with a target instead.
 3. When it's fixed, move the row to the release's **Fixed** table with the test that guards it, and mention the ID in CHANGELOG and VERSION-HISTORY.

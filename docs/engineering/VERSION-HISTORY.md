@@ -2,15 +2,16 @@
 
 Release notes written for people who use, run or decide on OAuth Atlas. Each version explains **why** it shipped, **what changed for users**, what changed for operators, the quality evidence behind it and what was still open at release.
 
-[CHANGELOG.md](../../CHANGELOG.md) is the terse, line-per-change record (Keep a Changelog format) that engineers scan. This document is the narrative companion and the target of the version link in the site footer. Both are updated in the same commit as every release.
+[CHANGELOG.md](../../CHANGELOG.md) is the terse, line-per-change record (Keep a Changelog format) that engineers scan. This document is the narrative companion. Both are updated in the same commit as every release.
 
-**Versioning:** [Semantic Versioning](https://semver.org/). MAJOR for breaking API or data changes, MINOR for new user-visible capabilities, PATCH for fixes only. Each release is tagged `vX.Y.Z` on `oauth-atlas-main`; production reports its version and commit at `/api/health` and in the site footer.
+**Versioning:** [Semantic Versioning](https://semver.org/). MAJOR for breaking API or data changes, MINOR for new user-visible capabilities, PATCH for fixes only. Each release is tagged `vX.Y.Z` on `oauth-atlas-main`; production reports its version and commit at `/api/health`, and the version in the site footer.
 
 ## Release index
 
 | Version | Date | Theme | Type | Code | Test results |
 |---|---|---|---|---|---|
-| [2.1.1](#211--proprietary-licence) | 2026-12-27 | Proprietary licence, as on the portfolio | Patch | pending your commit | [Part 3 → v2.1.1](TESTING.md#v211-2026-12-27) |
+| [2.2.0](#220--found-by-people-who-tried-to-break-it) | 2027-01-02 | Fixes from five persona testers | Minor | pending your commit | [Part 3 → v2.2.0](TESTING.md#v220-2027-01-02) |
+| [2.1.1](#211--proprietary-licence) | 2026-12-27 | Proprietary licence, as on the portfolio | Patch | `272404d` | [Part 3 → v2.1.1](TESTING.md#v211-2026-12-27) |
 | [2.1.0](#210--off-not-hidden) | 2026-12-27 | Generation always visible; compact footer | Minor | `98acfdc` | [Part 3 → v2.1.0](TESTING.md#v210-2026-12-27) |
 | [2.0.0](#200--know-in-a-minute-then-follow-the-route) | 2026-12-26 | Redesigned interface; generation offered only when it works | Major | PR #13 (`e0c5191`) | [Part 3 → v2.0.0](TESTING.md#v200-2026-12-26) |
 | [1.4.2](#142--documents-in-one-shared-layout) | 2026-12-26 | Documents in one shared layout | Patch | `70e13ea` | [Part 3 → v1.4.2](TESTING.md#v142-2026-12-26) |
@@ -24,6 +25,39 @@ Release notes written for people who use, run or decide on OAuth Atlas. Each ver
 | [1.0.0](#100--first-public-release) | 2026-12-08 | First public release | Major | `2042536`, deploy `e4d5d18` | [v1.0.0](TESTING.md#v100-2026-12-08) |
 
 ---
+
+## 2.2.0 — Found by people who tried to break it
+
+**Why this release.** Five AI testers played visitors, from a beginner to an attacker. Two of the worst problems were found by more than one of them: search denied guides that exist, and one person could put a public warning on any guide.
+
+**What changed for users**
+- Search finds "Gmail API", "Microsoft Teams", `mail.google.com`, "git hub" or a whole sentence, and asks "Did you mean…?" after a typing mistake.
+- Ticked steps survive a new version of the guide and a second tab. They can be cleared in one go, and the page says so if the browser isn't saving them.
+- Public Wi-Fi sign-in pages no longer break the site or its saved copies. The first guide opened is readable offline.
+- A guide says when its review applies. Microsoft 365 used to say a review was only for being listed, which its own steps contradicted.
+- Focus stays where it should for keyboard users, and fields have a visible edge, also in high contrast.
+- A run that was left can be found again, and every failed run has a way forward.
+- The footer shows the copyright, the legal links and the version number.
+
+**What changed for operators**
+- `FEEDBACK_RECHECK_THRESHOLD` is 3 in production (was 1). Guides already flagged stay flagged until dismissed or republished.
+- `RELEASE_NOTES_URL` is gone. Other names for providers live in `src/aliases.js`.
+- One IPv6 network (/64) counts as one visitor. Visitor IDs change once on deploy for IPv6 visitors.
+
+**Optimised.** The separate release-link setting, its validation and the single-key shortcut are removed.
+
+| | v2.1.1 | v2.2.0 |
+|---|---|---|
+| JavaScript | 81,900 bytes (27,900 compressed) | 91,691 bytes (31,265 compressed) |
+| Styles | 26,148 bytes (6,423 compressed) | 26,891 bytes (6,504 compressed) |
+
+JavaScript grew by about 3.4 KB compressed, mostly search and recovery. Each guide page now costs one small database read for its title; if that fails, the page still opens.
+
+**Quality.** See [TESTING.md → v2.2.0](TESTING.md#v220-2027-01-02).
+
+**Known issues at release.** OA-79: some time estimates don't add up with their steps, which needs research. OA-13, OA-L1, OA-26 and DEP-001 as before.
+
+**Rollback.** Return to **2.1.1** (Deployments → the 2.1.1 version, commit `272404d` → Rollback), then revert the 2.2.0 commit. Effects: every fix above is undone, one visitor can flag a guide again, and the footer's version link returns. Progress saved in browsers is kept, because its format didn't change. No database, secret or dashboard setting changes.
 
 ## 2.1.1 — Proprietary licence
 

@@ -8,8 +8,6 @@ const int = (v, d, min, max) => {
   return Math.min(max, Math.max(min, n));
 };
 const bool = (v, d) => (v == null || v === "" ? d : /^(1|true|yes|on)$/i.test(String(v)));
-/** An https URL, or the default when the value is missing or not https. */
-const httpsUrl = (v, d) => { try { const u = new URL(String(v)); return u.protocol === "https:" ? u.toString() : d; } catch { return d; } };
 const str = (v, d) => (v == null || String(v).trim() === "" ? d : String(v).trim());
 const list = (v, d) => (v == null || String(v).trim() === "" ? d : String(v).split(",").map((s) => s.trim()).filter(Boolean));
 
@@ -56,7 +54,8 @@ export function loadConfig(env = {}) {
     freshnessGuidesPerRun: int(env.FRESHNESS_GUIDES_PER_RUN, 3, 1, 25),
     freshnessProbesPerGuide: int(env.FRESHNESS_PROBES_PER_GUIDE, 8, 1, 20),
     // Feedback → re-check queue (ROADMAP N2): distinct visitors saying "wrong"/"outdated" before a guide is queued.
-    feedbackRecheckThreshold: int(env.FEEDBACK_RECHECK_THRESHOLD, 1, 1, 100),
+    // One visitor alone must not be able to put a public notice on a correct guide (SECURITY.md T18).
+    feedbackRecheckThreshold: int(env.FEEDBACK_RECHECK_THRESHOLD, 3, 1, 100),
 
     // Input, abuse and cost limits (fail closed)
     maxQueryLength: int(env.MAX_QUERY_LENGTH, 120, 10, 500),
@@ -83,7 +82,6 @@ export function loadConfig(env = {}) {
     corsOrigins: list(env.CORS_ORIGINS, []),
     providerLogos: bool(env.PROVIDER_LOGOS, true),
     webAnalytics: bool(env.WEB_ANALYTICS, false),
-    releaseNotesUrl: httpsUrl(env.RELEASE_NOTES_URL, "https://github.com/jayant4202/oauth-atlas/blob/oauth-atlas-main/docs/engineering/VERSION-HISTORY.md"),
     clientErrorReporting: bool(env.CLIENT_ERROR_REPORTING, true),
     clientTimeoutMs: int(env.CLIENT_TIMEOUT_MS, 15000, 3000, 60000),
 
@@ -107,6 +105,5 @@ export function publicConfig(cfg, keyWorks = cfg.hasAnthropicKey) {
     maxQueryLength: cfg.maxQueryLength,
     models: cfg.models,
     client: { errorReporting: cfg.clientErrorReporting, timeoutMs: cfg.clientTimeoutMs },
-    links: { releaseNotes: cfg.releaseNotesUrl },
   };
 }

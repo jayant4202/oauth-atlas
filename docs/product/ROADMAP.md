@@ -1,6 +1,6 @@
 # Product roadmap
 
-_Owner: product · Last reviewed: 2026-12-27 (v2.1.1) · Review cadence: every release and at least monthly_
+_Owner: product · Last reviewed: 2027-01-02 (v2.2.0) · Review cadence: every release and at least monthly_
 
 This roadmap says **what we're building next, why, and how we'll know it worked**. Shipped work lives in [VERSION-HISTORY.md](../engineering/VERSION-HISTORY.md); defects and limitations are tracked in [ISSUES.md](../engineering/ISSUES.md); design choices in [DECISIONS.md](DECISIONS.md). Items move between horizons as evidence comes in; dates are targets, not promises.
 
@@ -17,7 +17,7 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 
 ## 2. Outcomes and success metrics
 
-| Metric (north star in bold) | Today (v2.1.1) | Target | How it's measured |
+| Metric (north star in bold) | Today (v2.2.0) | Target | How it's measured |
 |---|---|---|---|
 | **Guides a visitor trusts enough to act on** (share of guides verified ≤ 90 days ago with no open "wrong/outdated" feedback) | 9/9 curated, verified 2026-12-08; now checked automatically every 7 days | ≥ 90% of library, always | `last_verified` + open items in `recheck_queue` |
 | Library coverage | 9 providers | 25 by v2.2, 100 long-term | `/api/guides` count |
@@ -30,6 +30,8 @@ This roadmap says **what we're building next, why, and how we'll know it worked*
 | Reliability | smoke 33/33 after each deploy and daily | 99.9% monthly | smoke workflow + Workers observability |
 
 ## 3. Now: v2.1 "Owner-ready and durable" (target: January 2027)
+
+**Shipped in v2.2.0 (2027-01-02), "Found by people who tried to break it":** search by other names, safe step progress, recovery from bad connections, keyboard and contrast fixes, and a feedback control one person can't abuse. See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#220--found-by-people-who-tried-to-break-it).
 
 **Shipped in v2.1.1 (2026-12-27):** proprietary licence, the same policy as the portfolio (OA-66).
 
@@ -46,6 +48,7 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 | N11 | Portfolio preview image and case study for the new interface | Go-to-market | The portfolio still shows the old screens → new preview image, screenshots and wording | P1 | XS | After the v2.0.0 deploy |
 | N8 | Required status checks on the ruleset | Process | CI can't block a direct push to main → require the `ci.yml` jobs | P1 | XS | Needs owner |
 | X1 | **Durable runs** on Cloudflare Workflows or Queues | Feature | Closing the tab can stop a run (OA-L1) → runs survive disconnects, retry failed stages and resume | P0 | L | Design; N3 shipped |
+| N12 | **Times that can be compared** (OA-79) | Content | Headline times include different things per provider → one rule, nine guides researched again, corrections shipped as a migration | P1 | S | Needs owner's OK to change guide facts |
 | N10 | **Re-check queue view for the owner** | Enhancement | Queue review is SQL today → a read-only, access-protected page listing open items with one-click dismiss | P2 | S | Idea |
 
 **Shipped in v1.4.0 (2026-12-10), "Trust at scale":** N1 freshness job (daily cron re-runs stored live checks; pass↔fail flips flag the guide), N2 feedback → re-check queue with a *Needs re-check* notice and card tag, N3 per-run token budget with refund (closes OA-L2), N4 logo promotion script and build-enforced licence allowlist; Dark / Light / System themes (dark default); spacing fix; semver-only footer; CodeQL alert #1 fixed (OA-28); `/new?q=` links no longer start paid runs (OA-29); seed no longer deletes feedback (OA-32). See [VERSION-HISTORY](../engineering/VERSION-HISTORY.md#140--trust-at-scale).
@@ -77,7 +80,9 @@ v1.4 made freshness automatic and costs bounded. What stands between us and wide
 
 1. Library: "recently viewed" row from local history (no server storage).
 2. Printable one-page summary per guide.
-3. Keyboard navigation between steps (`j`/`k`).
+3. Feedback with an optional comment and *Undo*; today one tap sends it.
+4. Optional steps marked as such, with "doesn't apply", so a guide can be finished without them.
+5. Costs as their own field (for example Google's security assessment), and the verified date in library rows.
 
 ## 7. Bug fixes and technical debt
 
@@ -85,6 +90,7 @@ Full detail, including everything fixed, is in [ISSUES.md](../engineering/ISSUES
 
 | ID | Item | Severity | Plan | Target |
 |---|---|---|---|---|
+| OA-79 | Headline times don't add up across guides | Medium | N12 | v2.2 |
 | OA-13 | Unintended `ANTHROPIC_API_KEY` in production | Low since v2.0.0 | Owner action (N7) | v2.1 |
 | OA-26 | Cloudflare bot-detection snippet blocked by CSP (console only) | Low | Accepted; revisit with X5 | Watch |
 | OA-L1 | Runs tied to the open connection | Limitation | Durable runs (X1) | v2.1 |
